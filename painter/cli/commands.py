@@ -155,7 +155,7 @@ def grades_post(args, parser) -> int:
     run_started = datetime.now()
     with CONSOLE.stoppable():
         plans = plan_grades(canvas, [Path(n) for n in args.files], args.course,
-                            args.allow_duplicate_comments)
+                            args.allow_duplicate_comments, args.unsafe_allow_new_quiz)
     for plan in plans.plans:
         for line in grade_plan_lines(plan):
             print(line)
@@ -164,6 +164,9 @@ def grades_post(args, parser) -> int:
         print("\nErrors (nothing was posted):", file=sys.stderr)
         for e in plans.errors:
             print(f"  {e}", file=sys.stderr)
+        if plans.new_quizzes_refused:
+            print("To post to New Quizzes anyway, rerun with --unsafe-allow-new-quiz.",
+                  file=sys.stderr)
         return exit_codes.BAD_INPUT
 
     total = plans.total

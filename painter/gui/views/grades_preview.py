@@ -441,7 +441,8 @@ class GradesPreviewView(View):
         self._checking = False
         self.check_btn.setEnabled(True)
         self.banner.set("info")
-        self.win.go("grades_review", plans=plans, allow_dup=self.allow_dup)
+        self.win.go("grades_review", plans=plans, allow_dup=self.allow_dup,
+                    paths=[c.path for c in self.cards])
 
     def _failed(self, exc):
         if not self._mine():

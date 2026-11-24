@@ -69,10 +69,10 @@
    "  the field exercise."
   ],
   "grade_post_log_<TS>.csv": [
-   "﻿file,course_id,assignment_id,assignment,section,user_id,student,grade_before,grade_sent,comment_sent,comment_skipped_duplicate,job_state,canvas_grade_after,canvas_score_after,problems",
-   "A2-DATE_Grading-27-1.txt,100,7001,DATE Scenario,A2-8,502,\"Roe, Rick\",,8.5,,yes,completed,8.5,8.5,",
+   "﻿file,course_id,assignment_id,assignment,section,user_id,student,grade_before,grade_sent,comment_sent,comment_skipped_duplicate,new_quiz_override,job_state,canvas_grade_after,canvas_score_after,problems",
+   "A2-DATE_Grading-27-1.txt,100,7001,DATE Scenario,A2-8,502,\"Roe, Rick\",,8.5,,yes,,completed,8.5,8.5,",
    "A2-DATE_Grading-27-1.txt,100,7001,DATE Scenario,A2-8,503,\"De La Cruz, Ana\",,EXCUSED,\"Excused for",
-   "the field exercise.\",,completed,EXCUSED,,"
+   "the field exercise.\",,,completed,EXCUSED,,"
   ]
  }
 }

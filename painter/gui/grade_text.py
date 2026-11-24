@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from painter.services.grade_files import overlapping
-from painter.services.grading import GradePlan, GradePlanSet, PlannedGrade
+from painter.services.grading import NEW_QUIZ_ALLOWED, GradePlan, GradePlanSet, PlannedGrade
 
 
 def sent_grade(it: PlannedGrade) -> str:
@@ -33,7 +33,8 @@ def manual_posting(plan: GradePlan) -> bool:
 
 
 def other_notes(plan: GradePlan) -> list[str]:
-    return [n for n in plan.notes if "posted manually" not in n]
+    """Notes not shown elsewhere (manual posting and New Quiz have their own banners)."""
+    return [n for n in plan.notes if "posted manually" not in n and n != NEW_QUIZ_ALLOWED]
 
 
 def warnings(plans: GradePlanSet) -> int:
@@ -52,6 +53,7 @@ def summary(plans: GradePlanSet) -> dict:
         "assignments": sorted({p.assignment.get("name", "") for p in plans.plans}),
         "sections": sorted({(p.section or {}).get("name", "") for p in plans.plans} - {""}),
         "manual": any(manual_posting(p) for p in plans.plans),
+        "new_quizzes": sorted({p.assignment.get("name", "") for p in plans.plans if p.new_quiz}),
         "files": len(plans.plans),
     }
 

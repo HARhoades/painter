@@ -109,3 +109,97 @@ def test_post_again_only_the_failed_row(window, pick, qtbot, tmp_path, courses):
     assert asked == [[503]]
     assert result.h1.text() == "1 of 1 update is on Canvas"
     assert len(courses.posted_forms) == 2
+
+
+# ---- New Quizzes: refused unless the box is ticked (plan, section 5.4) ----
+def make_new_quiz(fake):
+    a = next(a for a in fake.assignments if a["id"] == 7001)
+    a["is_quiz_lti_assignment"] = True
+    a["submission_types"] = ["external_tool"]
+
+
+def test_new_quiz_is_refused_with_an_unticked_box(window, pick, qtbot, tmp_path, courses):
+    make_new_quiz(courses)
+    pick.add([str(gfile(tmp_path))])
+    review = check(window, pick, qtbot)
+    assert "error" in review.errors.title.text()
+    assert "is a New Quiz" in review.errors.text.text()
+    assert review.new_quiz.isVisibleTo(review)
+    assert not review.new_quiz_box.isChecked()
+    assert not review.post_btn.isVisibleTo(review)
+    card = review.cards.itemAt(0).widget()
+    assert any(getattr(w, "title", None) is not None and w.title.text() == "New Quiz"
+               for w in card.findChildren(type(review.errors)))
+    review.post()
+    assert window.current is review and not courses.posted_forms
+
+
+def test_box_is_hidden_for_other_assignments(window, pick, qtbot, tmp_path):
+    pick.add([str(gfile(tmp_path))])
+    review = check(window, pick, qtbot)
+    assert not review.new_quiz.isVisibleTo(review)
+
+
+def test_ticking_the_box_checks_again_and_allows_posting(window, pick, qtbot, tmp_path,
+                                                         courses):
+    make_new_quiz(courses)
+    pick.add([str(gfile(tmp_path))])
+    review = check(window, pick, qtbot)
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        review.new_quiz_box.setChecked(True)        # a user's click: toggled fires
+    qtbot.waitUntil(lambda: not review._checking, timeout=5000)
+    assert review.plans.allow_new_quiz and not review.plans.errors
+    assert review.new_quiz_box.isChecked() and review.post_btn.isVisibleTo(review)
+
+    seen = []
+    review.confirm = lambda parent, plans: seen.append(plans.allow_new_quiz) or True
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        review.post()
+    assert seen == [True] and courses.posted_forms
+    (log,) = tmp_path.glob("grade_post_log_*.csv")
+    assert "new_quiz_override" in log.read_text(encoding="utf-8-sig")
+    assert ",yes," in log.read_text(encoding="utf-8-sig")
+
+
+def test_unticking_checks_again_and_refuses(window, pick, qtbot, tmp_path, courses):
+    make_new_quiz(courses)
+    pick.add([str(gfile(tmp_path))])
+    review = check(window, pick, qtbot)
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        review.new_quiz_box.setChecked(True)
+    qtbot.waitUntil(lambda: not review._checking, timeout=5000)
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        review.new_quiz_box.setChecked(False)
+    qtbot.waitUntil(lambda: not review._checking, timeout=5000)
+    assert not review.plans.allow_new_quiz and review.plans.errors
+    assert not review.post_btn.isVisibleTo(review)
+
+
+def test_box_starts_unticked_every_time(window, pick, qtbot, tmp_path, courses):
+    make_new_quiz(courses)
+    pick.add([str(gfile(tmp_path))])
+    review = check(window, pick, qtbot)
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        review.new_quiz_box.setChecked(True)
+    qtbot.waitUntil(lambda: not review._checking, timeout=5000)
+    window.go("grades_preview")                      # Back, then check again
+    preview = window.views["grades_preview"]
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        preview.check()
+    assert window.current is review
+    assert not review.new_quiz_box.isChecked() and review.plans.errors
+    assert "quiz" not in "".join(window.session.settings.extra).casefold()
+
+
+def test_confirm_repeats_the_warning(window, pick, qtbot, tmp_path, courses):
+    from painter.gui.views.grades_review import ConfirmDialog
+    from painter.gui.widgets import label
+    make_new_quiz(courses)
+    pick.add([str(gfile(tmp_path))])
+    review = check(window, pick, qtbot)
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        review.new_quiz_box.setChecked(True)
+    qtbot.waitUntil(lambda: not review._checking, timeout=5000)
+    dlg = ConfirmDialog(review, review.plans)
+    texts = " ".join(w.text() for w in dlg.findChildren(type(label(""))))
+    assert "New Quiz: DATE Scenario" in texts

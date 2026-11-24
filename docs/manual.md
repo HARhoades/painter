@@ -279,7 +279,9 @@ painter grades new --base-url URL --course 12345 [--assignment ID] [--section SP
 ```
 
 Writes one grade file per section (default: every section), with each
-student's name and Canvas ID filled in.
+student's name and Canvas ID filled in. Files for a New Quiz can be made (for
+notes), with a warning: posting them is refused unless you allow it (see
+[New Quizzes](#new-quizzes-are-refused) under `painter grades post`).
 
 ### File names
 
@@ -330,7 +332,8 @@ never changes what is posted.
 
 ```
 painter grades post FILE... --base-url URL [--course 12345] [--dry-run] [--yes]
-                            [--allow-duplicate-comments] [--log-dir DIR]
+                            [--allow-duplicate-comments] [--unsafe-allow-new-quiz]
+                            [--log-dir DIR]
 ```
 
 Checks every file against Canvas and shows what would change; nothing is
@@ -345,7 +348,22 @@ Each run writes `grade_post_log_<time>.csv` next to the first file (or in
 | `--dry-run` | check and show the plan; post nothing |
 | `--yes` | post without asking |
 | `--allow-duplicate-comments` | post a comment even if the same text is already on the submission |
+| `--unsafe-allow-new-quiz` | post to New Quiz assignments anyway (see below); `--yes` does not imply it |
 | `--log-dir DIR` | where the post log goes |
+
+### New Quizzes are refused
+
+A grade file for a New Quiz assignment is an error, so nothing is posted
+(exit status 2). A grade posted through the API replaces the score New
+Quizzes calculated, and a later regrade or a score entered in SpeedGrader can
+overwrite it, or be overwritten by it, so the gradebook and the quiz may
+disagree. Grade New Quizzes in SpeedGrader. Painter will post per-question
+scores once Canvas offers an API for them.
+
+To post anyway, pass `--unsafe-allow-new-quiz` for that run. The plan then
+shows a note on each New Quiz file instead of the error, and every row of the
+post log for those files has `new_quiz_override` set to `yes`. No setting or
+environment variable turns this on, and `--yes` does not imply it.
 
 Grade file format (one assignment and one section per file):
 
@@ -743,6 +761,13 @@ added. This is the window's version of `painter grades new`.
    will change, a student not in the file's section). Any error blocks
    posting. Back returns to Preview and edit, which shows any file changed
    on disk in the meantime.
+   - A file for a New Quiz is an error (see
+     [New Quizzes are refused](#new-quizzes-are-refused)). Review then shows
+     the box "Post to New Quiz assignments anyway (unsafe: overrides the
+     quiz's own score)". Ticking it checks the files against Canvas again with
+     the override; the confirm dialog repeats the warning, and the log marks
+     those rows. The box is never remembered: it starts unticked every time
+     Review opens.
 4. Confirm, and the window posts each file, reads every grade back and shows
    what Canvas has. A log is saved next to the grade files. For rows that
    didn't take, "Post again" checks just those students against Canvas again

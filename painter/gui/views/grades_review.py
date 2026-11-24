@@ -1,17 +1,26 @@
 """Screen 7: review every planned change, one card per grade file; then confirm."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import QDialog, QGridLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QDialog, QGridLayout, QVBoxLayout, QWidget
 
 from painter.gui.grade_text import (
     comment_text, manual_posting, other_notes, plan_meta, sent_grade, summary, warnings,
 )
 from painter.gui.views import View
+from painter.services.grading import plan_grades
 from painter.gui.widgets import (
-    Banner, Card, StepBar, badge, button, clear, heading, hbox, label,
+    Banner, Card, StepBar, badge, button, clear, heading, hbox, label, show_problem,
 )
 
 SHOWN = 6           # rows per card before "+ N more"
+
+NEW_QUIZ_BOX = "Post to New Quiz assignments anyway (unsafe: overrides the quiz's own score)"
+
+NEW_QUIZ_WHY = ("A grade posted here replaces the score New Quizzes calculated. A later "
+                "regrade or a score entered in SpeedGrader can overwrite it, or be "
+                "overwritten by it, so the gradebook and the quiz may disagree. Grade "
+                "New Quizzes in SpeedGrader unless you're sure. This box is never "
+                "remembered: it starts unticked every time.")
 
 
 class PlanCard(Card):
@@ -26,6 +35,9 @@ class PlanCard(Card):
             badge(f"{len(plan.to_send)} update{'s' * (len(plan.to_send) != 1)}", "count"),
             badge(f"⚠ {w} warning{'s' * (w != 1)}", "warn") if w else badge("✓ No warnings", "plain")))
         self.body.addWidget(head)
+        if plan.new_quiz:
+            self.body.addWidget(Banner("attention", "New Quiz", "Posting a grade overrides "
+                                       "the score New Quizzes calculated."))
         if manual_posting(plan):
             self.body.addWidget(Banner("attention", "", "Grades are posted manually for this "
                                        "assignment: students won't see these until you post "
@@ -92,6 +104,10 @@ class ConfirmDialog(QDialog):
         if s["manual"]:
             lines.append("ⓘ  Students won't see these until you post grades in Canvas "
                          "(manual posting is on)")
+        if s["new_quizzes"]:
+            lines.append(f"<b>⚠  New Quiz: {', '.join(s['new_quizzes'])}. These grades "
+                         "override the score New Quizzes calculated, and a later regrade "
+                         "may overwrite them.</b>")
         for ln in lines:
             lay.addWidget(label(ln, wrap=True))
         lay.addWidget(label("One request per file. Afterwards Painter reads every grade back "
@@ -123,6 +139,14 @@ class GradesReviewView(View):
         self.page.addWidget(steps)
         self.errors = Banner()
         self.page.addWidget(self.errors)
+        self.new_quiz = Card("secondary")
+        self.new_quiz.body.addWidget(Banner("attention", "New Quiz assignments", NEW_QUIZ_WHY))
+        self.new_quiz_box = QCheckBox(NEW_QUIZ_BOX)
+        self.new_quiz_box.setAccessibleName(NEW_QUIZ_BOX)
+        self.new_quiz_box.toggled.connect(self._allow_new_quiz)
+        self.new_quiz.body.addWidget(self.new_quiz_box)
+        self.new_quiz.setVisible(False)
+        self.page.addWidget(self.new_quiz)
         self.cards = QVBoxLayout()
         self.cards.setSpacing(16)
         self.page.addLayout(self.cards)
@@ -138,11 +162,17 @@ class GradesReviewView(View):
         self.page.addWidget(foot)
         self.page.addStretch(1)
         self.confirm = confirm             # replaced in tests
+        self.paths, self._checking = [], False
+        win.runner.finished.connect(self._rechecked)
+        win.runner.failed.connect(self._recheck_failed)
 
-    def enter(self, plans=None, allow_dup=False, **kw):
+    def enter(self, plans=None, allow_dup=False, paths=None, **kw):
         if plans is None:
             return
         self.plans, self.allow_dup = plans, allow_dup
+        self.paths = list(paths) if paths is not None else \
+            [p.source.path for p in plans.plans]
+        self._show_new_quiz(plans)
         clear(self.cards)
         if plans.errors:
             self.errors.set("error", f"{len(plans.errors)} error{'s' * (len(plans.errors) != 1)} "
@@ -163,6 +193,43 @@ class GradesReviewView(View):
                              if plans.errors else "" if n else
                              "Nothing to post: every grade and comment is already on Canvas.")
         self.blocked.setVisible(bool(self.blocked.text()))
+
+    # ---- New Quizzes: refused unless the box is ticked for this check ----
+    def _show_new_quiz(self, plans):
+        self.new_quiz.setVisible(any(p.new_quiz for p in plans.plans))
+        self.new_quiz_box.blockSignals(True)          # shows the plan; never a saved choice
+        self.new_quiz_box.setChecked(plans.allow_new_quiz)
+        self.new_quiz_box.blockSignals(False)
+        self.new_quiz_box.setEnabled(True)
+
+    def _allow_new_quiz(self, on: bool):
+        """Check the same files again with or without the New Quiz override."""
+        if self.win.runner.running or not self.paths:
+            self._show_new_quiz(self.plans)
+            return
+        self._checking = True
+        self.new_quiz_box.setEnabled(False)
+        self.post_btn.setVisible(False)
+        self.errors.set("info", "Checking against Canvas again…", "Reading only; nothing is sent.")
+        self.win.runner.start(plan_grades, self.session.canvas, self.paths, None,
+                              self.allow_dup, on)
+
+    def _mine(self):
+        return self.win.current is self and self._checking
+
+    def _rechecked(self, plans):
+        if not self._mine():
+            return
+        self._checking = False
+        self.enter(plans=plans, allow_dup=self.allow_dup, paths=self.paths)
+
+    def _recheck_failed(self, exc):
+        if not self._mine():
+            return
+        self._checking = False
+        self.new_quiz_box.setEnabled(True)
+        self._show_new_quiz(self.plans)
+        show_problem(self.errors, exc, self.win.open_settings)
 
     def post(self):
         if self.plans.errors or not self.plans.total or self.win.runner.running:

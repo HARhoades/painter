@@ -11,6 +11,7 @@ import requests
 from painter.canvas.client import Canvas
 from painter.errors import Cancelled, InvalidInput, NotFound
 from painter.events import NULL, ItemDone, Reporter, Stage, watches_canvas
+from painter.domain.assignments import quiz_kind
 from painter.domain.matching import StudentMatcher, same_words
 from painter.domain.roster import Roster
 from painter.services.grade_files import (
@@ -23,6 +24,19 @@ EXCUSED_WORDS = {"ex", "excused", "excuse"}
 
 
 PASS_FAIL_WORDS = {"pass", "fail", "complete", "incomplete"}
+
+
+# Posting a grade to a New Quiz assignment overrides the score New Quizzes
+# calculated, and a later regrade or SpeedGrader score can overwrite it (or be
+# overwritten by it). Painter refuses unless the user says so for that run.
+# Revisit when Canvas offers per-question grade posting for New Quizzes.
+NEW_QUIZ_REFUSED = ("{name!r} is a New Quiz. Painter doesn't post grades to New "
+                    "Quizzes, because a posted grade overrides the score New Quizzes "
+                    "calculated. Grade it in SpeedGrader instead.")
+
+
+NEW_QUIZ_ALLOWED = ("New Quiz: posting overrides the score New Quizzes calculated, and a "
+                    "later regrade may overwrite it (allowed for this run)")
 
 
 @dataclass
@@ -44,6 +58,7 @@ class GradePlan:
     section: dict | None
     items: list[PlannedGrade]
     notes: list[str] = field(default_factory=list)
+    new_quiz: bool = False            # the assignment is a New Quiz (see NEW_QUIZ_REFUSED)
 
     @property
     def to_send(self) -> list[PlannedGrade]:
@@ -164,9 +179,12 @@ class _Errors(list):
 
 
 def plan_grade_file(canvas: Canvas, gf: GradeFile, course_id: int | None,
-                    rosters: dict[int, Roster],
-                    allow_duplicate_comments: bool) -> tuple[GradePlan | None, list[str]]:
-    """Resolve a parsed grade file against Canvas. Reads only; posts nothing."""
+                    rosters: dict[int, Roster], allow_duplicate_comments: bool,
+                    allow_new_quiz: bool = False) -> tuple[GradePlan | None, list[str]]:
+    """Resolve a parsed grade file against Canvas. Reads only; posts nothing.
+
+    A New Quiz assignment is an error unless allow_new_quiz (NEW_QUIZ_REFUSED).
+    """
     err = _Errors(gf.path.name)
     course_id = _grade_file_course(canvas, gf, course_id, err)
     if course_id is None:
@@ -192,7 +210,7 @@ def plan_grade_file(canvas: Canvas, gf: GradeFile, course_id: int | None,
     except NotFound as exc:
         err(f"assignment {gf.assignment_id} not found in course {course_id} ({exc})")
         return None, err
-    _check_assignment(gf, assignment, err, notes)
+    _check_assignment(gf, assignment, err, notes, allow_new_quiz)
 
     existing = {s.get("user_id"): s
                 for s in canvas.submissions_with_comments(course_id, gf.assignment_id)}
@@ -205,7 +223,8 @@ def plan_grade_file(canvas: Canvas, gf: GradeFile, course_id: int | None,
             items.append(item)
 
     return GradePlan(source=gf, course_id=course_id, assignment=assignment,
-                     section=section, items=items, notes=notes), err
+                     section=section, items=items, notes=notes,
+                     new_quiz=quiz_kind(assignment) == "new"), err
 
 
 def _grade_file_course(canvas: Canvas, gf: GradeFile, course_id: int | None,
@@ -224,9 +243,14 @@ def _grade_file_course(canvas: Canvas, gf: GradeFile, course_id: int | None,
 
 
 def _check_assignment(gf: GradeFile, assignment: dict, err: _Errors,
-                      notes: list[str]) -> None:
+                      notes: list[str], allow_new_quiz: bool = False) -> None:
     """Assignment settings that block posting (errors) or that the user
     should know about before posting (notes)."""
+    if quiz_kind(assignment) == "new":
+        if allow_new_quiz:
+            notes.append(NEW_QUIZ_ALLOWED)
+        else:
+            err(NEW_QUIZ_REFUSED.format(name=assignment.get("name") or gf.assignment_id))
     if gf.assignment_title and \
             gf.assignment_title.casefold() not in (assignment.get("name") or "").casefold():
         notes.append(f"file says assignment {gf.assignment_title!r}, "
@@ -378,6 +402,7 @@ def post_grade_plan(canvas: Canvas, plan: GradePlan,
                           else it.fields.get("posted_grade", ""),
             "comment_sent": it.fields.get("text_comment", ""),
             "comment_skipped_duplicate": "yes" if it.comment_skipped else "",
+            "new_quiz_override": "yes" if plan.new_quiz else "",
             "job_state": job_state,
             "canvas_grade_after": _grade_before(sub),
             "canvas_score_after": (sub or {}).get("score", ""),
@@ -393,6 +418,12 @@ class GradePlanSet:
     """Every grade file checked against Canvas. Nothing has been posted."""
     plans: list[GradePlan]
     errors: list[str]                 # any error means nothing may be posted
+    allow_new_quiz: bool = False      # the user chose to post to New Quizzes this run
+
+    @property
+    def new_quizzes_refused(self) -> list[GradePlan]:
+        """Plans held back only because their assignment is a New Quiz."""
+        return [] if self.allow_new_quiz else [p for p in self.plans if p.new_quiz]
 
     @property
     def total(self) -> int:
@@ -401,12 +432,15 @@ class GradePlanSet:
 
 @watches_canvas()
 def plan_grades(canvas: Canvas, paths: list[Path], course_id: int | None = None,
-                allow_duplicate_comments: bool = False) -> GradePlanSet:
+                allow_duplicate_comments: bool = False,
+                allow_new_quiz: bool = False) -> GradePlanSet:
     """Parse and check every grade file. Reads only; posts nothing.
 
     A front end shows the plans (and errors), asks for confirmation, and
     then calls post_grade_plans(). course_id None means each file's section
-    says which course it is in.
+    says which course it is in. allow_new_quiz must come from an explicit
+    choice by the user for this run (a flag or a box ticked each time),
+    never from a saved setting.
     """
     plans: list[GradePlan] = []
     errors: list[str] = []
@@ -422,11 +456,11 @@ def plan_grades(canvas: Canvas, paths: list[Path], course_id: int | None = None,
             errors.append(str(exc))
             continue
         plan, errs = plan_grade_file(canvas, gf, course_id, rosters,
-                                     allow_duplicate_comments)
+                                     allow_duplicate_comments, allow_new_quiz)
         errors += errs
         if plan:
             plans.append(plan)
-    return GradePlanSet(plans, errors)
+    return GradePlanSet(plans, errors, allow_new_quiz)
 
 
 @dataclass
@@ -445,6 +479,9 @@ def post_grade_plans(canvas: Canvas, plans: GradePlanSet, log_dir: Path,
     """
     if plans.errors:
         raise InvalidInput("grade files have errors; nothing was posted")
+    if any(p.new_quiz for p in plans.plans) and not plans.allow_new_quiz:
+        raise InvalidInput("a grade file is for a New Quiz and posting to New Quizzes "
+                           "was not allowed for this run; nothing was posted")
     rows: list[dict] = []
     stopped_before = None
     for plan in plans.plans:
@@ -495,11 +532,11 @@ def replan_failed(canvas: Canvas, plans: GradePlanSet, result: PostResult,
                if any(f == p.source.path.name for f, _ in failed)]
     courses = {p.course_id for p in plans.plans}
     fresh = plan_grades(canvas, sources, courses.pop() if len(courses) == 1 else None,
-                        allow_duplicate_comments)
+                        allow_duplicate_comments, plans.allow_new_quiz)
     kept = []
     for plan in fresh.plans:
         plan.items = [it for it in plan.items
                       if (plan.source.path.name, it.user_id) in failed]
         if plan.items:
             kept.append(plan)
-    return GradePlanSet(kept, fresh.errors)
+    return GradePlanSet(kept, fresh.errors, fresh.allow_new_quiz)

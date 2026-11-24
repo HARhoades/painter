@@ -228,6 +228,10 @@ def _add_grades(subs) -> None:
     p.add_argument("--yes", action="store_true", help="post without asking")
     p.add_argument("--allow-duplicate-comments", action="store_true",
                    help="post a comment even if the same text is already there")
+    p.add_argument("--unsafe-allow-new-quiz", action="store_true",
+                   help="post to New Quiz assignments anyway; this overrides the score "
+                        "New Quizzes calculated and may be overwritten by, or overwrite, "
+                        "a later regrade (--yes does not imply this)")
     p.add_argument("--log-dir", metavar="DIR",
                    help="where the post log goes (default: the first file's folder)")
 

@@ -10,7 +10,7 @@ from painter.domain.naming import slug
 from painter.domain.roster import Roster, resolve_sections, section_instructors
 from painter.errors import Cancelled, InvalidInput
 from painter.events import NULL, ItemDone, Reporter, Stage, emit, watches_canvas
-from painter.domain.assignments import require_one
+from painter.domain.assignments import quiz_kind, require_one
 
 
 # --------------------------------------------------------------------------
@@ -263,6 +263,7 @@ def make_grade_files(canvas: Canvas, req: GradeFilesRequest,
         reporter.info("No --section given: writing a file for every section in the course.")
 
     assignment, label = _assignment_and_label(canvas, req)
+    warn_if_new_quiz(assignment, reporter)
     naming = _naming(canvas, req.course_id, req.prefix_style, req.include_term,
                      req.ay, req.term, reporter)
     instructors = section_instructors(canvas, req.course_id)
@@ -273,6 +274,15 @@ def make_grade_files(canvas: Canvas, req: GradeFilesRequest,
                                 reporter, result), section_ids, assignment, label)
     reporter.info(f"\n{len(result.written)} file(s) written to {out_dir}")
     return result
+
+
+def warn_if_new_quiz(assignment: dict | None, reporter: Reporter) -> None:
+    """Grade files for a New Quiz can be made (for notes), but posting them is
+    refused unless the user allows it for that run (see services.grading)."""
+    if assignment and quiz_kind(assignment) == "new":
+        reporter.warning(f"{assignment.get('name') or assignment.get('id')} is a New Quiz: "
+                         "posting these files is refused unless you allow it for that "
+                         "run. Grade New Quizzes in SpeedGrader.")
 
 
 @dataclass
@@ -404,6 +414,7 @@ def make_grade_files_for(canvas: Canvas, req: GradeFilesBatch,
             raise Cancelled(f"stopped after {len(result.written)} file(s)", result)
         reporter.event(Stage(a.get("name") or str(a["id"]), len(req.section_ids), i, len(chosen)))
         reporter.info(f"{a.get('name')}:")
+        warn_if_new_quiz(a, reporter)
         _write_section_files(b, req.section_ids, a, labels[a["id"]])
     reporter.info(f"\n{len(result.written)} file(s) written to {out_dir}")
     return result
