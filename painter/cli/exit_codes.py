@@ -7,8 +7,8 @@ import requests
 
 from painter.crash import crash_text, write_crash_report
 from painter.errors import (
-    BrowserUnavailable, Cancelled, CanvasHTTPError, InvalidInput, MissingDependency,
-    PainterError,
+    BrowserUnavailable, Cancelled, CanvasHTTPError, InvalidInput, LibraryUnavailable,
+    MissingDependency, PainterError,
 )
 from painter.services import quiz_export, quiz_uploads
 
@@ -31,7 +31,8 @@ TABLE = [
     (CANVAS, "Canvas could not be used: bad token, no permission, not found, "
              "down or unreachable"),
     (SETUP, "local setup: CANVAS_API_TOKEN not set, a package (openpyxl, "
-            "playwright) or the browser missing, a file that can't be written"),
+            "playwright) or the browser missing, a file that can't be written, "
+            "the quiz library folder missing"),
     (UNKNOWN, "failed, cause unknown: a crash report is saved and its path printed"),
     (INTERRUPTED, "interrupted with Ctrl+C"),
 ]
@@ -65,7 +66,7 @@ def for_exception(exc: BaseException, debug: bool = False) -> int:
     if isinstance(exc, InvalidInput):
         _err(str(exc))
         return BAD_INPUT
-    if isinstance(exc, (MissingDependency, BrowserUnavailable)):
+    if isinstance(exc, (MissingDependency, BrowserUnavailable, LibraryUnavailable)):
         _err(str(exc))
         return SETUP
     if isinstance(exc, OSError):

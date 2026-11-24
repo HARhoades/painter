@@ -8,6 +8,7 @@
     painter grades post FILE...
     painter quiz export
     painter quiz uploads
+    painter quiz new | validate | show
 
 --base-url, --course and --tz may go before or after the command. Each
 command accepts only its own options. docs/manual.md has the full manual.
@@ -18,7 +19,7 @@ import argparse
 import sys
 import textwrap
 
-from painter.cli import commands, exit_codes
+from painter.cli import commands, exit_codes, quiz_drafts
 from painter.config import DEFAULT_WORKERS, MAX_WORKERS, default_browser_profile
 
 
@@ -233,8 +234,9 @@ def _add_grades(subs) -> None:
 
 
 def _add_quiz(subs) -> None:
-    quiz = subs.add_parser("quiz", help="export a quiz, or its file uploads",
-                           description="Export a quiz, or fetch its File Upload answers.")
+    quiz = subs.add_parser("quiz", help="export a quiz or its file uploads; quiz drafts",
+                           description="Export a quiz, fetch its File Upload answers, "
+                                       "or work with quiz drafts in the library.")
     qsubs = quiz.add_subparsers(title="what", metavar="<what>")
     quiz.set_defaults(run=None)
     p = _command(qsubs, "export", commands.quiz_export,
@@ -289,3 +291,27 @@ def _add_quiz(subs) -> None:
                    help="only the first N students (alphabetical), for a trial run")
     p.add_argument("--dry-run", action="store_true",
                    help="list who would be visited; open no browser")
+    _add_quiz_drafts(qsubs)
+
+
+def _add_quiz_drafts(qsubs) -> None:
+    """Drafts in the quiz library; offline, so the Canvas options are unused."""
+    p = _command(qsubs, "new", quiz_drafts.quiz_new,
+                 "make a quiz draft in the library",
+                 "Make a new draft folder (with quiz.json) in the quiz library: blank, "
+                 "or from a `painter quiz export` file. Nothing is sent to Canvas.")
+    p.add_argument("title", nargs="?", metavar="TITLE",
+                   help="the quiz's title (with --from-export: replaces the exported one)")
+    p.add_argument("--library", required=True, metavar="DIR",
+                   help="the quiz library folder (the window's Settings › Quizzes)")
+    p.add_argument("--from-export", metavar="FILE",
+                   help="a <Quiz>_new-quiz.json written by `painter quiz export`")
+    p = _command(qsubs, "validate", quiz_drafts.quiz_validate,
+                 "check drafts before a push",
+                 "Check each draft: what must be fixed before a push, and what is only "
+                 "worth knowing. Exit status 1 if anything must be fixed.")
+    p.add_argument("paths", nargs="+", metavar="DRAFT",
+                   help="a draft folder or its quiz.json")
+    p = _command(qsubs, "show", quiz_drafts.quiz_show, "a draft at a glance",
+                 "Show a draft's settings and one line per question.")
+    p.add_argument("path", metavar="DRAFT", help="a draft folder or its quiz.json")

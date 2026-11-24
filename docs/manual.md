@@ -26,10 +26,11 @@ python canvas_fetch_submissions.py <command> [options]     (the old script name)
 10. [painter grades post](#painter-grades-post)
 11. [painter quiz export](#painter-quiz-export)
 12. [painter quiz uploads](#painter-quiz-uploads)
-13. [Exit status](#exit-status)
-14. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
-15. [Old options to new commands](#old-options-to-new-commands)
-16. [The window: painter-gui](#the-window-painter-gui)
+13. [Quiz drafts: painter quiz new, validate, show](#quiz-drafts-painter-quiz-new-validate-show)
+14. [Exit status](#exit-status)
+15. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
+16. [Old options to new commands](#old-options-to-new-commands)
+17. [The window: painter-gui](#the-window-painter-gui)
 
 ## Setup
 
@@ -55,6 +56,9 @@ The token is only ever sent to your Canvas host, and only over https.
 | `painter grades post FILE...` | post grade files: plan, confirm, post, verify |
 | `painter quiz export` | a quiz's content and the students' answers |
 | `painter quiz uploads` | a New Quiz's File Upload answers, through a browser |
+| `painter quiz new` | make a quiz draft in the library (offline) |
+| `painter quiz validate DRAFT...` | check drafts before a push (offline) |
+| `painter quiz show DRAFT` | a draft at a glance (offline) |
 
 ## Options every command takes
 
@@ -480,6 +484,44 @@ painter quiz uploads ... --connect http://localhost:9222
 Exit status: 0 done; 1 some students or files had problems (see the log);
 3 no submitted students to visit.
 
+## Quiz drafts: painter quiz new, validate, show
+
+```
+painter quiz new [TITLE] --library DIR [--from-export FILE]
+painter quiz validate DRAFT...
+painter quiz show DRAFT
+```
+
+A quiz draft is a New Quiz written in Painter, kept as a folder in your
+**quiz library**: a folder you choose (in the window, Settings › Quizzes).
+Each draft folder holds `quiz.json`. Drafts hold no student data, so the
+library can live on OneDrive or in git. These commands work offline; nothing
+is sent to Canvas (pushing drafts to Canvas comes in a later version).
+
+- `painter quiz new TITLE --library DIR` makes a blank draft. The folder name
+  comes from the title (`Hamlet: Act 3` → `hamlet-act-3`, then `-2`, `-3`…).
+- `--from-export FILE` makes a draft from a `<Quiz>_new-quiz.json` written by
+  `painter quiz export`, so a quiz exported in an earlier term can be reused
+  without Canvas. A TITLE given as well replaces the exported title.
+- `painter quiz validate` lists, for each draft, what must be fixed before a
+  push (`x`) and what is only worth knowing (`i`). Exit status: 0 nothing to
+  fix, 1 something to fix, 2 a file can't be read.
+- `painter quiz show` prints the settings and one line per question.
+
+| Option | Meaning |
+|---|---|
+| `--library DIR` | the quiz library folder (must already exist) |
+| `--from-export FILE` | start from a `painter quiz export` file instead of a blank quiz |
+
+Painter can edit multiple choice, multiple answer, true or false, essay and
+numeric questions. Every other kind (matching, ordering, fill in the blank,
+formula, hot spot, stimuli, item-bank questions) is kept as it came from
+Canvas, marked "kept as is", and goes back unchanged. Anything Canvas sends
+that Painter doesn't model is kept in the file too, so nothing is lost.
+
+`quiz.json` is plain JSON, sorted and indented so changes are easy to see in
+a diff. You can edit it by hand; `painter quiz validate` checks the result.
+
 ## Exit status
 
 | Code | Meaning |
@@ -489,7 +531,7 @@ Exit status: 0 done; 1 some students or files had problems (see the log);
 | 2 | bad input: wrong or misplaced options, a `--section`/`--student`/`--assignment` that matches nothing, errors in a grade file, `--yes` needed without a terminal |
 | 3 | nothing matched: none of the selected students has the quiz |
 | 4 | Canvas could not be used: bad token, no permission, not found, down or unreachable |
-| 5 | local setup: `CANVAS_API_TOKEN` not set, a package (openpyxl, playwright) or the browser missing, a file that can't be written |
+| 5 | local setup: `CANVAS_API_TOKEN` not set, a package (openpyxl, playwright) or the browser missing, a file that can't be written, the quiz library folder missing |
 | 6 | failed, cause unknown: a crash report is saved and its path printed |
 | 130 | interrupted with Ctrl+C |
 
