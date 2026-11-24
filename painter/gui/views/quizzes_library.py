@@ -1,0 +1,208 @@
+"""Quiz drafts: the library folder, its drafts, and making a new one. Offline."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QFileDialog, QFrame, QLineEdit, QVBoxLayout
+
+from painter.errors import InvalidInput, LibraryUnavailable, QuizFileError
+from painter.gui.views import View
+from painter.gui.widgets import (
+    Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label,
+)
+from painter.services.quiz_authoring import check_drafts, create_draft
+from painter.storage.quizlib import QuizLibrary
+
+
+class Ask:
+    """The file dialogs this screen opens; tests replace them."""
+
+    @staticmethod
+    def folder(parent, start: str) -> str | None:
+        return QFileDialog.getExistingDirectory(parent, "Choose the quiz library folder",
+                                                start or str(Path.home())) or None
+
+    @staticmethod
+    def export_file(parent, start: str) -> str | None:
+        path, _ = QFileDialog.getOpenFileName(
+            parent, "Make a draft from a quiz export", start or str(Path.home()),
+            "New Quiz exports (*_new-quiz.json);;JSON files (*.json)")
+        return path or None
+
+
+def status_of(check) -> tuple[str, str]:
+    """(pill kind, words) for one draft's row."""
+    if check.error:
+        return "bad", "Can't be read"
+    n = len(check.blocking)
+    if n:
+        return "run", f"{n} to fix"
+    if not check.doc["items"]:
+        return "cached", "No questions yet"
+    return "ok", "Ready"
+
+
+class QuizzesLibraryView(View):
+    name = "quizzes_library"
+    section = "quizzes"
+    title = "Quiz drafts"
+    needs_canvas = False
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.page.addWidget(heading(
+            "Quiz drafts", "Write New Quizzes here and check every question before it goes "
+            "to Canvas. Nothing is sent to Canvas from these screens.")[0])
+        self.banner = Banner()
+        self.page.addWidget(self.banner)
+        self.folder_card = Card("secondary")
+        self.page.addWidget(self.folder_card)
+        self.new_card = self._new_card()
+        self.page.addWidget(self.new_card)
+        self.search = SearchBox("drafts")
+        self.search.textChanged.connect(lambda _: self._filter())
+        self.page.addWidget(self.search)
+        self.list = QVBoxLayout()
+        self.list.setSpacing(10)
+        self.page.addLayout(self.list)
+        self.empty = label("", "muted", wrap=True)
+        self.page.addWidget(self.empty)
+        self.page.addStretch(1)
+        self.ask = Ask
+        self.rows: list[tuple[QFrame, object]] = []
+
+    def _new_card(self) -> Card:
+        card = Card()
+        card.body.addWidget(label("New quiz", "h2"))
+        self.new_title = QLineEdit()
+        self.new_title.setPlaceholderText("Title, e.g. Hamlet Act 3 quiz")
+        self.new_title.setAccessibleName("Title of the new quiz")
+        self.new_title.returnPressed.connect(self.make_new)
+        self.new_btn = button("＋ New quiz", "primary", self.make_new)
+        self.export_btn = button("From an export file…", "", self.from_export,
+                                 "Start from a quiz saved by `painter quiz export`")
+        row = hbox(self.new_title, self.new_btn, self.export_btn)
+        row.setStretch(0, 1)
+        card.body.addLayout(row)
+        return card
+
+    # ---- the folder ----
+    @property
+    def root(self) -> str:
+        return self.session.settings.quiz_library or ""
+
+    def _folder(self) -> bool:
+        """Show the folder card; True when the library is usable."""
+        clear(self.folder_card.body)
+        b = self.folder_card.body
+        if not self.root:
+            b.addWidget(label("Choose a quiz library folder", "h2"))
+            b.addWidget(label("Each draft is a folder in it, holding quiz.json. Drafts hold "
+                              "no student data, so the folder can be on OneDrive or in git.",
+                              "muted", wrap=True))
+            b.addLayout(hbox(button("Choose a folder…", "primary", self.choose_folder), None))
+            return False
+        here = Path(self.root).is_dir()
+        b.addLayout(hbox(label(f"<b>Library folder</b><br>{self.root}", wrap=True),
+                         button("Open folder", "", self._open_folder) if here else None,
+                         button("Change folder…", "", self.choose_folder)))
+        if not here:
+            b.addWidget(Banner("attention", "The folder isn't there",
+                               "If it's on a removable drive or OneDrive, make it available "
+                               "and come back, or choose the folder again. Painter doesn't "
+                               "use another folder instead."))
+        return here
+
+    def choose_folder(self):
+        path = self.ask.folder(self, self.root)
+        if path:
+            self.session.settings.quiz_library = str(Path(path))
+            self.session.save()
+            self.banner.set("info")
+            self.refresh()
+
+    def _open_folder(self):
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self.root))
+
+    # ---- drafts ----
+    def enter(self, message: tuple | None = None, **kw):
+        self.refresh()
+        if message:
+            self.banner.set(*message)
+
+    def refresh(self):
+        usable = self._folder()
+        self.new_card.setVisible(usable)
+        self.search.setVisible(usable)
+        clear(self.list)
+        self.rows = []
+        if not usable:
+            self.empty.setText("")
+            return
+        try:
+            drafts = QuizLibrary(self.root).drafts()
+        except (LibraryUnavailable, OSError) as exc:
+            self.banner.set("error", "Can't read the library folder", str(exc))
+            return
+        checks = check_drafts([d.folder for d in drafts])
+        for d, c in zip(drafts, checks):
+            row = self._row(d, c)
+            self.rows.append((row, d))
+            self.list.addWidget(row)
+        self.empty.setText("" if drafts else "No drafts yet. Make one above.")
+        self._filter()
+
+    def _row(self, d, check) -> QFrame:
+        f = QFrame()
+        f.setObjectName("row")
+        kind, words = status_of(check)
+        info = (f"<b style='font-size:15px'>{d.title}</b><br><span style='color:#5E574C'>"
+                f"{d.items} question{'s' * (d.items != 1)} · {d.points:g} points · "
+                f"{d.folder.name}</span>")
+        if check.error:
+            info += f"<br><span style='color:#5E574C'>{check.error}</span>"
+        open_btn = button("Open", "secondary", lambda _=False, p=d.folder: self.open(p))
+        open_btn.setAccessibleName(f"Open {d.title}")
+        open_btn.setEnabled(not check.error)
+        f.setLayout(hbox(label(info, wrap=True), Pill(kind, words), open_btn,
+                         margins=(16, 10, 16, 10)))
+        return f
+
+    def _filter(self):
+        shown = 0
+        for row, d in self.rows:
+            ok = self.search.matches(d.title, d.folder.name)
+            row.setVisible(ok)
+            shown += ok
+        if self.rows and not shown:
+            self.empty.setText("No drafts match the search.")
+        elif self.rows:
+            self.empty.setText("")
+
+    def open(self, folder: Path):
+        self.win.go("quiz_editor", path=Path(folder))
+
+    def make_new(self):
+        title = self.new_title.text().strip()
+        if not title:
+            self.banner.set("attention", "Give the quiz a title first", "")
+            self.new_title.setFocus()
+            return
+        self._create(title=title)
+
+    def from_export(self):
+        path = self.ask.export_file(self, self.root)
+        if path:
+            self._create(export=Path(path))
+
+    def _create(self, title: str | None = None, export: Path | None = None):
+        try:
+            folder = create_draft(self.root, title, export)
+        except (InvalidInput, QuizFileError, LibraryUnavailable, OSError) as exc:
+            self.banner.set("error", "The draft wasn't made", str(exc))
+            return
+        self.new_title.clear()
+        self.banner.set("info")
+        self.open(folder)

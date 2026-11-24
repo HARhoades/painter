@@ -15,7 +15,8 @@ painter download --base-url https://school.instructure.com --course 12345 --assi
 `download` fetches 4 files at a time by default (`--jobs 1` for one at a
 time, in order; the window has the same setting under Settings › Downloads).
 
-There's also a window for downloading submissions and posting grades:
+There's also a window for downloading submissions, posting grades and
+writing quiz drafts (offline, in a library folder you choose):
 `pip install -e .[gui]`, then `painter-gui` (see "The window" in the manual).
 
 Commands: `list`, `download`, `roster`, `organize`, `grades new`, `grades post`,
@@ -33,10 +34,13 @@ painter/
   domain/     roster, selection (--section/--student), matching (every ID and name rule),
               due dates, naming, assignments
   qti/        QTI 1.2 builder and package check
+  quiz/       quiz drafts, no I/O: document.py, items.py (cards <-> Canvas items),
+              types/ (one module per question type), validate.py, fields.py
   storage/    atomic.py (write-then-rename), tabular.py (CSV), files.py (downloads,
-              archives), runlog_xlsx.py (Excel log)
+              archives), runlog_xlsx.py (Excel log), quizlib.py (the quiz library)
   services/   one module per workflow: submissions, roster_export, organize,
-              grade_files, grading, quiz_plan, quiz_export, quiz_uploads
+              grade_files, grading, quiz_plan, quiz_export, quiz_uploads,
+              quiz_authoring
   events.py   Reporter, typed events (Stage, ItemDone, Waiting, ActionNeeded),
               QueueReporter for a GUI, watch() for the Canvas client
   errors.py   PainterError and subclasses (AuthFailed, NotFound, InvalidInput, Cancelled, ...)
@@ -45,7 +49,8 @@ painter/
               console.py (printing reporter, Ctrl+C), exit_codes.py (one table)
   gui/        the window (PySide6): app.py (main window), session.py, worker.py
               (TaskRunner), style.py (palette, stylesheet), views/ (one per screen),
-              widgets.py, student_picker.py; fonts/ (OFL)
+              widgets.py, student_picker.py, quiz_*.py and rich_text.py (the quiz
+              editor's forms); fonts/ (OFL)
   credentials.py  saved tokens in the OS credential store (keyring)
   crash.py    crash reports, shared by the CLI and the window
 canvas_fetch_submissions.py   the old script name; runs the same commands

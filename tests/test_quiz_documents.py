@@ -486,3 +486,22 @@ def test_quiz_show(run_cli, tmp_path):
     assert lines[2].split()[:4] == ["Q1", "Multiple", "choice", "2"]
     assert "Q2 'Soliloquy'" in lines[3] and "Discuss." in lines[3]
     assert "matching (kept as is)" in lines[5]
+
+
+# ---- card operations --------------------------------------------------------------
+def test_copy_insert_move():
+    from painter.quiz.items import copy_item, insert_item, move_item
+    a, b = item_from_canvas(CHOICE), item_from_canvas(NUMERIC)
+    c = copy_item(a)
+    assert c["id"] != a["id"] and c["body"]["choices"][0]["id"] != a["body"]["choices"][0]["id"]
+    assert [x["html"] for x in c["body"]["choices"]] == [x["html"] for x in a["body"]["choices"]]
+    assert "item" not in c["canvas_extra"] and c["canvas_extra"]["entry"]
+    assert blocking(check_item(c)) == []
+    assert copy_item(b)["body"]["answers"][0]["id"] != b["body"]["answers"][0]["id"]
+    items = [a, b]
+    assert insert_item(items, c, 2) == 2 and [i["id"] for i in items] == [a["id"], c["id"], b["id"]]
+    assert insert_item(items, new_item("essay"), 99) == 4
+    assert move_item(items, b["id"], 1) == 1 and items[0] is b
+    assert move_item(items, b["id"], 0) == 1
+    k = copy_item(item_from_canvas(MATCHING))
+    assert read_only(k) and k["body"] == item_from_canvas(MATCHING)["body"]

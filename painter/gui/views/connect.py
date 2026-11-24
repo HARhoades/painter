@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 from painter.config import TOKEN_ENV
 from painter.gui.download_prefs import DownloadPrefs
 from painter.gui.grade_prefs import GradeFilePrefs
+from painter.gui.quiz_prefs import QuizPrefs
 from painter.gui.session import ENV, check_connection
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, heading, hbox, label, show_problem
@@ -45,6 +46,8 @@ class ConnectView(View):
         self.page.addWidget(self.prefs)
         self.download_prefs = DownloadPrefs(self.session)
         self.page.addWidget(self.download_prefs)
+        self.quiz_prefs = QuizPrefs(self.session)
+        self.page.addWidget(self.quiz_prefs)
 
         self.banner = Banner()
         self.page.addWidget(self.banner)
@@ -279,6 +282,7 @@ class ConnectView(View):
         self._data_text()
         self.prefs.load()
         self.download_prefs.load()
+        self.quiz_prefs.load()
         if s.canvas is not None and self._checked:
             return                                   # back in Settings: leave it as it was
         if not self.url.text():

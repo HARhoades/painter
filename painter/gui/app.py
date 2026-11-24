@@ -16,7 +16,8 @@ from painter.gui.worker import TaskRunner
 LATER = ["Roster CSV", "Organize by section", "Quiz export", "Quiz uploads"]
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
          ("gradefiles", "Make grade files", "grade_files_make", "Making grade files…"),
-         ("grades", "Post grades", "grades_pick", "Working on grades…"))
+         ("grades", "Post grades", "grades_pick", "Working on grades…"),
+         ("quizzes", "Quiz drafts", "quizzes_library", "Working on quizzes…"))
 
 
 class MainWindow(QMainWindow):
@@ -117,7 +118,7 @@ class MainWindow(QMainWindow):
 
     # ---- navigation ----
     def _nav(self, view: str):
-        if not self.session.course:
+        if self.views[view].needs_canvas and not self.session.course:
             self.go("home")
             self.views["home"].banner.set("attention", "Choose a course first",
                                           "Click a course in the list above.")
@@ -130,7 +131,7 @@ class MainWindow(QMainWindow):
                 and not self.current.unsaved_ok():
             self._mark_nav(self.current)               # stay: undo the sidebar's tick
             return
-        if name not in ("connect",) and self.session.canvas is None:
+        if name not in ("connect",) and view.needs_canvas and self.session.canvas is None:
             view = self.views["connect"]
         self.current = view
         view.enter(**kw)

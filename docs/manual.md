@@ -586,9 +586,9 @@ belongs to the commands that use it.
 
 ## The window: painter-gui
 
-Downloading submissions, making grade files and posting grades also run in a
-window. Everything else stays on the command line for now (the
-sidebar lists those tasks as "later").
+Downloading submissions, making grade files, posting grades and writing quiz
+drafts also run in a window. Everything else stays on the command line for
+now (the sidebar lists those tasks as "later").
 
 ```
 pip install -e .[gui]
@@ -789,6 +789,52 @@ added. This is the window's version of `painter grades new`.
    what Canvas has. A log is saved next to the grade files. For rows that
    didn't take, "Post again" checks just those students against Canvas again
    (so a comment that did arrive isn't sent twice) and asks you to confirm.
+
+**Quiz drafts.** Write New Quizzes and check every question before they go
+to Canvas (pushing them to Canvas comes in a later version). This works
+offline, before connecting to Canvas.
+
+1. The first time, choose a **quiz library folder** (also in Settings ›
+   Quizzes). Each draft is a folder in it holding `quiz.json`; see
+   [Quiz drafts](#quiz-drafts-painter-quiz-new-validate-show). If the folder
+   is missing later (an unplugged drive, OneDrive not synced), the screen
+   says so; Painter never uses another folder instead.
+2. The list shows each draft with its number of questions, points and a
+   status: Ready, N to fix, No questions yet, or Can't be read. Make a new
+   draft from a title, or **From an export file…** to start from a quiz saved
+   by `painter quiz export`.
+3. **The editor.** Questions are cards on the left, numbered Q1, Q2…; drag
+   them (or use ↑ ↓) to reorder. **＋ Question** asks what kind (multiple
+   choice, multiple answer, true or false, essay, numeric) and which number it
+   should be, so "make this question 3" is one step. **Duplicate** and
+   **Delete** act on the selected card. **⚙ Quiz settings** holds the title,
+   instructions, gradebook group, grading, time limit, shuffling, attempts,
+   access code, IP filter and what students see after submitting.
+4. The selected card's form shows only the inputs its kind needs: choices
+   (A, B, C… with the correct one marked, feedback per choice, and points per
+   choice if you want them), accepted numeric answers (exact, within a
+   margin, in a range, to a precision), an essay's word limit and notes for
+   graders, and so on. Feedback, the card's title (only you see it) and a
+   calculator are folded under "Feedback, title and calculator".
+5. Question text is rich text: bold, italic, underline, sub- and superscript
+   and lists. Text that uses anything else (images, tables, links, styles
+   from Canvas) is shown and edited as HTML, so nothing is lost; the HTML
+   button switches to the source at any time. Text you don't touch is saved
+   exactly as it was.
+6. **Checks run as you type.** What must be fixed before a push is marked ✕
+   under the field and counted on the card in the list and at the top; notes
+   are marked ⓘ. Checks never stop you saving.
+7. **Preview** shows the card roughly as students see it; "Show the answers"
+   marks the key, accepted answers, grader notes and feedback.
+8. **Save** (Ctrl+S) writes `quiz.json`. Undo and Redo (Ctrl+Z, Ctrl+Y) step
+   back through every change since the draft was opened; typing in one field
+   counts as one step. Leaving with unsaved changes asks to save, discard or
+   stay. If another program changed the file meanwhile, Painter asks whether
+   to reload it or save over it.
+
+Question kinds Painter can't edit yet (matching, ordering, fill in the blank,
+formula, hot spot, stimuli, item-bank questions) appear as cards marked "kept
+as is": you can move or delete them, and they go back to Canvas unchanged.
 
 **One task at a time.** While a download or a post runs, the other task waits.
 Closing the window during a download asks first and then stops cleanly;

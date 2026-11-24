@@ -191,6 +191,26 @@ QFrame#student[state="missing"] { background: ${highlight_tint}; border: 2px sol
 QFrame#student[state="changed"] { background: ${primary_tint}; border: 2px solid ${primary}; }
 QPlainTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
 QPlainTextEdit#comment:focus { border: 2px solid ${ink}; }
+QSpinBox, QDoubleSpinBox { min-height: 34px; min-width: 72px; padding: 0 26px 0 8px;
+  border: 1px solid ${field_border}; border-radius: 8px; background: #FFFFFF; }
+QSpinBox:focus, QDoubleSpinBox:focus { border: 2px solid ${ink}; }
+QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right;
+  width: 22px; border: 0; border-left: 1px solid ${line}; border-top-right-radius: 7px; }
+QSpinBox::down-button, QDoubleSpinBox::down-button { subcontrol-origin: border; subcontrol-position: bottom right;
+  width: 22px; border: 0; border-left: 1px solid ${line}; border-bottom-right-radius: 7px; }
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: ${primary_tint}; }
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("${chevron_up}"); width: 10px; height: 10px; }
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("${chevron_down}"); width: 10px; height: 10px; }
+QSpinBox:disabled, QDoubleSpinBox:disabled { color: ${muted}; background: ${well}; }
+QLabel#fieldproblem { font-size: 13px; padding: 2px 0 2px 8px; }
+QLabel#fieldproblem[kind="fix"] { color: ${ink}; font-weight: 600; border-left: 3px solid ${ink}; }
+QLabel#fieldproblem[kind="note"] { color: ${muted}; border-left: 3px solid ${line}; }
+QLabel#muted[kind="dirty"] { color: ${ink}; font-weight: 600; }
+QTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
+QTextEdit#comment:focus { border: 2px solid ${ink}; }
+QTextBrowser { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px; padding: 6px; }
+QListWidget::item { padding: 8px 6px; border-bottom: 1px solid ${line}; }
 QFrame#summary { background: ${surface}; border: 2px solid ${primary}; border-radius: 14px; }
 QDialog { background: ${surface}; }
 QToolTip { background: ${ink}; color: #FFFFFF; border: 0; padding: 4px 8px; }
@@ -206,6 +226,7 @@ def build_qss(p: Palette = PAINTER) -> str:
                           heading_font=HEADING_FONT,
                           check_icon=(ICONS / "check.svg").as_posix(),
                           chevron_down=(ICONS / "chevron-down.svg").as_posix(),
+                          chevron_up=(ICONS / "chevron-up.svg").as_posix(),
                           chevron_left=(ICONS / "chevron-left.svg").as_posix(),
                           chevron_right=(ICONS / "chevron-right.svg").as_posix())
 

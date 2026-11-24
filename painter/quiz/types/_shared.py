@@ -54,6 +54,11 @@ def choices_data(choices: list[dict]) -> dict:
                         for n, c in enumerate(choices, start=1)]}
 
 
+def choice_letter(n: int) -> str:
+    """Choices are lettered A, B, C… in the window and in messages."""
+    return chr(64 + n) if n <= 26 else str(n)
+
+
 def check_choices(choices, problems, at_least: int = 2) -> None:
     if not isinstance(choices, list) or len(choices) < at_least:
         problems("choices", f"needs at least {at_least} choices")
@@ -63,4 +68,4 @@ def check_choices(choices, problems, at_least: int = 2) -> None:
         problems("choices", "every choice needs its own id")
     for n, c in enumerate(choices, start=1):
         if html_empty(c.get("html")):
-            problems("choices", f"choice {n} is empty")
+            problems("choices", f"choice {choice_letter(n)} is empty")

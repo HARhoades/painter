@@ -112,3 +112,37 @@ def item_from_canvas(qi: dict, item_id: str | None = None) -> dict:
         extra[section] = _leftovers(entry.get(section), sent[section])
     item["canvas_extra"] = {k: v for k, v in extra.items() if v}
     return item
+
+
+# ---- card operations (the editor's list) ------------------------------------
+def copy_item(item: dict) -> dict:
+    """A duplicate card: same content, new ids (its own and its choices' and
+    answers'), no Canvas pass-through of per-item keys, no bank origin."""
+    out = copy.deepcopy(item)
+    out["id"] = new_id()
+    body = out.get("body") or {}
+    old_new = {}
+    for key in ("choices", "answers"):
+        for row in body.get(key) or []:
+            if isinstance(row, dict) and row.get("id"):
+                old_new[row["id"]] = row["id"] = new_id()
+    if read_only(out):
+        return out
+    out["canvas_extra"] = {k: v for k, v in (out.get("canvas_extra") or {}).items()
+                           if k != "item"}
+    out["from_bank"] = None
+    return out
+
+
+def insert_item(items: list, item: dict, position: int) -> int:
+    """Put a card at 1-based position (clamped to 1..len+1); returns where it went."""
+    at = max(1, min(int(position), len(items) + 1))
+    items.insert(at - 1, item)
+    return at
+
+
+def move_item(items: list, item_id: str, position: int) -> int:
+    """Move a card to 1-based position (clamped); returns where it went."""
+    i = next(n for n, it in enumerate(items) if it.get("id") == item_id)
+    item = items.pop(i)
+    return insert_item(items, item, position)

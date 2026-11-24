@@ -9,8 +9,9 @@ from painter.gui.widgets import scroll_page
 
 class View(QWidget):
     name = ""
-    section = None            # which sidebar task it belongs to: "download" | "gradefiles" | "grades" | None
+    section = None            # which sidebar task it belongs to: "download" | "gradefiles" | "grades" | "quizzes" | None
     title = "Painter"
+    needs_canvas = True       # False: works offline, before connecting (quiz drafts)
 
     def __init__(self, win):
         super().__init__()
@@ -43,6 +44,8 @@ def all_views():
     from painter.gui.views.grades_preview import GradesPreviewView
     from painter.gui.views.grades_result import GradesResultView
     from painter.gui.views.grades_review import GradesReviewView
+    from painter.gui.views.quiz_editor import QuizEditorView
+    from painter.gui.views.quizzes_library import QuizzesLibraryView
     return [ConnectView, HomeView, DownloadSetupView, DownloadRunView, DownloadDoneView,
             GradeFilesMakeView, GradesPickView, GradesPreviewView, GradesReviewView,
-            GradesResultView]
+            GradesResultView, QuizzesLibraryView, QuizEditorView]
