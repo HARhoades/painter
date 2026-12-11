@@ -956,8 +956,8 @@ Post grades. It works without connecting; the course comes from the file.
    category: its letter and name, the average in points (the category with
    the smallest share of its points in rose), the code most students got
    there, and a dot per student from 0 to the category's points with a tick
-   at the average. An off-the-top category shows the average taken off and
-   how many students it was taken off for. Hover a category for its
+   at the average. An off-the-top category shows the average taken off (for
+   example −2.5, or 0) and how many students it was taken off for. Hover a category for its
    subcategories. **Hide** folds it to one line (average, SD, range,
    flagged); Painter remembers the choice.
 6. **Export grades…** writes the done students' grades and comments into the

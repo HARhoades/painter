@@ -111,8 +111,9 @@ class SummaryStrip(Card):
         self.figs = QGridLayout()
         self.figs.setHorizontalSpacing(24)
         self.figs.setVerticalSpacing(10)
+        self.overall.layout().addStretch(1)         # figures centred top to bottom
         self.overall.layout().addLayout(self.figs)
-        self.overall.layout().addStretch(1)         # figures stay at the top
+        self.overall.layout().addStretch(1)
         self.cats = panel()
         self.cats.layout().addWidget(label("By category", "h2"))
         self.cat_grid = QGridLayout()
@@ -164,7 +165,8 @@ class SummaryStrip(Card):
         name = label(cat.name, wrap=True)
         name.setMaximumWidth(170)
         if cat.off_the_top:
-            avg = label(f"−{points(cat.mean_c)} off the top")
+            avg = label(f"−{points(cat.mean_c)}" if round(cat.mean_c) else "0")
+            tip += "\nAverage taken off the top of the total"
         else:
             avg = label(f"{points(cat.mean_c)} / {points(cat.cap_c)}", "lowavg" if is_low else "")
             if is_low:
