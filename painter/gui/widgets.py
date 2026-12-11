@@ -428,6 +428,7 @@ def clear(layout: QLayout) -> None:
     while layout.count():
         item = layout.takeAt(0)
         if item.widget():
+            item.widget().hide()            # gone at once, not when the event loop deletes it
             item.widget().deleteLater()
         elif item.layout():
             clear(item.layout())

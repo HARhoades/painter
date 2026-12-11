@@ -12,15 +12,18 @@ per version beside the records. With it, a session can be rebuilt exactly
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 import hashlib
 from pathlib import Path
+
+from painter.errors import InvalidInput
 
 from painter.rubric import ENGINE_VERSION, fmt_grade, rubric_to_data
 from painter.services.grade_edits import normalize_comments
 from painter.services.grade_files import parse_grade_file, parse_term_name
 from painter.services.grading_session import (
-    Session, comment_for, is_done, result_for,
+    Session, comment_for, find_session, is_done, result_for,
 )
 import painter.storage.grading_store as store
 
@@ -114,3 +117,28 @@ def latest_record(s: Session) -> tuple[dict | None, list[str]]:
     records, warnings = store.read_records(s.root, assignment=s.assignment_id,
                                            section=s.section_id)
     return (records[0] if records else None), warnings
+
+
+@dataclass
+class Recorded:
+    """A record kept after a post, and the session it came from."""
+    session: Session
+    path: Path
+
+
+def record_posts(root: Path, plans, result, posted_at: datetime) -> list[Recorded]:
+    """After a post (PostResult): a record for each posted grade file that was
+    graded in a saved session and posted cleanly. Files without a session,
+    and files with a row that didn't take, get none."""
+    out = []
+    for plan in plans.plans:
+        try:
+            s = find_session(root, plan.source.path)
+        except (InvalidInput, OSError):
+            continue
+        if s is None:
+            continue
+        path = write_record(s, result.rows, posted_at, result.log_path)
+        if path:
+            out.append(Recorded(s, path))
+    return out

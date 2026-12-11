@@ -43,6 +43,8 @@ class GradesResultView(View):
         self.page.addWidget(self.bar)
         self.banner = Banner()
         self.page.addWidget(self.banner)
+        self.records = Banner()             # grading records kept, and the delete offer
+        self.page.addWidget(self.records)
         self.again_all = button("↻  Post again", "primary", lambda: self.post_again(None))
         card = Card()
         card.body.addLayout(hbox(label("Verification", "h2"), None, label("Problems first", "muted")))
@@ -209,6 +211,36 @@ class GradesResultView(View):
         if res.log_path:
             self.log_text.setText(f"Log: {res.log_path}")
             self.open_log.setVisible(True)
+        self._show_records()
+
+    # ---- grading records (Grade with a rubric) ----
+    def _show_records(self):
+        job = self.job
+        self.records.clear_actions()
+        if job is None or not (job.records or job.record_error):
+            self.records.set("info")
+            return
+        if job.record_error:
+            self.records.set("attention", "The grading record couldn't be kept",
+                             job.record_error)
+            return
+        kept = [r for r in job.records if r.session.path.exists()]
+        names = ", ".join(r.session.grade_file.name for r in job.records)
+        if not kept:
+            self.records.set("info", "Grading record kept",
+                             f"For {names}. The working session was deleted.")
+            return
+        self.records.set("ok", "Grading record kept",
+                         f"What was posted for {names} is recorded, so its grading can be "
+                         "rebuilt. Delete the working session? Nothing posted is lost.")
+        self.records.add_action(button("Delete the working session", "link",
+                                       self.delete_sessions))
+
+    def delete_sessions(self):
+        from painter.services.grading_session import delete_session
+        for r in self.job.records:
+            delete_session(r.session)
+        self._show_records()
 
     def _open_log(self):
         if self.result and self.result.log_path:

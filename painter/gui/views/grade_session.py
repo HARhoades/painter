@@ -1,0 +1,651 @@
+"""Grade with a rubric, step 2: the Grade screen (rubric grading G3).
+
+Three panes: the students, the rubric (a row per code, quick entry,
+adjustments) and the score (total, categories, problems, the comment as it
+will be written, the notes). Every change is saved to the session at once
+(debounced); Export writes the done students into the grade file, and Post
+these grades hands the file to Post grades. Keys: / quick entry,
+Ctrl+Enter done and next, Alt+Down/Up next and previous student.
+"""
+from __future__ import annotations
+
+from statistics import median
+import time
+
+from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QApplication, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+    QScrollArea, QSplitter, QVBoxLayout, QWidget,
+)
+
+from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
+from painter.gui.views import View
+from painter.gui.views.grade_setup import ask, rebuild_text, tell
+from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label
+from painter.rubric import fmt, fmt_grade, summarize
+from painter.rubric.model import INSTRUCTOR, PER
+from painter.services.grade_edits import FileChanged
+from painter.services.grading_actions import GROUP, INDIVIDUAL, Editor, describe
+from painter.services.grading_session import (
+    TimeKeeper, comment_for, export_grades, is_done, mark_done, result_for, save_session,
+)
+
+
+def scroller(inner: QWidget) -> QScrollArea:
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setWidget(inner)
+    area.setFrameShape(QScrollArea.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)    # rows wrap to the width
+    return area
+
+
+def column() -> tuple[QWidget, QVBoxLayout]:
+    w = QWidget()
+    lay = QVBoxLayout(w)
+    lay.setContentsMargins(6, 6, 6, 6)
+    lay.setSpacing(8)
+    return w, lay
+
+
+class GradeSessionView(View):
+    name = "grade_session"
+    section = "grading"
+    title = "Grade with a rubric"
+    needs_canvas = False
+
+    def __init__(self, win):
+        super().__init__(win)
+        head, self.head_title, self.head_sub = heading("Grade with a rubric")
+        self.page.addWidget(head)
+        self.summary_btn = button("Section summary", "secondary", self.show_summary)
+        self.export_btn = button("Export grades…", "primary", self.export)
+        self.page.addLayout(hbox(button("‹ Change file or rubric", "link",
+                                        lambda: self.win.go("grade_setup")), None,
+                                 self.summary_btn, self.export_btn))
+        self.banner = Banner()
+        self.page.addWidget(self.banner)
+        split = QSplitter(Qt.Horizontal)
+        split.addWidget(self._students_pane())
+        split.addWidget(self._rubric_pane())
+        split.addWidget(self._score_pane())
+        split.setSizes([240, 600, 440])
+        split.setMinimumHeight(640)
+        self.page.addWidget(split, 1)
+        self.s = None
+        self.key: str | None = None
+        self.scope = GROUP
+        self.rows: dict[str, CodeRow] = {}
+        self.cats: dict[str, CategoryBox] = {}
+        self.ask, self.tell = ask, tell                       # replaced in tests
+        self.save_timer = QTimer(self)
+        self.save_timer.setSingleShot(True)
+        self.save_timer.setInterval(400)
+        self.save_timer.timeout.connect(self.save_now)
+        self.timekeeper: TimeKeeper | None = None
+        self.clock = time.monotonic                           # replaced in tests
+        self._keys()
+        QGuiApplication.instance().applicationStateChanged.connect(self._app_state)
+
+    # ---- panes ----
+    def _students_pane(self) -> QWidget:
+        w, lay = column()
+        self.progress_text = label("", "h2")
+        self.progress = QProgressBar()
+        self.progress.setObjectName("catbar")
+        self.progress.setTextVisible(False)
+        self.progress.setFixedHeight(10)
+        lay.addWidget(self.progress_text)
+        lay.addWidget(self.progress)
+        self.list = QListWidget()
+        self.list.setObjectName("gradestudents")
+        self.list.currentRowChanged.connect(self._row_changed)
+        lay.addWidget(self.list, 1)
+        return w
+
+    def _rubric_pane(self) -> QWidget:
+        w, lay = column()
+        self.scope_bar = QWidget()
+        self.scope_group = button("", "chip", lambda: self.set_scope(GROUP))
+        self.scope_mine = button("", "chip", lambda: self.set_scope(INDIVIDUAL))
+        for b in (self.scope_group, self.scope_mine):
+            b.setCheckable(True)
+        self.scope_hint = label("", "muted", wrap=True)
+        sb = QVBoxLayout(self.scope_bar)
+        sb.setContentsMargins(0, 0, 0, 0)
+        sb.addLayout(hbox(self.scope_group, self.scope_mine, None))
+        sb.addWidget(self.scope_hint)
+        lay.addWidget(self.scope_bar)
+        self.adjust = AdjustmentsBox()
+        self.adjust.changed.connect(self.changed)
+        lay.addWidget(self.adjust)
+        self.quick = QLineEdit()
+        self.quick.setPlaceholderText("Type codes, e.g. A4 or A4x2 B5 -F6   (Enter applies; "
+                                      "a minus removes)")
+        self.quick.setAccessibleName("Code entry")
+        self.quick.returnPressed.connect(self.apply_quick)
+        lay.addWidget(self.quick)
+        self.notes = label("", "muted", wrap=True)
+        lay.addWidget(self.notes)
+        self.cats_widget, self.cats_layout = column()
+        self.cats_layout.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(scroller(self.cats_widget), 1)
+        return w
+
+    def _score_pane(self) -> QWidget:
+        w, lay = column()
+        self.total = label("", "big")
+        self.state = label("", "muted")
+        lay.addLayout(hbox(self.total, None, self.state))
+        self.who = label("", wrap=True)
+        lay.addWidget(self.who)
+        self.group_box = Card()
+        self.group_title = label("", "h2", wrap=True)
+        self.group_box.body.addWidget(self.group_title)
+        self.group_members = QVBoxLayout()
+        self.group_box.body.addLayout(self.group_members)
+        lay.addWidget(self.group_box)
+        self.bars = QVBoxLayout()
+        lay.addLayout(self.bars)
+        self.errors, self.flags, self.warnings = Banner(), Banner(), Banner()
+        for b in (self.errors, self.flags, self.warnings):
+            lay.addWidget(b)
+        lay.addLayout(hbox(label("Comment", "h2"), None,
+                           button("Copy", "link", self.copy_comment)))
+        self.comment = QPlainTextEdit()
+        self.comment.setObjectName("comment")
+        self.comment.setReadOnly(True)
+        self.comment.setAccessibleName("The comment as it will be written")
+        self.comment.setMinimumHeight(170)
+        lay.addWidget(self.comment)
+        self.note_label = label("", "h2", wrap=True)
+        self.note = QPlainTextEdit()
+        self.note.setAccessibleName("Note at the end of the comment")
+        self.note.setMaximumHeight(80)
+        self.note.textChanged.connect(self._note_changed)
+        self.own_label = label("", "h2", wrap=True)
+        self.own_note = QPlainTextEdit()
+        self.own_note.setMaximumHeight(70)
+        self.own_note.textChanged.connect(self._note_changed)
+        for x in (self.note_label, self.note, self.own_label, self.own_note):
+            lay.addWidget(x)
+        self.done_btn = button("Mark done and go to next", "primary", self.done_next)
+        self.undone_btn = button("Not done", "secondary", self.not_done)
+        self.clear_btn = button("Clear codes", "link", self.clear_codes)
+        lay.addLayout(hbox(self.done_btn, self.undone_btn, None, self.clear_btn))
+        lay.addWidget(label("/ code entry · Ctrl+Enter done and next · Alt+↓ / Alt+↑ next / "
+                            "previous student", "muted", wrap=True))
+        lay.addWidget(self._word_count())
+        lay.addStretch(1)
+        return scroller(w)
+
+    def _word_count(self) -> QWidget:
+        card = Card()
+        self.wc_count = label("0 words", "muted")
+        card.body.addLayout(hbox(label("Word count", "h2"), None, self.wc_count))
+        self.wc_text = QPlainTextEdit()
+        self.wc_text.setPlaceholderText("Paste text here to count its words")
+        self.wc_text.setMaximumHeight(90)
+        self.wc_text.textChanged.connect(lambda: self.wc_count.setText(
+            f"{len(self.wc_text.toPlainText().split())} words"))
+        card.body.addWidget(self.wc_text)
+        return card
+
+    def _keys(self) -> None:
+        for seq, slot in (("Ctrl+Return", self.done_next), ("Ctrl+Enter", self.done_next),
+                          ("Alt+Down", lambda: self.step(1)), ("Alt+Up", lambda: self.step(-1))):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.setContext(Qt.WidgetWithChildrenShortcut)
+            sc.activated.connect(slot)
+
+    def keyPressEvent(self, ev):
+        if ev.text() == "/":
+            self.quick.setFocus()
+            return
+        super().keyPressEvent(ev)
+
+    # ---- entering and leaving ----
+    def enter(self, session=None, report=None, **kw):
+        if session is not None:
+            self.load(session)
+            if report is not None:
+                self.banner.set("info", "Rebuilt from what was already there",
+                                rebuild_text(session, report))
+            else:
+                self.banner.set("info")
+        if self.s is not None:
+            self._start_timer()
+            QApplication.instance().installEventFilter(self)
+
+    def load(self, s) -> None:
+        self.s = s
+        self.head_title.setText(s.assignment_title or f"Assignment {s.assignment_id}")
+        self.head_title.setAccessibleName(self.head_title.text())
+        self.head_sub.setText(", ".join(x for x in (
+            f"Section {s.section_title}" if s.section_title else "", s.instructor,
+            s.rubric.title, s.grade_file.name) if x))
+        self.head_sub.setVisible(True)
+        self._build_rubric()
+        self.key = s.current if s.current in s.keys else (s.keys[0] if s.keys else None)
+        self.scope = GROUP
+        self.refresh_list()
+        self.show_student()
+
+    def _start_timer(self) -> None:
+        self.timekeeper = TimeKeeper(self.s, self.clock)
+        self._focus_time()
+
+    def unsaved_ok(self, closing: bool = False) -> bool:
+        self.stop()
+        return True
+
+    def stop(self) -> None:
+        """Leaving the screen: stop the clock and save now."""
+        QApplication.instance().removeEventFilter(self)
+        if self.timekeeper is not None:
+            self.timekeeper.window_active(False)
+        self.save_now()
+
+    def eventFilter(self, obj, ev):
+        if self.timekeeper is not None and ev.type() in (QEvent.KeyPress, QEvent.MouseButtonPress):
+            self.timekeeper.activity()
+        return False
+
+    def _app_state(self, state):
+        if self.timekeeper is not None and self.win.current is self:
+            self.timekeeper.window_active(state == Qt.ApplicationActive)
+
+    def _focus_time(self) -> None:
+        if self.timekeeper is None or self.key is None:
+            return
+        g = self.s.group_of(self.key)
+        self.timekeeper.focus(g.members if g and self.scope == GROUP else [self.key])
+
+    def save_now(self) -> None:
+        self.save_timer.stop()
+        if self.s is None:
+            return
+        if self.timekeeper is not None:
+            self.timekeeper.flush()
+        self.s.current = self.key
+        save_session(self.s)
+
+    # ---- the rubric pane ----
+    def _build_rubric(self) -> None:
+        clear(self.cats_layout)
+        self.rows, self.cats = {}, {}
+        for cat in self.s.rubric.categories:
+            box = CategoryBox(cat)
+            self.cats[cat.id] = box
+            subs = cat.subcategories or [None]
+            for sub in subs:
+                if sub is not None:
+                    box.add_sub(sub.id)
+                for code in [c for c in cat.codes if c.sub == (sub.id if sub else None)
+                             or (sub is None and not cat.subcategories)]:
+                    self._add_row(box, code)
+            for code in [c for c in cat.codes if cat.subcategories and not c.sub]:
+                self._add_row(box, code)
+            self.cats_layout.addWidget(box)
+        self.cats_layout.addStretch(1)
+        notes = list(self.s.rubric.notes)
+        notes += [f"{', '.join(lim.codes)}: up to {lim.max} together. {lim.note}".strip()
+                  for cat in self.s.rubric.categories for lim in cat.limits]
+        self.notes.setText("<br>".join(notes))
+        self.notes.setVisible(bool(notes))
+
+    def _add_row(self, box: CategoryBox, code) -> None:
+        row = CodeRow(code, describe(self.s, code.code))
+        row.toggled.connect(self.toggle)
+        row.counted.connect(self.count)
+        row.entered.connect(self.instructor)
+        self.rows[code.code] = row
+        box.rows_layout.addWidget(row)
+
+    # ---- changes ----
+    def editor(self) -> Editor:
+        return Editor(self.s, self.key, self.scope)
+
+    def _report(self, messages) -> None:
+        if messages:
+            bad = any(m.bad for m in messages)
+            self.banner.set("attention" if bad else "info", "",
+                            " · ".join(m.text for m in messages))
+
+    def toggle(self, code: str, on: bool) -> None:
+        self._report(self.editor().set_on(code, on))
+        self.changed()
+
+    def count(self, code: str, n: int) -> None:
+        self._report(self.editor().set_count(code, max(0, n)))
+        self.changed()
+
+    def instructor(self, code: str, points: str, note: str) -> None:
+        self.editor().set_instructor(code, points, note)
+        self.changed()
+
+    def apply_quick(self) -> None:
+        r = self.editor().quick_entry(self.quick.text())
+        parts = [", ".join(r.done)] if r.done else []
+        parts += [m.text for m in r.messages]
+        if r.unknown:
+            parts.append(f"Not a code in this rubric: {', '.join(r.unknown)}")
+        self.banner.set("attention" if r.unknown or any(m.bad for m in r.messages) else "info",
+                        "", " · ".join(p for p in parts if p))
+        self.quick.clear()
+        self.changed()
+        if r.focus and self.rows[r.focus].fields is not None:
+            self.rows[r.focus].p_edit.setFocus()
+
+    def set_scope(self, scope: str) -> None:
+        self.scope = scope
+        self._focus_time()
+        self.show_student()
+
+    def changed(self) -> None:
+        self.refresh_student()
+        self.refresh_list_row(self.key)
+        self.save_timer.start()
+
+    def _note_changed(self) -> None:
+        if self.s is None or self.key is None or getattr(self, "_loading", False):
+            return
+        g, st = self.s.group_of(self.key), self.s.state(self.key)
+        if g:
+            g.note = self.note.toPlainText()
+            st.own_note = self.own_note.toPlainText()
+        else:
+            st.note = self.note.toPlainText()
+        self.changed()
+
+    def clear_codes(self) -> None:
+        self.editor().clear()
+        self.changed()
+
+    # ---- students ----
+    def _row_changed(self, row: int) -> None:
+        if self.s is None or row < 0 or row >= len(self.s.keys):
+            return
+        key = self.s.keys[row]
+        if key != self.key:
+            g_old = self.s.group_of(self.key) if self.key else None
+            if g_old is None or key not in g_old.members:
+                self.scope = GROUP
+            self.key = key
+            self._focus_time()
+            self.show_student()
+            self.save_timer.start()
+
+    def step(self, delta: int) -> None:
+        if self.s and self.s.keys:
+            self.list.setCurrentRow(max(0, min(len(self.s.keys) - 1, self.list.currentRow() + delta)))
+            self.quick.setFocus()
+
+    def go_to(self, key: str) -> None:
+        self.list.setCurrentRow(self.s.keys.index(key))
+
+    def done_next(self) -> None:
+        if self.s is None or self.key is None:
+            return
+        problems = mark_done(self.s, self.key)
+        if problems:
+            self.banner.set("error", "Fix these before marking done", "\n".join(problems))
+            return
+        self.banner.set("info")
+        g = self.s.group_of(self.key)
+        self.refresh_list()
+        keys = self.s.keys
+        start = keys.index(self.key)
+        for k in keys[start + 1:] + keys[:start]:
+            if not is_done(self.s, k) and not (g and k in g.members):
+                self.go_to(k)
+                self.quick.setFocus()
+                break
+        else:
+            self.show_student()
+            self.banner.set("ok", "Every student is marked done", "Export when you're ready.")
+        self.save_timer.start()
+
+    def not_done(self) -> None:
+        mark_done(self.s, self.key, False)
+        self.changed()
+        self.refresh_list()
+
+    # ---- showing ----
+    def status_of(self, key: str) -> tuple[str, str]:
+        """(score text, status text) for the list."""
+        st, g, e = self.s.state(key), self.s.group_of(key), self.s.entry(key)
+        if not (st.has_work() or g):
+            return "", f"In file: {e.grade}" if e and e.grade else "Not started"
+        res = result_for(self.s, key)
+        bits = ["Done" if is_done(self.s, key) else "In progress"]
+        if g:
+            bits.append(g.name)
+        if res.flags:
+            bits.append("Review")
+        if res.errors:
+            bits.append("Needs fix")
+        return fmt_grade(res.total_c), " · ".join(bits)
+
+    def refresh_list(self) -> None:
+        self.list.blockSignals(True)
+        self.list.clear()
+        for key in self.s.keys:
+            item = QListWidgetItem()
+            self.list.addItem(item)
+            self._set_item(item, key)
+        if self.key in self.s.keys:
+            self.list.setCurrentRow(self.s.keys.index(self.key))
+        self.list.blockSignals(False)
+        self._progress()
+
+    def _set_item(self, item: QListWidgetItem, key: str) -> None:
+        score, status = self.status_of(key)
+        item.setText(f"{self.s.name_of(key)}    {score}\n{status}")
+
+    def refresh_list_row(self, key: str | None) -> None:
+        g = self.s.group_of(key) if key else None
+        for k in (g.members if g else [key] if key else []):
+            if k in self.s.keys:
+                self._set_item(self.list.item(self.s.keys.index(k)), k)
+        self._progress()
+
+    def _progress(self) -> None:
+        n = len(self.s.keys)
+        done = sum(1 for k in self.s.keys if is_done(self.s, k))
+        self.progress_text.setText(f"{done} of {n} done")
+        self.progress.setMaximum(max(n, 1))
+        self.progress.setValue(done)
+
+    def show_student(self) -> None:
+        if self.s is None or self.key is None:
+            return
+        self._loading = True
+        g, st = self.s.group_of(self.key), self.s.state(self.key)
+        self.scope_bar.setVisible(g is not None)
+        if g:
+            self.scope_group.setText(f"Whole group ({len(g.members)})")
+            self.scope_mine.setText(f"Only {self.s.name_of(self.key)}")
+            self.scope_group.setChecked(self.scope == GROUP)
+            self.scope_mine.setChecked(self.scope == INDIVIDUAL)
+            self.scope_hint.setText(
+                f"Codes and adjustments here apply to {self.s.name_of(self.key)} only, on top "
+                "of the group's." if self.scope == INDIVIDUAL else
+                f"Checked codes apply to everyone in {g.name}.")
+        self.adjust.setVisible(g is None or self.scope == INDIVIDUAL)
+        self.adjust.show_items(self.s.name_of(self.key), st.adjustments)
+        self.note_label.setText(f"Group comment (all of {g.name})" if g else
+                                "Note added to the end of the comment")
+        self.note.setPlainText(g.note if g else st.note)
+        self.own_label.setVisible(g is not None)
+        self.own_note.setVisible(g is not None)
+        self.own_label.setText(f"Note for {self.s.name_of(self.key)} only")
+        self.own_note.setPlainText(st.own_note)
+        self._loading = False
+        self.refresh_student()
+
+    def refresh_student(self) -> None:
+        res = result_for(self.s, self.key)
+        self._rows(res)
+        self._score(res)
+
+    def _rows(self, res) -> None:
+        ed = self.editor()
+        sel, other, covered = ed.sel, ed.other, ed.covered()
+        name = self.s.name_of(self.key)
+        for code, row in self.rows.items():
+            d = self.s.rubric.codes[code].deduction
+            v, ov = sel.get(code), other.get(code)
+            locked = ed.individual and ov is not None and d.kind != PER
+            src = "shared" if locked or not ed.individual else "individual"
+            line = next((ln for ln in res.lines if ln.code == code and ln.source == src), None)
+            on = v is not None or locked
+            pts = (f"−{fmt(line.points_c)}" if on and line else
+                   "—" if d.kind == INSTRUCTOR else f"−{fmt(d.points_c or 0)}")
+            tag = ""
+            if ov is not None:
+                n = ov if isinstance(ov, int) and not isinstance(ov, bool) else 0
+                tag = (f"Whole group: {n}" if d.kind == PER else "Whole group") if ed.individual \
+                    else (f"+{n} for {name} only" if d.kind == PER else f"Also on {name} only")
+            row.show_state(RowState(on, locked, covered.get(code, ""),
+                                    v if isinstance(v, int) and not isinstance(v, bool) else 0,
+                                    pts, tag, v if isinstance(v, dict) else None))
+        for cat in res.categories:
+            text = (f"−{fmt_grade(cat.ded_c)} off the top" if cat.off_the_top and cat.ded_c else
+                    "Off the top" if cat.off_the_top else
+                    f"{fmt_grade(cat.score_c)} / {fmt_grade(cat.cap_c)}")
+            subs = {s.id: f"{s.name}   {fmt_grade(s.cap_c - s.ded_c)} / {fmt_grade(s.cap_c)}"
+                    for s in cat.subs}
+            self.cats[cat.id].set_scores(text, subs)
+
+    def _score(self, res) -> None:
+        s, key = self.s, self.key
+        g, e = s.group_of(key), s.entry(key)
+        self.total.setText(f"{fmt_grade(res.total_c)}  / {fmt_grade(res.max_c)}")
+        done = is_done(s, key)
+        self.state.setText("Done" if done else "In progress" if s.state(key).has_work() or g
+                           else "Not started")
+        self.who.setText(f"<b>{s.name_of(key)}</b>" + (f", Canvas ID {e.id}" if e and e.id else ""))
+        self.done_btn.setVisible(not done)
+        self.undone_btn.setVisible(done)
+        self._group_box(g)
+        self._bars(res)
+        self.errors.set("error", "Fix before marking done", "\n".join(res.errors)) \
+            if res.errors else self.errors.set("info")
+        self.flags.set("attention", "Flag for review", "\n".join(f"{c} {n}" for c, n in res.flags)) \
+            if res.flags else self.flags.set("info")
+        notes = list(res.warnings)
+        if not s.state(key).has_work() and not g and e and (e.grade or e.comments):
+            notes.append(f"The grade file already has {'a grade of ' + e.grade if e.grade else 'a comment'} "
+                         "for this student; exporting after marking done replaces it.")
+        self.warnings.set("info", "", "\n".join(notes)) if notes else self.warnings.set("info")
+        self.comment.setPlainText(comment_for(s, key, res))
+
+    def _group_box(self, g) -> None:
+        self.group_box.setVisible(g is not None)
+        clear(self.group_members)
+        if g is None:
+            return
+        self.group_title.setText(g.name)
+        for m in g.members:
+            b = button(f"{self.s.name_of(m)}   {fmt_grade(result_for(self.s, m).total_c)}", "link",
+                       lambda _=False, k=m: self.go_to(k))
+            self.group_members.addWidget(b)
+
+    def _bars(self, res) -> None:
+        clear(self.bars)
+        for cat in res.categories:
+            if cat.off_the_top:
+                if cat.ded_c:
+                    self.bars.addWidget(label(f"{cat.name}: −{fmt_grade(cat.ded_c)} off the top",
+                                              "muted"))
+                continue
+            bar = QProgressBar()
+            bar.setObjectName("catbar")
+            bar.setTextVisible(False)
+            bar.setFixedHeight(10)
+            bar.setMinimumWidth(40)
+            bar.setMaximum(max(cat.cap_c, 1))
+            bar.setValue(cat.score_c)
+            self.bars.addLayout(hbox(label(cat.id, "code"), bar,
+                                     label(f"{fmt_grade(cat.score_c)} / {fmt_grade(cat.cap_c)}"),
+                                     spacing=8))
+        if res.adjustment_c:
+            sign = "+" if res.adjustment_c > 0 else "−"
+            self.bars.addWidget(label(f"Adjustments: {sign}{fmt(abs(res.adjustment_c))}", "muted"))
+
+    def copy_comment(self) -> None:
+        QGuiApplication.clipboard().setText(self.comment.toPlainText())
+        self.banner.set("info", "", "Comment copied")
+
+    # ---- export, post, summary ----
+    def export(self) -> None:
+        s = self.s
+        done = [k for k in s.keys if is_done(s, k)]
+        if not done:
+            self.tell(self, "Nothing to export yet",
+                      "Only students marked done are written. Mark at least one student done.")
+            return
+        rest = len(s.keys) - len(done)
+        if rest and not self.ask(self, "Export done students only?",
+                                 f"{len(done)} of {len(s.keys)} students are done and will be "
+                                 f"written to {s.grade_file.name}. The other {rest} are left "
+                                 "exactly as they are in the file.",
+                                 f"Export {len(done)} grades", "Cancel"):
+            return
+        self.save_now()
+        try:
+            r = export_grades(s)
+        except FileChanged:
+            if not self.ask(self, "The grade file changed",
+                            f"{s.grade_file.name} was changed by another program after Painter "
+                            "read it. Write the done students' grades and comments over it? The "
+                            "rest of the file stays as it is now.", "Write over it", "Cancel"):
+                return
+            r = export_grades(s, overwrite=True)
+        self._exported(r)
+
+    def _exported(self, r) -> None:
+        if r.problems:
+            self.banner.set("error", "Nothing was written: fix these first", "\n".join(r.problems))
+            return
+        self.banner.set("ok", f"Wrote {len(r.written)} grade{'s' * (len(r.written) != 1)} to "
+                        f"{self.s.grade_file.name}",
+                        f"{r.left} student{'s' * (r.left != 1)} left as they were. "
+                        "Next: post the file to Canvas.")
+        self.banner.clear_actions()
+        self.banner.add_action(button("Post these grades", "link", self.post))
+        self.refresh_list()
+
+    def post(self) -> None:
+        path = str(self.s.grade_file)
+        if self.session.course is None or self.session.canvas is None:
+            self.banner.set("attention", "Connect and choose the course to post",
+                            "Posting needs Canvas: connect in Settings and choose the course, "
+                            "then use Post grades with this file.")
+            return
+        self.win.go("grades_pick")
+        pick = self.win.views["grades_pick"]
+        pick.add([path])
+
+    def summary_text(self) -> str:
+        s = self.s
+        done = [k for k in s.keys if is_done(s, k)]
+        sm = summarize(s.rubric, [(s.name_of(k), result_for(s, k)) for k in done])
+        lines = [f"{sm.students} of {len(s.keys)} done."]
+        if sm.students:
+            lines.append(f"Average {sm.mean_c / 100:.2f} of {fmt_grade(s.rubric.max_c)}; "
+                         f"low {fmt_grade(sm.low_c)}, high {fmt_grade(sm.high_c)}.")
+        times = [s.state(k).active_seconds for k in s.keys if s.state(k).active_seconds]
+        if times:
+            lines.append(f"Time in this screen: {sum(times) / 60:.0f} min in all, "
+                         f"{median(times) / 60:.1f} min per student (median).")
+        for who, codes in sm.flagged:
+            lines.append(f"Flagged for review: {who}: {', '.join(codes)}")
+        lines += [f"{c.code} {c.name}: {c.students} student{'s' * (c.students != 1)}"
+                  for c in sm.codes]
+        return "\n".join(lines)
+
+    def show_summary(self) -> None:
+        self.tell(self, "Section summary (students marked done)", self.summary_text())

@@ -221,37 +221,62 @@ def open_session(req: SessionRequest) -> OpenedSession:
     gf = _read_grade_file(req.grade_file)
     rubric = _read_rubric(req.rubric_file)
     root = Path(req.root) if req.root else default_grades_root()
-    s = Session(store.session_path(root, gf.assignment_id, gf.section_id, rubric.id), root,
-                Path(req.grade_file), rubric, str(req.rubric_file), rubric_hash(rubric),
-                gf.assignment_id, gf.assignment_title, gf.section_id, gf.section_title,
-                gf.instructor, _course(req, gf), req.course_name, req.host, req.term,
-                entries=gf.students, stamp=Stamp.of(Path(req.grade_file)))
-    if not s.path.exists():
-        can = any(e.grade or e.comments for e in gf.students)
-        return OpenedSession(s, False, can)
-    data = store.read_json(s.path, store.SESSION_SCHEMA)
-    return _resume(s, data, rubric)
-
-
-def _resume(s: Session, data: dict, rubric_now: Rubric) -> OpenedSession:
-    course = data.get("course") or {}
-    if s.course_id is not None and course.get("id") not in (None, s.course_id):
+    path = store.session_path(root, gf.assignment_id, gf.section_id, rubric.id)
+    course = _course(req, gf)
+    if not path.exists():
+        s = Session(path, root, Path(req.grade_file), rubric, str(req.rubric_file),
+                    rubric_hash(rubric), gf.assignment_id, gf.assignment_title, gf.section_id,
+                    gf.section_title, gf.instructor, course, req.course_name, req.host,
+                    req.term, entries=gf.students, stamp=Stamp.of(Path(req.grade_file)))
+        return OpenedSession(s, False, any(e.grade or e.comments for e in gf.students))
+    s = _saved_session(path, root, Path(req.grade_file), gf)
+    if course is not None and s.course_id not in (None, course):
         raise InvalidInput(f"The saved session for {s.grade_file.name} is for course "
-                           f"{course.get('id')}, not {s.course_id}.")
-    s.course_id = s.course_id if s.course_id is not None else course.get("id")
-    s.course_name = s.course_name or course.get("name") or ""
-    s.host, s.term = s.host or course.get("host") or "", s.term or course.get("term") or ""
-    saved = (data.get("rubric") or {})
+                           f"{s.course_id}, not {course}.")
+    s.course_id = course if course is not None else s.course_id
+    s.course_name, s.host = req.course_name or s.course_name, req.host or s.host
+    s.term, s.rubric_file = req.term or s.term, str(req.rubric_file)
+    change = None
+    if rubric_hash(rubric) != s.rubric_hash:
+        change = RubricChange(rubric, rubric_hash(rubric), _removed_codes(s, rubric))
+    missing = [k for k, v in s.students.items() if k not in s.keys and v.has_work()]
+    return OpenedSession(s, True, False, change, missing)
+
+
+def _saved_session(path: Path, root: Path, grade_file: Path, gf) -> Session:
+    """A saved session, with the grade file as it is now."""
+    data = store.read_json(path, store.SESSION_SCHEMA)
+    saved = data.get("rubric") or {}
     check = load_rubric(saved.get("data") or {})
     if not check.ok:
         raise InvalidInput(f"The saved session's rubric can't be read: {'; '.join(check.errors)}")
-    s.rubric, s.rubric_hash = check.rubric, rubric_hash(check.rubric)
+    course = data.get("course") or {}
+    s = Session(path, root, grade_file, check.rubric, saved.get("file") or "",
+                rubric_hash(check.rubric), gf.assignment_id, gf.assignment_title,
+                gf.section_id, gf.section_title, gf.instructor, course.get("id"),
+                course.get("name") or "", course.get("host") or "", course.get("term") or "",
+                entries=gf.students, stamp=Stamp.of(grade_file))
     _apply_data(s, data)
-    change = None
-    if rubric_hash(rubric_now) != s.rubric_hash:
-        change = RubricChange(rubric_now, rubric_hash(rubric_now), _removed_codes(s, rubric_now))
-    missing = [k for k, v in s.students.items() if k not in s.keys and v.has_work()]
-    return OpenedSession(s, True, False, change, missing)
+    return s
+
+
+def find_session(root: Path, grade_file: Path) -> Session | None:
+    """The saved session for a grade file, if there is one (Post grades uses
+    it to keep a record). Prefers the session saved for this very file; else
+    the only one for its assignment and section."""
+    gf = _read_grade_file(grade_file)
+    prefix = f"{gf.assignment_id}_{gf.section_id if gf.section_id is not None else 'none'}_"
+    found = []
+    for path in sorted(store.sessions_dir(root).glob(f"{prefix}*.json")):
+        try:
+            data = store.read_json(path, store.SESSION_SCHEMA)
+        except InvalidInput:
+            continue
+        same = Path(data.get("grade_file") or "").resolve() == Path(grade_file).resolve()
+        found.append((same, path))
+    exact = [p for same, p in found if same]
+    pick = exact[0] if exact else (found[0][1] if len(found) == 1 else None)
+    return _saved_session(pick, Path(root), Path(grade_file), gf) if pick else None
 
 
 def _used_codes(s: Session) -> set[str]:

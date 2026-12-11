@@ -743,8 +743,8 @@ belongs to the commands that use it.
 
 ## The window: painter-gui
 
-Downloading submissions, making grade files, posting grades and writing quiz
-drafts also run in a window. Everything else stays on the command line for
+Downloading submissions, making grade files, grading with a rubric, posting
+grades and writing quiz drafts also run in a window. Everything else stays on the command line for
 now (the sidebar lists those tasks as "later").
 
 ```
@@ -900,6 +900,62 @@ git could commit it, and Post grades lists the files there too. "Use
 Painter's grade-files folder" goes back to the default. Two chosen
 assignments never get the same base: the later one gets its assignment ID
 added. This is the window's version of `painter grades new`.
+
+**Grade with a rubric.** Grade a section's grade file against a rubric
+(see [Rubric files](#rubric-files-painter-rubric-check)), then post it with
+Post grades. It works without connecting; the course comes from the file.
+1. Pick the grade file (Painter's grade-files folder and any folder chosen
+   for a course are listed; "Choose file…" takes any other) and the rubric
+   (the files in the rubric folder, Settings › **Rubrics**, or "Choose
+   file…"). The rubric folder is its own folder; when there's none yet and a
+   quiz library is set, Painter offers a `Rubrics` folder beside it. The
+   rubric is remembered for the assignment.
+2. **Start grading** opens your saved grading for that file and rubric, or
+   starts it. A file that already has grades offers to **rebuild** the
+   grading: from the latest grading record (exactly, groups and time
+   included), then from each comment in the file. A student is restored only
+   when the codes give back exactly the grade and comment in the file; the
+   rest are listed with the reason and left not started. If the rubric file
+   changed since you started, Painter asks whether to grade with the new
+   version (codes it no longer has are dropped, and listed) or keep the copy
+   the grading started with.
+3. The Grade screen has three panes:
+   - **Students:** how many are done, and each student's score and state
+     (not started, in progress, done, review, needs fix), or the grade
+     already in the file.
+   - **Rubric:** a row per code: tick it, or count occurrences with − and +,
+     or tick it and type the points and a note for an instructor-entered
+     code. "?" shows the description and an example. Rows say what applies:
+     "Only one of …", "Shares 3 with …" (a shared limit, whose note is listed
+     above the codes), "Covered by …". **Quick entry** takes codes typed in
+     one go: `A4` ticks (or adds one occurrence), `A4x2` sets a count, `-F6`
+     removes; former codes work too. **Adjustments** take points off (a late
+     penalty) or add them (a bump), each with a reason.
+   - **Score:** the total, a bar per category, problems to fix, review flags
+     and warnings (such as a total above the rubric's), the comment exactly
+     as it will be written (Copy), and the note at its end.
+   - A student who is in a group (after a rebuild, or a backup brought over
+     from the browser grader) shows "Whole group" and "Only <name>": codes
+     ticked for the whole group apply to every member; the other choice adds
+     codes and adjustments for that student alone.
+4. **Mark done and go to next** (Ctrl+Enter) refuses while the student has a
+   problem, including a comment line the grade file would misread. Alt+↓ and
+   Alt+↑ move between students; `/` jumps to quick entry.
+5. Everything is saved as you go (in `grade-files/_sessions/`, which git
+   ignores), with the time spent on each student while the window is active
+   (it stops after 2 minutes without a key press or click). **Section
+   summary** shows the average, low, high, time, flagged students and how
+   many students got each code.
+6. **Export grades…** writes the done students' grades and comments into the
+   grade file; everyone else is left exactly as they are, and nothing is
+   written while a done student has a problem. If another program changed the
+   file meanwhile, Painter asks before writing over it. **Post these grades**
+   then opens Post grades with the file.
+7. After Post grades has posted the file and every grade has been read back,
+   Painter keeps a **grading record** of what was posted (in
+   `grade-files/_records/`: Canvas IDs, codes, adjustments, notes, scores and
+   time, but no names), and offers to delete the working session; the record
+   is enough to rebuild it.
 
 **Post grades.**
 1. Tick files under "Saved grade files" (the grade-files folder, this

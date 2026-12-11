@@ -214,6 +214,24 @@ QListWidget#questions::item { padding: 8px 6px; border-bottom: 1px solid ${line}
 QFrame#summary { background: ${surface}; border: 2px solid ${primary}; border-radius: 14px; }
 QDialog { background: ${surface}; }
 QToolTip { background: ${ink}; color: #FFFFFF; border: 0; padding: 4px 8px; }
+/* ---- Grade with a rubric ---- */
+QFrame#coderow { background: ${surface}; border: 1px solid ${line}; border-radius: 10px; }
+QFrame#coderow[state="on"] { background: ${primary_tint}; border: 2px solid ${primary}; }
+QFrame#coderow[state="covered"] { background: ${well}; }
+QFrame#coderow[state="inherited"] { background: ${secondary_tint}; border: 1px dashed ${secondary}; }
+QLabel#code { font-family: "${heading_font}"; font-weight: 700; min-width: 38px; }
+QPushButton#cathead { text-align: left; padding: 8px 10px; border: 0; border-radius: 8px;
+    background: ${well}; font-weight: 700; }
+QLabel#subhead { font-weight: 600; color: ${muted}; padding-top: 6px; }
+QFrame#gradepane { background: ${surface}; border: 1px solid ${line}; border-radius: 12px; }
+QListWidget#gradestudents { background: ${surface}; border: 1px solid ${line}; border-radius: 12px; }
+QListWidget#gradestudents::item { border-bottom: 1px solid ${line}; padding: 0; }
+QListWidget#gradestudents::item:selected { background: ${primary_tint}; color: ${ink}; }
+QPlainTextEdit#comment { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px;
+    font-family: Consolas, "Courier New", monospace; font-size: 13px; }
+QProgressBar#catbar { border: 1px solid ${line}; border-radius: 5px; background: #FFFFFF;
+    max-height: 10px; text-align: right; }
+QProgressBar#catbar::chunk { background: ${secondary}; border-radius: 4px; }
 """)
 
 

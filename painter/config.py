@@ -123,6 +123,8 @@ class Settings:
     confirm_save: bool = True                       # ask before saving edits to grade files
     download_workers: int = DEFAULT_WORKERS         # files a download fetches at once
     quiz_library: str = ""                          # the folder the user chose for drafts
+    rubric_library: str = ""                        # the folder the user chose for rubrics
+    rubric_choices: dict = field(default_factory=dict)  # assignment id -> rubric file last used
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -145,6 +147,10 @@ def load_settings(path: Path | None = None) -> Settings:
     s.download_workers = clamp_workers(s.download_workers)
     if not isinstance(s.quiz_library, str):
         s.quiz_library = ""
+    if not isinstance(s.rubric_library, str):
+        s.rubric_library = ""
+    if not isinstance(s.rubric_choices, dict):
+        s.rubric_choices = {}
     return s
 
 

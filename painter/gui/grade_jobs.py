@@ -28,6 +28,7 @@ from PySide6.QtCore import QObject, Signal
 from painter.events import ItemDone, Stage, Waiting
 from painter.gui.worker import TaskRunner
 from painter.services.grading import post_grade_plans, replan_failed
+from painter.services.grading_records import record_posts
 
 KEEP_DONE = 5          # finished jobs kept, so "Show results" still works
 
@@ -57,6 +58,8 @@ class PostJob:
     result: object = None               # PostResult once done
     error: BaseException | None = None
     seen: bool = False                  # the user has looked at the outcome
+    records: list = field(default_factory=list)   # grading records kept (grading_records.Recorded)
+    record_error: str = ""              # why keeping them failed, if it did
 
     @property
     def pending(self) -> bool:
@@ -182,6 +185,7 @@ class GradePostJobs(QObject):
             self.replanned.emit(job, value)
             return
         job.phase, job.result, job.seen = "done", value, False
+        self._keep_records(job)
         self.done.emit(job)
 
     def _failed(self, job, exc):
@@ -191,6 +195,17 @@ class GradePostJobs(QObject):
             return
         job.phase, job.error, job.seen = "failed", exc, False
         self.done.emit(job)
+
+    def _keep_records(self, job) -> None:
+        """A grading record for each file graded with a rubric and posted cleanly.
+        Never stops the result from showing."""
+        if job.result is None:
+            return
+        try:
+            job.records = record_posts(self.win.session.grades_root, job.plans, job.result,
+                                       datetime.now())
+        except Exception as exc:             # noqa: BLE001 - shown, never fatal
+            job.record_error = str(exc)
 
     def _trim(self):
         finished = [j for j in self.jobs if not j.pending]
