@@ -232,6 +232,12 @@ QPlainTextEdit#comment { background: #FFFFFF; border: 1px solid ${line}; border-
 QProgressBar#catbar { border: 1px solid ${line}; border-radius: 5px; background: #FFFFFF;
     max-height: 10px; text-align: right; }
 QProgressBar#catbar::chunk { background: ${secondary}; border-radius: 4px; }
+QTreeWidget#filetree { background: ${surface}; border: 1px solid ${line}; border-radius: 12px;
+    padding: 4px; }
+QTreeWidget#filetree::item { padding: 3px 2px; }
+QTreeWidget#filetree::item:selected { background: ${primary_tint}; color: ${ink}; }
+QPlainTextEdit#filetext { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px;
+    font-family: Consolas, "Courier New", monospace; font-size: 13px; }
 QLabel#lowavg { color: ${highlight}; font-weight: 700; }
 QLabel#stat { font-family: "${heading_font}"; font-size: 22px; font-weight: 700; }
 QFrame#stattile { background: ${background}; border: 1px solid ${line}; border-radius: 10px; }

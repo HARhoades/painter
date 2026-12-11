@@ -174,6 +174,11 @@ out/
   written to `<name>.part` and renamed when complete, so an interrupted run
   never leaves a truncated file.
 - Archive members that would land outside their folder are skipped.
+- On Windows every file downloaded or unpacked is marked as coming from the
+  internet (the `Zone.Identifier` stream, with the Canvas address). Word,
+  Excel and PowerPoint then open students' files in Protected View with
+  macros blocked, and Windows warns before running a downloaded program. A
+  file that can't be marked is reported; the download carries on.
 - New Quiz submissions have no attachments (the files stay inside New
   Quizzes); the run says so and suggests `painter quiz export --uploads`.
 
@@ -775,7 +780,10 @@ doesn't ask Canvas for anything today.
 Settings › **Downloads**, folded under "Advanced", has "Files to download at
 once" (1-8, 4 at first). The next download uses the value set when you press
 Download; Settings can't be opened while a download runs. 1 downloads one
-file at a time, in order. Lower it if Canvas reports rate limiting.
+file at a time, in order. Lower it if Canvas reports rate limiting. On
+Windows it also has **Mark files downloaded earlier…**: choose a folder of
+files downloaded before Painter marked its downloads, and every file in it
+is marked once.
 
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
@@ -924,10 +932,32 @@ Post grades. It works without connecting; the course comes from the file.
    changed since you started, Painter asks whether to grade with the new
    version (codes it no longer has are dropped, and listed) or keep the copy
    the grading started with.
-3. The Grade screen has three panes:
+3. The Grade screen has four panes:
    - **Students:** how many are done, and each student's score and state
      (not started, in progress, done, review, needs fix), or the grade
      already in the file.
+   - **Submissions:** the selected student's downloaded files, found by the
+     Canvas ID in their folder name (or file names, for a flat download), and
+     the first one shown. Painter looks in the folder you chose for the course
+     (**Change folder…**), then the folder of the last download, then the
+     course folders in the default download folder. **Refresh** looks again
+     after another download. Lock files (`~$…`), `Thumbs.db` and hidden files
+     aren't listed; an unpacked archive is listed as its folder, and one that
+     wasn't unpacked lists its files (choosing one opens a marked copy in a
+     temporary folder).
+     - Shown in the pane: PDF; images (fit to the pane, or actual size);
+       audio and video; text and code, read only (the first 5 MB); CSV and
+       TSV (the first 5,000 rows).
+     - **Open in default app** is offered only for Word, Excel and
+       PowerPoint files (which open in Protected View, macros blocked, since
+       downloads are marked), and for PDF, images, audio and video. Scripts,
+       programs, web pages and unknown types never are: **Open folder** shows
+       them where they were downloaded. Painter never runs a student's file.
+     - **Hide submissions** (above the summary) hides the pane; **Pop out**
+       moves it to a window of its own, for a second screen or a narrow
+       window (the four panes need about 1,600 pixels); closing that window,
+       or **Dock**, puts it back. Painter remembers whether the pane is
+       hidden.
    - **Rubric:** a row per code: click anywhere on it (or its tick box) to
      choose it or take it off, or count occurrences with − and +; an
      instructor-entered code then asks for the points and a note. "?" shows the description and an example. Rows say what applies:

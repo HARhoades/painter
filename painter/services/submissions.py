@@ -21,7 +21,7 @@ from painter.events import (
     NULL, AssignmentProgress, ItemDone, LockedReporter, Note, RateLimit, Reporter, Stage,
     StudentStart, emit, watch, watches_canvas,
 )
-from painter.storage.files import ARCHIVE_SUFFIXES, download, extract
+from painter.storage.files import ARCHIVE_SUFFIXES, download, extract, mark_tree
 from painter.storage.runlog_xlsx import RunInfo, log_filename, write_run_log
 from painter.storage.tabular import read_records, write_csv
 
@@ -629,6 +629,8 @@ def _fetch_one(canvas: Canvas, att: dict, sdir: Path, fname: str,
     status_text = "downloaded" if fresh else "cached"
     lines.append(("info", f"    {status_text} {fname}"))
     size = target.stat().st_size if fresh else 0
+    if fresh:
+        _mark(lines, target, getattr(canvas, "base", ""))
     extracted_to = ""
     if unpack and target.suffix.lower() in ARCHIVE_SUFFIXES:
         unpack_dir = sdir / target.stem
@@ -638,11 +640,20 @@ def _fetch_one(canvas: Canvas, att: dict, sdir: Path, fname: str,
             unpacked = extract(target, unpack_dir)
             lines += [("info", note) for note in unpacked.notes]
             if unpacked:
+                _mark(lines, unpack_dir, getattr(canvas, "base", ""))
                 extracted_to = str(unpack_dir)
                 lines.append(("info", f"      extracted -> {unpack_dir.name}/"))
             else:
                 status_text += "; extract failed"
     return _FileOutcome(status_text, target, extracted_to, False, lines, size)
+
+
+def _mark(lines: list[Note], path: Path, host: str) -> None:
+    """The internet mark (Windows), so Office opens the file in Protected View."""
+    _, problems = mark_tree(path, host)
+    lines += [("warning", p) for p in problems[:3]]
+    if len(problems) > 3:
+        lines.append(("warning", f"      ! {len(problems) - 3} more files could not be marked"))
 
 
 def _download_attachment(run: _DownloadRun, att: dict, sdir: Path,

@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from painter.gui.grade_summary import StripFigures, SummaryStrip
+from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
 from painter.gui.views import View
 from painter.gui.views.grade_setup import ask, rebuild_text, tell
@@ -27,6 +28,7 @@ from painter.rubric import fmt, fmt_grade, summarize
 from painter.rubric.model import INSTRUCTOR, PER
 from painter.services.grade_edits import FileChanged
 from painter.services.grading_actions import GROUP, INDIVIDUAL, Editor, describe
+from painter.services.submission_files import find_root
 from painter.services.grading_session import (
     TimeKeeper, comment_for, export_grades, is_done, mark_done, result_for, save_session,
 )
@@ -62,18 +64,29 @@ class GradeSessionView(View):
         head, self.head_title, self.head_sub = heading("Grade with a rubric")
         self.page.addWidget(head)
         self.export_btn = button("Export grades…", "primary", self.export)
+        self.files_btn = button("", "secondary", self.toggle_files,
+                                "Show or hide the student's downloaded files")
         self.page.addLayout(hbox(button("‹ Change file or rubric", "link",
                                         lambda: self.win.go("grade_setup")), None,
-                                 self.export_btn))
+                                 self.files_btn, self.export_btn))
         self.page.addWidget(self._summary_strip())
         self.banner = Banner()
         self.page.addWidget(self.banner)
         split = QSplitter(Qt.Horizontal)
         split.setObjectName("gradepanes")           # one scroll bar style (style.py)
         split.addWidget(self._students_pane())
+        self.files = SubmissionsPane()
+        self.files.folder_chosen.connect(self._folder_chosen)
+        self.files.popout_requested.connect(self.toggle_popout)
+        self.files_window: FilesWindow | None = None
+        split.addWidget(self.files)
         split.addWidget(self._rubric_pane())
         split.addWidget(self._score_pane())
-        split.setSizes([240, 600, 440])
+        for i, least in enumerate((150, 250, 350, 330)):   # students, files, rubric, score
+            split.widget(i).setMinimumWidth(least)
+            split.setCollapsible(i, False)
+        split.setSizes([190, 500, 480, 370])
+        self.split = split
         split.setMinimumHeight(640)
         self.page.addWidget(split, 1)
         self.s = None
@@ -90,6 +103,49 @@ class GradeSessionView(View):
         self.clock = time.monotonic                           # replaced in tests
         self._keys()
         QGuiApplication.instance().applicationStateChanged.connect(self._app_state)
+
+    # ---- the submissions pane (gui/submissions_pane.py) ----
+    def toggle_popout(self) -> None:
+        if self.files_window is None:
+            self.files_window = FilesWindow(f"Submissions · {self.head_title.text()}")
+            self.files_window.lay.addWidget(self.files)
+            self.files_window.closed.connect(self.dock_files)
+            self.files.show()
+            self.files_window.show()
+            self.files.popout_btn.setText("Dock")
+            self.files_btn.setText("Dock submissions")
+        else:
+            self.files_window.close()                  # closed -> dock_files
+
+    def dock_files(self) -> None:
+        if self.files_window is None:
+            return
+        window, self.files_window = self.files_window, None
+        self.split.insertWidget(1, self.files)
+        self.split.setCollapsible(1, False)
+        self.files.popout_btn.setText("Pop out")
+        window.closed.disconnect(self.dock_files)
+        window.deleteLater()
+        self._show_files_pane()
+
+    def toggle_files(self) -> None:
+        if self.files_window is not None:
+            self.dock_files()
+            return
+        st = self.session.settings
+        st.grade_files_open = not st.grade_files_open
+        self.session.save()
+        self._show_files_pane()
+
+    def _show_files_pane(self) -> None:
+        opened = self.session.settings.grade_files_open
+        self.files.setVisible(opened)
+        self.files_btn.setText("Hide submissions" if opened else "Show submissions")
+
+    def _folder_chosen(self, folder: str) -> None:
+        if self.s is not None and self.s.course_id is not None:
+            self.session.settings.submission_roots[str(self.s.course_id)] = folder
+            self.session.save()
 
     # ---- the section summary strip (gui/grade_summary.py) ----
     def _summary_strip(self) -> SummaryStrip:
@@ -256,6 +312,12 @@ class GradeSessionView(View):
         self._build_rubric()
         self.key = s.current if s.current in s.keys else (s.keys[0] if s.keys else None)
         self.scope = GROUP
+        self._show_files_pane()
+        st = self.session.settings
+        root = find_root([st.submission_roots.get(str(s.course_id), ""), st.download_folder],
+                         s.assignment_id)
+        self.files.student = (None, "")           # a new session: list its first student
+        self.files.set_root(root, s.assignment_id, s.host or st.base_url)
         self.refresh_list()
         self.show_student()
 
@@ -270,6 +332,8 @@ class GradeSessionView(View):
     def stop(self) -> None:
         """Leaving the screen: stop the clock and save now."""
         QApplication.instance().removeEventFilter(self)
+        if self.files_window is not None:
+            self.files_window.close()
         if self.timekeeper is not None:
             self.timekeeper.window_active(False)
         self.save_now()
@@ -489,6 +553,8 @@ class GradeSessionView(View):
     def show_student(self) -> None:
         if self.s is None or self.key is None:
             return
+        if self.files.student != (canvas_id(self.key), self.s.name_of(self.key)):
+            self.files.show_student(canvas_id(self.key), self.s.name_of(self.key))
         self._loading = True
         g, st = self.s.group_of(self.key), self.s.state(self.key)
         self.scope_bar.setVisible(g is not None)

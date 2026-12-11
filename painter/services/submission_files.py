@@ -1,0 +1,220 @@
+"""Rubric grading G5: a student's downloaded files, for the Grade screen's
+submissions pane. Reads only what Download submissions wrote; never asks Canvas.
+
+Layouts written by a download (services/submissions.py):
+    <root>/<Assignment>_<aid>/<Last-First>_<cid>/file              (default)
+    <root>/<Assignment>_<aid>/<section>/<Last-First>_<cid>/file    (a folder per section)
+    <root>/<Assignment>_<aid>/[<section>/]<Last-First>_<cid>__file (flat)
+An archive is unpacked beside itself into a folder named after it (its stem).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+import re
+import tempfile
+import zipfile
+
+from painter.config import default_download_root
+from painter.storage.atomic import PART_SUFFIX
+from painter.storage.files import IS_WINDOWS, mark_from_internet, mark_tree
+
+HIDDEN_NAMES = {"thumbs.db", "desktop.ini", "__macosx", ".ds_store"}
+HIDDEN_SUFFIXES = {PART_SUFFIX}              # a download still in progress
+MAX_ZIP_ENTRIES = 2000
+
+# ---- what a file is, and what may open it ---------------------------------------------
+PDF = {".pdf"}
+IMAGE = {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff"}
+AUDIO = {".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".flac", ".wma"}
+VIDEO = {".mp4", ".m4v", ".mov", ".avi", ".wmv", ".webm", ".mkv", ".mpeg", ".mpg"}
+TABLE = {".csv", ".tsv"}
+TEXT = {".txt", ".md", ".log", ".json", ".xml", ".yaml", ".yml", ".ini", ".cfg", ".toml",
+        ".html", ".htm", ".css", ".js", ".ts", ".jsx", ".tsx", ".py", ".ipynb", ".java", ".c",
+        ".h", ".cpp", ".hpp", ".cs", ".go", ".rs", ".rb", ".php", ".sql", ".sh", ".ps1", ".bat",
+        ".cmd", ".vbs", ".r", ".m", ".swift", ".kt", ".svg", ".tex", ".bib", ".rst"}
+OFFICE = {".doc", ".docx", ".docm", ".dot", ".dotx", ".rtf", ".odt",
+          ".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".ods",
+          ".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp"}
+ARCHIVE = {".zip"}
+# Only these go to another program: Office (opened in Protected View because of the
+# internet mark), and PDF and media as a fallback when the pane can't show them.
+OPEN_EXTERNALLY = OFFICE | PDF | AUDIO | VIDEO | IMAGE
+
+
+def kind_of(path: Path | str) -> str:
+    """pdf, image, audio, video, table, text, office, zip or other."""
+    ext = PurePosixPath(str(path)).suffix.lower()
+    for kind, exts in (("pdf", PDF), ("image", IMAGE), ("audio", AUDIO), ("video", VIDEO),
+                       ("table", TABLE), ("text", TEXT), ("office", OFFICE), ("zip", ARCHIVE)):
+        if ext in exts:
+            return kind
+    return "other"
+
+
+def may_open_externally(path: Path | str) -> bool:
+    """Only an allowlisted type, judged by its last suffix: report.docx.exe is an .exe."""
+    return PurePosixPath(str(path)).suffix.lower() in OPEN_EXTERNALLY
+
+
+def hidden(name: str) -> bool:
+    low = name.lower()
+    return (low.startswith((".", "~$")) or low in HIDDEN_NAMES
+            or PurePosixPath(low).suffix in HIDDEN_SUFFIXES or low.endswith(":zone.identifier"))
+
+
+# ---- the student's files --------------------------------------------------------------
+@dataclass
+class Node:
+    name: str
+    path: Path                               # on disk; for a zip member, the zip itself
+    is_dir: bool = False
+    member: str | None = None                # inside an unextracted zip
+    size: int | None = None
+    children: list["Node"] = field(default_factory=list)
+
+    @property
+    def kind(self) -> str:
+        return "folder" if self.is_dir else kind_of(self.member or self.path)
+
+
+@dataclass
+class StudentFiles:
+    nodes: list[Node]                        # what to list, folders first
+    folders: list[Path]                      # the student's own folders, to open
+
+
+@dataclass
+class SubmissionIndex:
+    root: Path
+    assignment_dirs: list[Path]
+    students: dict[int, StudentFiles] = field(default_factory=dict)
+
+    def for_student(self, canvas_id: int | None) -> StudentFiles:
+        return self.students.get(canvas_id, StudentFiles([], []))
+
+
+_STUDENT_DIR = re.compile(r"_(\d+)$")
+_FLAT_FILE = re.compile(r"_(\d+)__(.+)$")
+
+
+def assignment_dirs(root: Path, assignment_id: int) -> list[Path]:
+    """<Name>_<aid> folders in root, or root itself if it is one."""
+    suffix = f"_{assignment_id}"
+    if not root.is_dir():
+        return []
+    if root.name.endswith(suffix):
+        return [root]
+    return sorted(d for d in root.iterdir() if d.is_dir() and d.name.endswith(suffix))
+
+
+def find_root(candidates: list[str | Path], assignment_id: int) -> Path | None:
+    """The first candidate holding this assignment's folder; then the course folders
+    under the default download folder."""
+    tried = [Path(c) for c in candidates if c]
+    base = default_download_root()
+    if base.is_dir():
+        tried += sorted(d for d in base.iterdir() if d.is_dir())
+    return next((p for p in tried if assignment_dirs(p, assignment_id)), None)
+
+
+def index_submissions(root: Path, assignment_id: int) -> SubmissionIndex:
+    """Every student's files for the assignment, by Canvas id, in one pass."""
+    index = SubmissionIndex(root, assignment_dirs(root, assignment_id))
+    for adir in index.assignment_dirs:
+        sections = [d for d in adir.iterdir() if d.is_dir() and not hidden(d.name)
+                    and not _STUDENT_DIR.search(d.name) and not _FLAT_FILE.search(d.name)]
+        for place in [adir] + sections:
+            _index_place(index, place)
+    for files in index.students.values():
+        files.nodes.sort(key=lambda n: (not n.is_dir, n.name.lower()))
+    return index
+
+
+def _index_place(index: SubmissionIndex, place: Path) -> None:
+    """A folder holding student folders or flat files (an assignment or section folder)."""
+    entries = sorted(place.iterdir())
+    names = {e.name for e in entries}
+    for entry in entries:
+        if hidden(entry.name):
+            continue
+        flat = _FLAT_FILE.search(entry.name)
+        folder = _STUDENT_DIR.search(entry.name) if entry.is_dir() else None
+        if folder and not flat:
+            files = index.students.setdefault(int(folder.group(1)), StudentFiles([], []))
+            files.folders.append(entry)
+            files.nodes += tree(entry)
+        elif flat:
+            files = index.students.setdefault(int(flat.group(1)), StudentFiles([], []))
+            if entry.is_dir():
+                files.nodes.append(Node(flat.group(2), entry, True, children=tree(entry)))
+            elif not _extracted(entry, names):
+                files.nodes.append(_file_node(entry, flat.group(2)))
+            if place not in files.folders:
+                files.folders.append(place)
+
+
+def _extracted(path: Path, names: set[str]) -> bool:
+    """An archive the download already unpacked beside itself: list the folder only."""
+    return kind_of(path) == "zip" and path.stem in names
+
+
+def tree(folder: Path) -> list[Node]:
+    out = []
+    entries = sorted(folder.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))
+    names = {e.name for e in entries}
+    for entry in entries:
+        if hidden(entry.name):
+            continue
+        if entry.is_dir():
+            out.append(Node(entry.name, entry, True, children=tree(entry)))
+        elif not _extracted(entry, names):
+            out.append(_file_node(entry, entry.name))
+    return out
+
+
+def _file_node(path: Path, name: str) -> Node:
+    node = Node(name, path, size=path.stat().st_size)
+    if kind_of(path) == "zip":
+        node.children = zip_nodes(path)
+    return node
+
+
+def zip_nodes(path: Path) -> list[Node]:
+    """An archive that wasn't unpacked: its files, flat, by their path inside."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            infos = [i for i in zf.infolist() if not i.is_dir()][:MAX_ZIP_ENTRIES]
+    except (OSError, zipfile.BadZipFile):
+        return []
+    return [Node(i.filename, path, member=i.filename, size=i.file_size) for i in infos
+            if not any(hidden(part) for part in PurePosixPath(i.filename).parts)]
+
+
+def extract_member(zip_path: Path, member: str, host_url: str = "") -> Path:
+    """One file from an archive into a new temporary folder, marked as downloaded.
+    Refuses a member that would land outside that folder."""
+    dest = Path(tempfile.mkdtemp(prefix="painter-zip-"))
+    target = (dest / member).resolve()
+    if not target.is_relative_to(dest.resolve()):
+        raise ValueError(f"{member} is not a safe path inside {zip_path.name}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(zip_path) as zf, zf.open(member) as src, open(target, "wb") as out:
+        while chunk := src.read(1 << 20):
+            out.write(chunk)
+    mark_from_internet(target, host_url)
+    return target
+
+
+# ---- marking files downloaded before G5 ------------------------------------------------
+@dataclass
+class MarkResult:
+    marked: int
+    problems: list[str]
+    supported: bool = IS_WINDOWS
+
+
+def mark_earlier_downloads(root: Path, host_url: str = "") -> MarkResult:
+    """Give every file under root the internet mark (Windows; a no-op elsewhere)."""
+    marked, problems = mark_tree(root, host_url)
+    return MarkResult(marked, problems, IS_WINDOWS)

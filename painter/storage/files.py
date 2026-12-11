@@ -5,6 +5,7 @@ import bz2
 import gzip
 import lzma
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 import shutil
 import tarfile
@@ -29,6 +30,47 @@ class ExtractResult:
 
     def __bool__(self) -> bool:
         return self.ok
+
+
+# ---- the internet mark ---------------------------------------------------------------
+# Windows keeps where a file came from in an alternate data stream. Office opens a
+# marked file in Protected View with macros blocked; Explorer warns before running
+# one. Every file Painter downloads or unpacks gets it. Elsewhere this does nothing.
+IS_WINDOWS = os.name == "nt"
+ZONE_INTERNET = 3
+
+
+def zone_text(host_url: str = "") -> str:
+    lines = ["[ZoneTransfer]", f"ZoneId={ZONE_INTERNET}"]
+    if host_url:
+        lines.append(f"HostUrl={host_url.rstrip('/')}/")
+    return "\r\n".join(lines) + "\r\n"
+
+
+def mark_from_internet(path: Path, host_url: str = "") -> str | None:
+    """Give `path` the internet mark. Returns a line for the user if it failed,
+    else None. Never raises: a missing mark must not stop a download."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        with open(f"{path}:Zone.Identifier", "w", encoding="ascii", newline="") as out:
+            out.write(zone_text(host_url))
+        return None
+    except OSError as exc:
+        return f"      ! could not mark {Path(path).name} as downloaded: {exc}"
+
+
+def mark_tree(root: Path, host_url: str = "") -> tuple[int, list[str]]:
+    """Mark every file under root (or root itself, if a file). (marked, problems)."""
+    files = [root] if root.is_file() else [p for p in root.rglob("*") if p.is_file()]
+    marked, problems = 0, []
+    for f in files:
+        note = mark_from_internet(f, host_url)
+        if note:
+            problems.append(note)
+        else:
+            marked += IS_WINDOWS
+    return marked, problems
 
 
 def download(canvas: Canvas, url: str, dest: Path,

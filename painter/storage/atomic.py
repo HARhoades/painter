@@ -5,6 +5,8 @@ from contextlib import contextmanager
 import os
 from pathlib import Path
 
+PART_SUFFIX = ".part"           # a file still being written (also by downloads)
+
 
 @contextmanager
 def atomic_write(path: Path, mode: str = "w", durable: bool = False, **open_kwargs):
@@ -22,7 +24,7 @@ def atomic_write(path: Path, mode: str = "w", durable: bool = False, **open_kwar
         raise ValueError("atomic_write is for writing; mode must contain 'w'")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".part")
+    tmp = path.with_name(path.name + PART_SUFFIX)
     fh = open(tmp, mode, **open_kwargs)
     try:
         yield fh

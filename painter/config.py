@@ -127,6 +127,8 @@ class Settings:
     rubric_choices: dict = field(default_factory=dict)  # assignment id -> rubric file last used
     last_grading: dict = field(default_factory=dict)    # {"grade_file", "rubric"} graded last
     grade_summary_open: bool = True                     # the Grade screen's summary strip
+    grade_files_open: bool = True                       # the Grade screen's submissions pane
+    submission_roots: dict = field(default_factory=dict)  # course id -> folder downloaded to
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -157,6 +159,10 @@ def load_settings(path: Path | None = None) -> Settings:
         s.last_grading = {}
     if not isinstance(s.grade_summary_open, bool):
         s.grade_summary_open = True
+    if not isinstance(s.grade_files_open, bool):
+        s.grade_files_open = True
+    if not isinstance(s.submission_roots, dict):
+        s.submission_roots = {}
     return s
 
 

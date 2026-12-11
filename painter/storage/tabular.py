@@ -7,6 +7,7 @@ without a BOM.
 from __future__ import annotations
 
 import csv
+import io
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -31,6 +32,24 @@ def write_csv(path: Path, columns: Sequence[str], rows: Iterable) -> Path:
             w.writeheader()
             w.writerows(rows)
     return Path(path)
+
+
+def preview_rows(text: str, tab_separated: bool, limit: int) -> tuple[list[list[str]], bool]:
+    """Up to limit rows after the header from CSV text (the delimiter guessed
+    unless tab_separated), and whether there were more."""
+    delimiter = "\t"
+    if not tab_separated:
+        try:
+            delimiter = csv.Sniffer().sniff(text[:4096], ",;\t|").delimiter
+        except csv.Error:
+            delimiter = ","
+    rows, more = [], False
+    for i, row in enumerate(csv.reader(io.StringIO(text), delimiter=delimiter)):
+        if i > limit:
+            more = True
+            break
+        rows.append(row)
+    return rows, more
 
 
 def read_table(path: Path) -> list[list[str]]:
