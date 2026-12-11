@@ -36,11 +36,15 @@ painter/
   qti/        QTI 1.2 builder and package check
   quiz/       quiz drafts, no I/O: document.py, items.py (cards <-> Canvas items),
               types/ (one module per question type), validate.py, fields.py
+  rubric/     deduction rubrics, no I/O: model, load (both formats, checks), score,
+              comment (write and read back), summary
   storage/    atomic.py (write-then-rename), tabular.py (CSV), files.py (downloads,
-              archives), runlog_xlsx.py (Excel log), quizlib.py (the quiz library)
+              archives), runlog_xlsx.py (Excel log), quizlib.py (the quiz library),
+              rubricfile.py, grading_store.py (grading sessions and records)
   services/   one module per workflow: submissions, roster_export, organize,
               grade_files, grading, quiz_plan, quiz_export, quiz_uploads,
-              quiz_authoring
+              quiz_authoring, grading_session / grading_records / grading_rebuild
+              (grading with a rubric)
   events.py   Reporter, typed events (Stage, ItemDone, Waiting, ActionNeeded),
               QueueReporter for a GUI, watch() for the Canvas client
   errors.py   PainterError and subclasses (AuthFailed, NotFound, InvalidInput, Cancelled, ...)

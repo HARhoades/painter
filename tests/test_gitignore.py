@@ -43,7 +43,10 @@ def test_real_cache_and_download_paths_are_ignored_by_git():
     store = CacheStore(ROOT / ".painter-cache")
     names = [store.path(k, "host_1_100").relative_to(ROOT).as_posix() for k in KINDS]
     names += ["submissions/AI105-27-1/Doe_Jane/work.docx",
-              "grade-files/AI105-27-1/A1-DATE-Scenario-27-1.txt"]
+              "grade-files/AI105-27-1/A1-DATE-Scenario-27-1.txt",
+              "grade-files/_sessions/7001_12_rubric.json",          # grading sessions (G2)
+              "grade-files/_records/100_7001_12_20261210-120000.json",
+              "grade-files/_records/_rubrics/abc.json"]
     out = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, text=True,
                          capture_output=True)
     if out.returncode == 128:                          # not a git checkout (e.g. a source zip)
@@ -56,6 +59,10 @@ def test_grading_code_never_uses_the_cache():
     import re
     pat = re.compile(r"storage\.cache|from painter\.storage import|painter\.services\.snapshots")
     guarded = [ROOT / "painter/services/grading.py", ROOT / "painter/services/grade_files.py",
+               ROOT / "painter/services/grading_session.py",
+               ROOT / "painter/services/grading_records.py",
+               ROOT / "painter/services/grading_rebuild.py",
+               ROOT / "painter/storage/grading_store.py",
                *sorted((ROOT / "painter/gui/views").glob("grades_*.py"))]
     assert len(guarded) >= 3
     for path in guarded:

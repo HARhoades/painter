@@ -50,6 +50,10 @@ class RubricFileError(InvalidInput):
     """A rubric file that can't be read, or isn't a rubric at all."""
 
 
+class GradingDataError(InvalidInput):
+    """A grading session or grading record file that can't be read."""
+
+
 class Cancelled(PainterError):
     """The front end asked the service to stop (Reporter.cancelled()).
 

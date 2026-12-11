@@ -176,3 +176,6 @@ def save_edits(path: Path, edits: list[Edit], expected: Stamp | None) -> GradeFi
 def _norm(comments: str) -> str:
     """Comments as the parser returns them: lines stripped, ends trimmed."""
     return "\n".join(ln.strip() for ln in comments.strip().splitlines()).strip()
+
+
+normalize_comments = _norm      # for code that compares what it would write with a file
