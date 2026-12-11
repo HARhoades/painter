@@ -26,10 +26,11 @@ python canvas_fetch_submissions.py <command> [options]     (the old script name)
 10. [painter grades post](#painter-grades-post)
 11. [painter quiz export](#painter-quiz-export)
 12. [painter quiz uploads](#painter-quiz-uploads)
-13. [Exit status](#exit-status)
-14. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
-15. [Old options to new commands](#old-options-to-new-commands)
-16. [The window: painter-gui](#the-window-painter-gui)
+13. [Quiz drafts: painter quiz new, validate, show](#quiz-drafts-painter-quiz-new-validate-show)
+14. [Exit status](#exit-status)
+15. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
+16. [Old options to new commands](#old-options-to-new-commands)
+17. [The window: painter-gui](#the-window-painter-gui)
 
 ## Setup
 
@@ -55,6 +56,9 @@ The token is only ever sent to your Canvas host, and only over https.
 | `painter grades post FILE...` | post grade files: plan, confirm, post, verify |
 | `painter quiz export` | a quiz's content and the students' answers |
 | `painter quiz uploads` | a New Quiz's File Upload answers, through a browser |
+| `painter quiz new` | make a quiz draft in the library (offline) |
+| `painter quiz validate DRAFT...` | check drafts before a push (offline) |
+| `painter quiz show DRAFT` | a draft at a glance (offline) |
 
 ## Options every command takes
 
@@ -498,6 +502,44 @@ painter quiz uploads ... --connect http://localhost:9222
 Exit status: 0 done; 1 some students or files had problems (see the log);
 3 no submitted students to visit.
 
+## Quiz drafts: painter quiz new, validate, show
+
+```
+painter quiz new [TITLE] --library DIR [--from-export FILE]
+painter quiz validate DRAFT...
+painter quiz show DRAFT
+```
+
+A quiz draft is a New Quiz written in Painter, kept as a folder in your
+**quiz library**: a folder you choose (in the window, Settings › Quizzes).
+Each draft folder holds `quiz.json`. Drafts hold no student data, so the
+library can live on OneDrive or in git. These commands work offline; nothing
+is sent to Canvas (pushing drafts to Canvas comes in a later version).
+
+- `painter quiz new TITLE --library DIR` makes a blank draft. The folder name
+  comes from the title (`Hamlet: Act 3` → `hamlet-act-3`, then `-2`, `-3`…).
+- `--from-export FILE` makes a draft from a `<Quiz>_new-quiz.json` written by
+  `painter quiz export`, so a quiz exported in an earlier term can be reused
+  without Canvas. A TITLE given as well replaces the exported title.
+- `painter quiz validate` lists, for each draft, what must be fixed before a
+  push (`x`) and what is only worth knowing (`i`). Exit status: 0 nothing to
+  fix, 1 something to fix, 2 a file can't be read.
+- `painter quiz show` prints the settings and one line per question.
+
+| Option | Meaning |
+|---|---|
+| `--library DIR` | the quiz library folder (must already exist) |
+| `--from-export FILE` | start from a `painter quiz export` file instead of a blank quiz |
+
+Painter can edit multiple choice, multiple answer, true or false, essay and
+numeric questions. Every other kind (matching, ordering, fill in the blank,
+formula, hot spot, stimuli, item-bank questions) is kept as it came from
+Canvas, marked "kept as is", and goes back unchanged. Anything Canvas sends
+that Painter doesn't model is kept in the file too, so nothing is lost.
+
+`quiz.json` is plain JSON, sorted and indented so changes are easy to see in
+a diff. You can edit it by hand; `painter quiz validate` checks the result.
+
 ## Exit status
 
 | Code | Meaning |
@@ -507,7 +549,7 @@ Exit status: 0 done; 1 some students or files had problems (see the log);
 | 2 | bad input: wrong or misplaced options, a `--section`/`--student`/`--assignment` that matches nothing, errors in a grade file, `--yes` needed without a terminal |
 | 3 | nothing matched: none of the selected students has the quiz |
 | 4 | Canvas could not be used: bad token, no permission, not found, down or unreachable |
-| 5 | local setup: `CANVAS_API_TOKEN` not set, a package (openpyxl, playwright) or the browser missing, a file that can't be written |
+| 5 | local setup: `CANVAS_API_TOKEN` not set, a package (openpyxl, playwright) or the browser missing, a file that can't be written, the quiz library folder missing |
 | 6 | failed, cause unknown: a crash report is saved and its path printed |
 | 130 | interrupted with Ctrl+C |
 
@@ -562,9 +604,9 @@ belongs to the commands that use it.
 
 ## The window: painter-gui
 
-Downloading submissions, making grade files and posting grades also run in a
-window. Everything else stays on the command line for now (the
-sidebar lists those tasks as "later").
+Downloading submissions, making grade files, posting grades and writing quiz
+drafts also run in a window. Everything else stays on the command line for
+now (the sidebar lists those tasks as "later").
 
 ```
 pip install -e .[gui]
@@ -773,9 +815,67 @@ added. This is the window's version of `painter grades new`.
    didn't take, "Post again" checks just those students against Canvas again
    (so a comment that did arrive isn't sent twice) and asks you to confirm.
 
-**One task at a time.** While a download or a post runs, the other task waits.
+**Quiz drafts.** Write New Quizzes and check every question before they go
+to Canvas (pushing them to Canvas comes in a later version). This works
+offline, before connecting to Canvas.
+
+1. The first time, choose a **quiz library folder** (also in Settings ›
+   Quizzes). Each draft is a folder in it holding `quiz.json`; see
+   [Quiz drafts](#quiz-drafts-painter-quiz-new-validate-show). If the folder
+   is missing later (an unplugged drive, OneDrive not synced), the screen
+   says so; Painter never uses another folder instead.
+2. The list shows each draft with its number of questions, points and a
+   status: Ready, N to fix, No questions yet, or Can't be read. Make a new
+   draft from a title, or **From an export file…** to start from a quiz saved
+   by `painter quiz export`.
+3. **The editor.** Questions are cards on the left, numbered Q1, Q2…; drag
+   them (or use ↑ ↓) to reorder. **＋ Question** asks what kind (multiple
+   choice, multiple answer, true or false, essay, numeric) and which number it
+   should be, so "make this question 3" is one step. **Duplicate** and
+   **Delete** act on the selected card. **⚙ Quiz settings** holds the title,
+   instructions, gradebook group, grading, time limit, shuffling, attempts,
+   access code, IP filter and what students see after submitting.
+4. The selected card's form shows only the inputs its kind needs: choices
+   (A, B, C… with the correct one marked, feedback per choice, and points per
+   choice if you want them), accepted numeric answers (exact, within a
+   margin, in a range, to a precision), an essay's word limit and notes for
+   graders, and so on. Feedback, the card's title (only you see it) and a
+   calculator are folded under "Feedback, title and calculator".
+5. Question text is rich text: bold, italic, underline, sub- and superscript
+   and lists. Text that uses anything else (images, tables, links, styles
+   from Canvas) is shown and edited as HTML, so nothing is lost; the HTML
+   button switches to the source at any time. Text you don't touch is saved
+   exactly as it was.
+6. **Checks run as you type.** What must be fixed before a push is marked ✕
+   under the field and counted on the card in the list and at the top; notes
+   are marked ⓘ. Checks never stop you saving.
+7. **Preview** shows the card roughly as students see it; "Show the answers"
+   marks the key, accepted answers, grader notes and feedback.
+8. **Save** (Ctrl+S) writes `quiz.json`. Undo and Redo (Ctrl+Z, Ctrl+Y) step
+   back through every change since the draft was opened; typing in one field
+   counts as one step. Leaving with unsaved changes asks to save, discard or
+   stay. If another program changed the file meanwhile, Painter asks whether
+   to reload it or save over it.
+
+Question kinds Painter can't edit yet (matching, ordering, fill in the blank,
+formula, hot spot, stimuli, item-bank questions) appear as cards marked "kept
+as is": you can move or delete them, and they go back to Canvas unchanged.
+
+**One task at a time, except grade posts.** While a download or a check runs,
+the other tasks wait. A grade post runs in the background instead: after the
+file is sent, Canvas finishes the update as a job of its own, which can take
+minutes. The Post and verify screen shows where that job is ("Canvas says:
+queued", "running, 40%", the next check) and you can leave it: downloads,
+grade files, quiz drafts and posting *other* assignments carry on meanwhile.
+A banner at the top of the window says when Canvas confirms; "Show results"
+opens the verification, ✕ closes the banner. Posting the *same* assignment
+again waits until Canvas has confirmed the first post, and a review checked
+before then must be checked again, because it compared against the grades
+and comments Canvas had before the update, and could send a comment twice.
+
 Closing the window during a download asks first and then stops cleanly;
-during a post it waits for the file being posted to finish.
+during a grade post it asks, then closes once Canvas confirms and the log is
+saved.
 
 **Errors** are shown in words on the screen where they happened. Anything
 unexpected also saves a crash report under `%LOCALAPPDATA%\painter\logs`

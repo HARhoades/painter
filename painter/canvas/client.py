@@ -127,6 +127,19 @@ class Canvas:
         self._gate_owner: int | None = None  # thread that set it waits on its own
 
     # ---- threads -----------------------------------------------------------
+    def clone(self) -> "Canvas":
+        """A second client for the same Canvas and token, sharing nothing.
+
+        on_wait / should_stop are set per running service (events.watch) and
+        requests.Session is not thread-safe, so a service that runs alongside
+        another one (grade posting confirming in the background while a
+        download runs) needs its own client rather than this one.
+        """
+        twin = Canvas(self.base, "", self.per_page)
+        twin.session.headers.update(self.session.headers)
+        twin.sleep, twin.clock = self.sleep, self.clock
+        return twin
+
     def attach_thread_session(self) -> None:
         """Give the calling thread its own requests.Session (same headers).
 
@@ -470,13 +483,24 @@ class Canvas:
         """
         url = progress.get("url") or f"{self.base}/api/v1/progress/{progress['id']}"
         first = [progress]
+        last = [progress]
 
         def fetch():
-            return first.pop() if first else self.get_json(url)
+            last[0] = first.pop() if first else self.get_json(url)
+            return last[0]
+
+        def sleep(seconds):
+            # Says where the job is ("queued", "running", how far), so a
+            # front end can show it while it waits.
+            p = last[0]
+            state = p.get("workflow_state") or "pending"
+            done = p.get("completion")
+            self.wait(seconds, f"waiting for Canvas to finish the job ({state})",
+                      float(done) if isinstance(done, (int, float)) else None)
 
         progress, _ = poll_until(
             fetch, lambda p: p.get("workflow_state") in ("completed", "failed"),
-            timeout, sleep=lambda s: self.wait(s, "waiting for Canvas to finish the job"))
+            timeout, sleep=sleep)
         return progress
 
     # ---- quiz content export -------------------------------------------------

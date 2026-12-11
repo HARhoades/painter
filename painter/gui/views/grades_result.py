@@ -1,11 +1,14 @@
-"""Screen 9: posting, then what Canvas shows afterwards; post failed rows again."""
+"""Screen 9: posting, then what Canvas shows afterwards; post failed rows again.
+
+The post itself runs in the background (painter.gui.grade_jobs): this screen
+follows one job, and the user may leave it while Canvas confirms."""
 from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QProgressBar
 
@@ -13,7 +16,6 @@ from painter.gui.views import View
 from painter.gui.widgets import (
     Banner, Card, StepBar, button, clear, heading, hbox, label, pill_cell, show_problem,
 )
-from painter.services.grading import post_grade_plans, replan_failed
 
 
 def sent(row: dict) -> bool:
@@ -44,6 +46,9 @@ class GradesResultView(View):
         self.again_all = button("↻  Post again", "primary", lambda: self.post_again(None))
         card = Card()
         card.body.addLayout(hbox(label("Verification", "h2"), None, label("Problems first", "muted")))
+        self.status = label("", wrap=True)             # where the pending post is
+        self.status.setAccessibleName("Posting status")
+        card.body.addWidget(self.status)
         self.grid = QGridLayout()
         self.grid.setHorizontalSpacing(14)
         self.grid.setVerticalSpacing(6)
@@ -55,60 +60,107 @@ class GradesResultView(View):
                                  button("Post more files", "secondary",
                                         lambda: self.win.go("grades_pick"))))
         self.page.addStretch(1)
+        self.job = None                     # the PostJob this screen shows
         self.result = None
-        self._phase = None                  # "post" | "replan"
-        r = win.runner
-        r.progress.connect(self._progress)
-        r.finished.connect(self._finished)
-        r.cancelled.connect(self._finished)
-        r.failed.connect(self._failed)
+        jobs = win.grade_jobs
+        jobs.changed.connect(self._changed)
+        jobs.done.connect(self._done)
+        jobs.replanned.connect(self._replanned)
+        self.clock = QTimer(self)           # "next check in 8 s", "1 min 12 s"
+        self.clock.setInterval(1000)
+        self.clock.timeout.connect(self._tick)
         from painter.gui.views.grades_review import confirm
         self.confirm = confirm
 
-    def _mine(self):
-        return self.win.current is self and self._phase is not None
+    @property
+    def runner(self):
+        """The runner of the job shown (tests wait on its signals)."""
+        return self.job.runner if self.job else None
 
-    # ---- posting ----
-    def enter(self, plans=None, allow_dup=False, **kw):
-        if plans is None:
-            return
-        self.plans, self.allow_dup = plans, allow_dup
-        self._post(plans)
+    @property
+    def _phase(self):
+        """What the shown job is doing, or None once it has stopped."""
+        return self.job.phase if self.job and self.job.runner.running else None
 
-    def _post(self, plans):
+    # ---- showing a job ----
+    def enter(self, plans=None, allow_dup=False, job=None, **kw):
+        if plans is not None:
+            self._post(plans, allow_dup)
+        elif job is not None:
+            self.show_job(job)
+        elif self.job is None and self.win.grade_jobs.jobs:
+            self.show_job(self.win.grade_jobs.jobs[-1])
+
+    def _post(self, plans, allow_dup):
+        self.show_job(self.win.grade_jobs.start(plans, allow_dup))
+
+    def show_job(self, job):
+        self.job = job
+        if job.phase == "done" and job.result is not None:
+            self.result = job.result
+            self.show_result(job.result)
+        elif job.phase == "failed":
+            self._show_failed(job.error)
+        else:
+            self._show_pending()
+
+    def _show_pending(self):
+        job = self.job
+        self.result = None
         self.h1.setText("Posting…")
-        self.sub.setText("Each file is posted in one request, then read back from Canvas.")
+        self.sub.setText(f"{job.names}. Each file is posted in one request, then read back "
+                         "from Canvas.")
         self.banner.clear_actions()
-        self.banner.set("info")
+        self.banner.set("info", "You can leave this page",
+                        "Canvas finishes the update on its own. Downloads, grade files and "
+                        "posting other assignments can go ahead meanwhile; Painter tells you "
+                        "when Canvas confirms. Wait for that before posting "
+                        f"{job.names} again.")
         clear(self.grid)
         self.bar.setVisible(True)
         self.bar.setRange(0, 0)
         self.log_text.setText("")
         self.open_log.setVisible(False)
-        self.posting = plans
-        self._phase = "post"
-        log_dir = Path(plans.plans[0].source.path).parent
-        self.win.runner.start(post_grade_plans, self.session.canvas, plans, log_dir,
-                              datetime.now(), cancellable=False)
+        self.status.setVisible(True)
+        self._tick()
+        self.clock.start()
 
-    def _progress(self, done, total, _):
-        if self._mine() and self._phase == "post":
-            self.bar.setRange(0, max(total, 1))
-            self.bar.setValue(done)
-
-    def _finished(self, value):
-        if not self._mine():
+    def _tick(self):
+        job = self.job
+        if job is None or not job.pending or job.phase == "replanning":
+            self.clock.stop()
+            if job is None or job.phase != "replanning":
+                self.status.setVisible(False)
             return
-        phase, self._phase = self._phase, None
-        if phase == "replan":
-            return self._replanned(value)
-        self.result = value
-        self.show_result(value)
+        self.status.setText(f"<b>{job.status()}</b><br><span style='color:#5E574C'>"
+                            f"Started {job.elapsed()} ago.</span>")
 
-    def _failed(self, exc):
-        if not self._mine():
+    def _changed(self, job):
+        if job is not self.job:
             return
-        self._phase = None
+        if job.phase in ("sending", "confirming"):
+            self.bar.setRange(0, 0)
+        if job.phase == "sending":
+            self.h1.setText("Posting…")
+        elif job.phase == "confirming":
+            self.h1.setText("Waiting for Canvas to confirm")
+        elif job.phase == "verifying":
+            self.h1.setText("Checking what Canvas shows")
+            if job.to_check:
+                self.bar.setRange(0, job.to_check)
+                self.bar.setValue(job.checked)
+        self._tick()
+
+    def _done(self, job):
+        if job is not self.job:
+            return
+        if self.win.current is self:
+            job.seen = True
+        self.show_job(job)
+
+    def _show_failed(self, exc):
+        self.clock.stop()
+        self.status.setVisible(False)
         self.bar.setVisible(False)
         self.h1.setText("Posting didn't finish")
         self.sub.setText("Anything posted before the problem is in the log next to the "
@@ -117,6 +169,8 @@ class GradesResultView(View):
 
     # ---- the result ----
     def show_result(self, res):
+        self.clock.stop()
+        self.status.setVisible(False)
         self.bar.setVisible(False)
         rows = [r for r in res.rows if sent(r)]
         bad = [r for r in rows if r.get("problems")]
@@ -162,18 +216,21 @@ class GradesResultView(View):
 
     # ---- post again ----
     def post_again(self, row: dict | None):
-        if self.win.runner.running or self.result is None:
+        if self.job is None or self.result is None or self.job.runner.running:
             return
         res = self.result
         if row is not None:      # just this student: the others count as fine
             res = replace(res, rows=[r if r is row else {**r, "problems": ""} for r in res.rows])
         self.banner.clear_actions()
         self.banner.set("info", "Checking the failed rows against Canvas…", "Reading only.")
-        self._phase = "replan"
-        self.win.runner.start(replan_failed, self.session.canvas, self.posting, res,
-                              self.allow_dup)
+        self.win.grade_jobs.replan(self.job, res)
 
-    def _replanned(self, plans):
+    def _replanned(self, job, plans):
+        if job is not self.job:
+            return
+        if isinstance(plans, BaseException):
+            show_problem(self.banner, plans, self.win.open_settings)
+            return
         if plans.errors:
             self.banner.set("error", "These rows can't be posted again yet",
                             "\n".join(plans.errors))
@@ -183,6 +240,6 @@ class GradesResultView(View):
                             "Canvas already has everything that failed.")
             return
         if self.confirm(self, plans):
-            self._post(plans)
+            self._post(plans, job.allow_dup)
         else:
             self.show_result(self.result)

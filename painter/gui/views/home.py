@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QCheckBox, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
 )
@@ -122,7 +122,8 @@ class HomeView(View):
             item.setText("")
             item.setData(Qt.AccessibleTextRole, f"{c.name}, {c.code}, {c.role}, {c.term}")
             row = CourseRow(c)
-            item.setSizeHint(row.sizeHint())
+            row.ensurePolished()            # styled fonts, so the hint fits them
+            item.setSizeHint(row.sizeHint() + QSize(0, 1))   # + the item's bottom rule
             self.list.addItem(item)
             self.list.setItemWidget(item, row)
             if chosen and c.id == chosen.id:

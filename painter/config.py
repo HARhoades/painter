@@ -122,6 +122,7 @@ class Settings:
                                                         #   "bases": {assignment id: base}}
     confirm_save: bool = True                       # ask before saving edits to grade files
     download_workers: int = DEFAULT_WORKERS         # files a download fetches at once
+    quiz_library: str = ""                          # the folder the user chose for drafts
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -142,6 +143,8 @@ def load_settings(path: Path | None = None) -> Settings:
     s = Settings(**{k: v for k, v in data.items() if k in known})
     s.extra = {k: v for k, v in data.items() if k not in known}
     s.download_workers = clamp_workers(s.download_workers)
+    if not isinstance(s.quiz_library, str):
+        s.quiz_library = ""
     return s
 
 

@@ -8,15 +8,17 @@ from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
+from painter.gui.grade_jobs import GradePostJobs
 from painter.gui.session import Session
 from painter.gui.style import build_qss, load_fonts
-from painter.gui.widgets import Logo, button, hbox, label
+from painter.gui.widgets import Banner, Logo, button, hbox, label
 from painter.gui.worker import TaskRunner
 
 LATER = ["Roster CSV", "Organize by section", "Quiz export", "Quiz uploads"]
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
          ("gradefiles", "Make grade files", "grade_files_make", "Making grade files…"),
-         ("grades", "Post grades", "grades_pick", "Working on grades…"))
+         ("grades", "Post grades", "grades_pick", "Working on grades…"),
+         ("quizzes", "Quiz drafts", "quizzes_library", "Working on quizzes…"))
 
 
 class MainWindow(QMainWindow):
@@ -27,6 +29,12 @@ class MainWindow(QMainWindow):
         self.session = session or Session()
         self.runner = TaskRunner(self)          # downloads, checks, posting: one at a time
         self.runner.busy.connect(self._busy)
+        # Grade posts run beside it, each on its own runner and Canvas client,
+        # so Canvas confirming a post never holds the window (grade_jobs.py).
+        self.grade_jobs = GradePostJobs(self)
+        self.grade_jobs.changed.connect(self._grade_job_changed)
+        self.grade_jobs.done.connect(self._grade_job_done)
+        self._close_when_done = False
         self.setWindowTitle("Painter")
         self.resize(1240, 860)
 
@@ -36,6 +44,7 @@ class MainWindow(QMainWindow):
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(0)
         col.addWidget(self._topbar())
+        col.addWidget(self._notice_bar())
         body = QWidget()
         body.setLayout(hbox(self._sidebar(), spacing=0))
         self.stack = QStackedWidget()
@@ -70,6 +79,90 @@ class MainWindow(QMainWindow):
         bar.setLayout(hbox(Logo(), brand, self.course_btn, None, self.host, self.settings_btn,
                            spacing=14, margins=(20, 0, 20, 0)))
         return bar
+
+    def _notice_bar(self) -> QWidget:
+        """A banner under the top bar for news from a background grade post,
+        on whatever screen is showing. The user closes it with ✕."""
+        wrap = QWidget()
+        wrap.setLayout(hbox(margins=(20, 10, 20, 0)))
+        self.notice = Banner()
+        self.notice.setAccessibleName("Grade posting")
+        self.notice_close = button("✕", "icon", lambda: self.close_notice(), "Close this message")
+        self.notice_close.setAccessibleName("Close this message")
+        self.notice.layout().addWidget(self.notice_close, 0, Qt.AlignTop)
+        wrap.layout().addWidget(self.notice)
+        self.notice_wrap = wrap
+        self.notice_job = None
+        self._dismissed = set()          # pending posts whose line the user closed
+        wrap.setVisible(False)
+        return wrap
+
+    def close_notice(self, by_user: bool = True):
+        """by_user: the ✕ (a pending post's line stays closed; its result
+        is still announced). Otherwise the window hides it itself."""
+        job = self.notice_job
+        if job is not None:
+            if not job.pending:
+                job.seen = True
+            elif by_user:
+                self._dismissed.add(job.number)
+        self.notice_job = None
+        self.notice_wrap.setVisible(False)
+
+    def _showing_job(self, job) -> bool:
+        res = self.views.get("grades_result")
+        return self.current is res and res.job is job
+
+    def _grade_job_changed(self, job):
+        """While a post is pending, keep its line current, away from its screen."""
+        if self._showing_job(job) or not job.pending or job.number in self._dismissed:
+            return
+        shown = self.notice_job if self.notice_wrap.isVisible() else None
+        if shown is not None and shown is not job:
+            return                       # another post's news stays until it's closed
+        self._notice_pending(job)
+
+    def _notice_pending(self, job):
+        self.notice_job = job
+        self.notice.clear_actions()
+        body = job.status()
+        if self._close_when_done:
+            body += " Painter will close once this is confirmed."
+        self.notice.set("info", f"Posting grades for {job.names}", body)
+        self.notice.add_action(button("View progress", "link",
+                                      lambda _=False, j=job: self.show_grade_job(j)))
+        self.notice_wrap.setVisible(True)
+
+    def _grade_job_done(self, job):
+        if self._showing_job(job):
+            job.seen = True
+            if self.notice_job is job:
+                self.close_notice(by_user=False)
+        else:
+            self.notice_job = job
+            self.notice.clear_actions()
+            if job.error is not None:
+                from painter.gui.problems import describe
+                self.notice.set("error", f"Posting grades for {job.names} didn't finish",
+                                describe(job.error).title)
+            else:
+                rows = [r for r in job.result.rows
+                        if r.get("grade_sent") or r.get("comment_sent")]
+                bad = sum(1 for r in rows if r.get("problems"))
+                self.notice.set("error" if bad else "ok",
+                                f"Canvas confirmed the grades for {job.names}",
+                                f"{len(rows) - bad} of {len(rows)} update"
+                                f"{'s' * (len(rows) != 1)} on Canvas"
+                                + (f"; {bad} didn't take." if bad else "."))
+            self.notice.add_action(button("Show results", "link",
+                                          lambda _=False, j=job: self.show_grade_job(j)))
+            self.notice_wrap.setVisible(True)
+        if self._close_when_done and not self.grade_jobs.running:
+            self.close()
+
+    def show_grade_job(self, job):
+        self.close_notice(by_user=False)
+        self.go("grades_result", job=job)
 
     def _sidebar(self) -> QWidget:
         side = QWidget()
@@ -117,7 +210,7 @@ class MainWindow(QMainWindow):
 
     # ---- navigation ----
     def _nav(self, view: str):
-        if not self.session.course:
+        if self.views[view].needs_canvas and not self.session.course:
             self.go("home")
             self.views["home"].banner.set("attention", "Choose a course first",
                                           "Click a course in the list above.")
@@ -130,10 +223,17 @@ class MainWindow(QMainWindow):
                 and not self.current.unsaved_ok():
             self._mark_nav(self.current)               # stay: undo the sidebar's tick
             return
-        if name not in ("connect",) and self.session.canvas is None:
+        if name not in ("connect",) and view.needs_canvas and self.session.canvas is None:
             view = self.views["connect"]
         self.current = view
         view.enter(**kw)
+        if self.notice_job is not None and self._showing_job(self.notice_job):
+            self.close_notice(by_user=False)   # its own screen says it all
+        else:
+            for job in self.grade_jobs.pending():
+                if not self._showing_job(job) and not self.notice_wrap.isVisible() \
+                        and job.number not in self._dismissed:
+                    self._notice_pending(job)   # left the screen while it's pending
         self.stack.setCurrentWidget(view)
         self.setWindowTitle(f"Painter · {view.title}")
         self._mark_nav(view)
@@ -165,6 +265,20 @@ class MainWindow(QMainWindow):
 
     # ---- closing during a run ----
     def closeEvent(self, ev):
+        if self.grade_jobs.running:
+            names = ", ".join(j.names for j in self.grade_jobs.pending())
+            ans = QMessageBox.question(
+                self, "Close Painter?",
+                f"Grades for {names} are being posted, and Canvas hasn't confirmed them "
+                "yet. Painter will close once Canvas confirms and the log is saved. "
+                "Close when it's done?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if ans == QMessageBox.Yes:
+                self._close_when_done = True
+                job = self.grade_jobs.pending()[0]
+                if not self._showing_job(job):
+                    self._notice_pending(job)
+            ev.ignore()
+            return
         if not self.runner.running:
             if self.current is not None and not self.current.unsaved_ok(closing=True):
                 ev.ignore()                     # grade file edits kept; nothing closes

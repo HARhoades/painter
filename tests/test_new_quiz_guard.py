@@ -165,8 +165,11 @@ def test_grades_new_is_quiet_for_other_assignments(fake_canvas, run_cli, tmp_pat
 
 # ---- never a saved choice --------------------------------------------------------
 def test_no_setting_can_allow_new_quizzes():
+    # Quiz settings that have nothing to do with posting are listed here by
+    # name, so a new one has to be looked at before this test passes.
+    unrelated = {"quiz_library"}            # where quiz drafts are kept
     names = set(Settings.__dataclass_fields__)
-    assert not {n for n in names if "quiz" in n.casefold()}
+    assert {n for n in names if "quiz" in n.casefold()} <= unrelated
     # an old or hand-edited settings file can't sneak one in either: unknown
     # keys only land in .extra, which nothing reads for posting
     src = (Path(__file__).resolve().parents[1] / "painter" / "services" / "grading.py")
