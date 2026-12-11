@@ -129,6 +129,7 @@ class Settings:
     grade_summary_open: bool = True                     # the Grade screen's summary strip
     grade_files_open: bool = True                       # the Grade screen's submissions pane
     submission_roots: dict = field(default_factory=dict)  # course id -> folder downloaded to
+    submission_folders: dict = field(default_factory=dict)  # assignment id -> folder graded from
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -163,6 +164,8 @@ def load_settings(path: Path | None = None) -> Settings:
         s.grade_files_open = True
     if not isinstance(s.submission_roots, dict):
         s.submission_roots = {}
+    if not isinstance(s.submission_folders, dict):
+        s.submission_folders = {}
     return s
 
 

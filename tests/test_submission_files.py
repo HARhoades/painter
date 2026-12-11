@@ -106,3 +106,40 @@ def test_a_course_folder_under_the_default_download_folder_is_found(tmp_path, mo
     monkeypatch.setattr(sf, "default_download_root", lambda: tmp_path / "Downloads")
     put(tmp_path, "Downloads/SI105/Game_7001/Doe-Jane_501/r.pdf")
     assert sf.find_root([], 7001) == tmp_path / "Downloads" / "SI105"
+
+
+# ---- grading one assignment from another's downloads (a separate grading assignment) ----
+def course_like_the_user_s(tmp_path) -> Path:
+    """As on the device: submissions for 280873, grade files for 280884; each student
+    uploaded a zip of a folder, unpacked beside it."""
+    course = tmp_path / "AI105"
+    student = (course / "Build-a-Software-App---Submission_280873" / "AI105-A2-8---RHOADES-H"
+               / "Azizi-Baktash_25246")
+    for rel in ("Azizi-1/Azizi/Azizi.pdf", "Azizi-1/Azizi/azizi.py", "Azizi-1/Azizi/azizi.docx",
+                "Azizi-1/Azizi/azizi.mp4", "Azizi-1/Azizi/cadetsync_data.json", "Azizi-1.zip"):
+        put(student, rel)
+    put(course, "Data-Dashboard---Submission_280877/AI105-A1-8---RHOADES-H/Arora-Shaina_25127/d.pdf")
+    put(course, "manifest.csv")
+    return course
+
+
+def test_a_course_folder_without_this_assignment_offers_the_others(tmp_path):
+    course = course_like_the_user_s(tmp_path)
+    index = sf.index_submissions(course, 280884)
+    assert index.assignment_dirs == [] and not index.matched
+    assert [name for name, _ in sf.other_assignments(course)] == [
+        "Build a Software App – Submission (280873)", "Data Dashboard – Submission (280877)"]
+
+
+@pytest.mark.parametrize("pick", ["assignment", "section", "student"])
+def test_a_chosen_folder_is_used_as_it_is(tmp_path, pick):
+    course = course_like_the_user_s(tmp_path)
+    a = course / "Build-a-Software-App---Submission_280873"
+    folder = {"assignment": a, "section": a / "AI105-A2-8---RHOADES-H",
+              "student": a / "AI105-A2-8---RHOADES-H" / "Azizi-Baktash_25246"}[pick]
+    index = sf.index_submissions(folder, 280884)
+    assert not index.matched
+    assert names(index.for_student(25246).nodes) == [("Azizi-1", ["Azizi"])]
+    inner = index.for_student(25246).nodes[0].children[0]
+    assert [c.name for c in inner.children] == ["azizi.docx", "azizi.mp4", "Azizi.pdf",
+                                               "azizi.py", "cadetsync_data.json"]

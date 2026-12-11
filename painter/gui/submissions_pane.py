@@ -11,16 +11,16 @@ import zipfile
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QFileDialog, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QComboBox, QFileDialog, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 from painter.gui.file_viewers import FileViewer
 from painter.gui.widgets import button, hbox, label
 from painter.services.submission_files import (
-    Node, SubmissionIndex, extract_member, index_submissions,
+    Node, SubmissionIndex, extract_member, index_submissions, other_assignments,
 )
 
-ICONS = {"folder": "▸", "pdf": "PDF", "image": "IMG", "audio": "♪", "video": "▶",
+ICONS = {"folder": "", "pdf": "PDF", "image": "IMG", "audio": "♪", "video": "▶",
          "table": "CSV", "text": "TXT", "office": "DOC", "zip": "ZIP", "other": "·"}
 
 
@@ -63,7 +63,8 @@ class FilesWindow(QWidget):
 
 
 class SubmissionsPane(QWidget):
-    folder_chosen = Signal(str)               # the user picked another folder
+    folder_chosen = Signal(str, bool)         # a folder picked; True: it holds this
+                                              # assignment's own folder (a course folder)
     popout_requested = Signal()               # to its own window, or back
 
     def __init__(self):
@@ -79,6 +80,11 @@ class SubmissionsPane(QWidget):
         self.where = label("", "muted", wrap=True)
         lay.addWidget(self.where)
         lay.addLayout(hbox(self.refresh_btn, self.change_btn, None, spacing=12))
+        self.others = QComboBox()
+        self.others.setAccessibleName("Show the submissions of another assignment")
+        self.others.activated.connect(self._other_picked)
+        self.others.setVisible(False)
+        lay.addWidget(self.others)
         self.split = QSplitter(Qt.Vertical)
         self.tree = QTreeWidget()
         self.tree.setObjectName("filetree")
@@ -109,21 +115,42 @@ class SubmissionsPane(QWidget):
             self.index = index_submissions(self.root, self.assignment_id)
             if not self.index.assignment_dirs:
                 self.index = None
+        self._offer_others()
         if self.index is None:
             self.where.setText("No downloaded files for this assignment were found"
                                + (f" in {self.root}" if self.root else "")
-                               + ". Download the submissions, or choose the folder you "
-                               "downloaded them to.")
+                               + ". Download the submissions, choose the folder they're in, "
+                               + ("or pick another assignment's below." if self.others.count()
+                                  else "or download them first."))
         else:
             self.where.setText(", ".join(str(d) for d in self.index.assignment_dirs))
         self.show_student(*self.student)
+
+    def _offer_others(self) -> None:
+        """Another assignment's downloads, when this one has none in the folder (a
+        grading assignment separate from the one students submitted to)."""
+        found = other_assignments(self.root) if self.index is None else []
+        self.others.clear()
+        if found:
+            self.others.addItem("Show the submissions of another assignment…", None)
+            for name, folder in found:
+                self.others.addItem(name, str(folder))
+        self.others.setVisible(bool(found))
+
+    def _other_picked(self, i: int) -> None:
+        folder = self.others.itemData(i)
+        if folder:
+            self.root = Path(folder)
+            self.refresh()
+            self.folder_chosen.emit(folder, False)
 
     def choose_folder(self) -> None:
         chosen = self.pick(self, str(self.root or ""))
         if chosen:
             self.root = Path(chosen)
-            self.folder_chosen.emit(chosen)
             self.refresh()
+            if self.index is not None:            # remembered only if it had files
+                self.folder_chosen.emit(chosen, self.index.matched)
 
     # ---- the student --------------------------------------------------------------
     def show_student(self, cid: int | None, name: str) -> None:
@@ -152,7 +179,9 @@ class SubmissionsPane(QWidget):
             self.tree.setCurrentItem(first)
 
     def _item(self, node: Node) -> QTreeWidgetItem:
-        item = QTreeWidgetItem([f"{ICONS.get(node.kind, '·')}  {node.name}", size_text(node.size)])
+        mark = ICONS.get(node.kind, "·")
+        item = QTreeWidgetItem([f"{mark}  {node.name}" if mark else node.name,
+                                size_text(node.size)])
         item.setData(0, Qt.UserRole, node)
         item.setToolTip(0, str(node.path) + (f" › {node.member}" if node.member else ""))
         for child in node.children:

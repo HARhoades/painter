@@ -938,9 +938,14 @@ Post grades. It works without connecting; the course comes from the file.
      already in the file.
    - **Submissions:** the selected student's downloaded files, found by the
      Canvas ID in their folder name (or file names, for a flat download), and
-     the first one shown. Painter looks in the folder you chose for the course
-     (**Change folder…**), then the folder of the last download, then the
-     course folders in the default download folder. **Refresh** looks again
+     the first one shown. Painter looks for the grade file's assignment in the
+     folder you chose for the course, then the folder of the last download,
+     then the course folders in the default download folder. When you grade
+     one assignment from another's submissions (a separate grading
+     assignment), the pane lists the course's downloaded assignments: pick
+     one. **Change folder…** takes a course folder, or an assignment, section
+     or student folder, which is then used as it is. Either choice is
+     remembered for the assignment. **Refresh** looks again
      after another download. Lock files (`~$…`), `Thumbs.db` and hidden files
      aren't listed; an unpacked archive is listed as its folder, and one that
      wasn't unpacked lists its files (choosing one opens a marked copy in a

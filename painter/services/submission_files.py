@@ -89,6 +89,7 @@ class SubmissionIndex:
     root: Path
     assignment_dirs: list[Path]
     students: dict[int, StudentFiles] = field(default_factory=dict)
+    matched: bool = True                     # found by assignment id, not taken as given
 
     def for_student(self, canvas_id: int | None) -> StudentFiles:
         return self.students.get(canvas_id, StudentFiles([], []))
@@ -118,9 +119,70 @@ def find_root(candidates: list[str | Path], assignment_id: int) -> Path | None:
     return next((p for p in tried if assignment_dirs(p, assignment_id)), None)
 
 
+def holds_submissions(folder: Path) -> bool:
+    """Student folders or flat student files in folder, or one level down (sections)."""
+    if not folder.is_dir():
+        return False
+    for entry in folder.iterdir():
+        if _is_student_entry(entry):
+            return True
+        if entry.is_dir() and not hidden(entry.name) and not _STUDENT_DIR.search(entry.name):
+            if any(_is_student_entry(e) for e in entry.iterdir()):
+                return True
+    return False
+
+
+def _is_student_entry(entry: Path) -> bool:
+    """A flat student file, or a student's folder (one with no students inside:
+    an assignment folder is named <Name>_<id> too)."""
+    if _FLAT_FILE.search(entry.name):
+        return True
+    return (entry.is_dir() and bool(_STUDENT_DIR.search(entry.name))
+            and not _has_students(entry, 2))
+
+
+def _has_students(folder: Path, depth: int) -> bool:
+    for e in folder.iterdir():
+        if _FLAT_FILE.search(e.name) or (e.is_dir() and _STUDENT_DIR.search(e.name)
+                                         and not any(True for _ in _subdirs_named(e))):
+            return True
+        if depth > 1 and e.is_dir() and not _STUDENT_DIR.search(e.name) \
+                and _has_students(e, depth - 1):
+            return True
+    return False
+
+
+def _subdirs_named(folder: Path):
+    """Sub-folders named like a student's: a folder holding them is not a student."""
+    return (d for d in folder.iterdir() if d.is_dir() and _STUDENT_DIR.search(d.name))
+
+
+def other_assignments(root: Path | None) -> list[tuple[str, Path]]:
+    """Downloaded assignment folders in root, as (name, folder): for grading one
+    assignment from another's submissions (a separate grading assignment)."""
+    if root is None or not root.is_dir():
+        return []
+    out = []
+    for d in sorted(root.iterdir()):
+        m = _STUDENT_DIR.search(d.name)
+        if d.is_dir() and m and holds_submissions(d):
+            name = d.name[:m.start()].replace("---", " – ").replace("-", " ").strip()
+            out.append((f"{name} ({m.group(1)})", d))
+    return out
+
+
 def index_submissions(root: Path, assignment_id: int) -> SubmissionIndex:
-    """Every student's files for the assignment, by Canvas id, in one pass."""
-    index = SubmissionIndex(root, assignment_dirs(root, assignment_id))
+    """Every student's files for the assignment, by Canvas id, in one pass.
+    A folder with no folder for this assignment but students in it (an assignment,
+    section or student folder the user chose) is taken as it is."""
+    dirs, matched = assignment_dirs(root, assignment_id), True
+    if not dirs and root.is_dir():
+        matched = False
+        if _STUDENT_DIR.search(root.name) and not holds_submissions(root):
+            dirs = [root.parent]                 # a student's own folder: their section
+        elif holds_submissions(root):
+            dirs = [root]
+    index = SubmissionIndex(root, dirs, matched=matched)
     for adir in index.assignment_dirs:
         sections = [d for d in adir.iterdir() if d.is_dir() and not hidden(d.name)
                     and not _STUDENT_DIR.search(d.name) and not _FLAT_FILE.search(d.name)]

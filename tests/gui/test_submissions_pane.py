@@ -65,7 +65,7 @@ def tree_names(pane):
     out, it = [], [pane.tree.topLevelItem(i) for i in range(pane.tree.topLevelItemCount())]
     while it:
         item = it.pop(0)
-        out.append(item.text(0).split("  ", 1)[1])
+        out.append(item.text(0).split("  ", 1)[-1])
         it = [item.child(i) for i in range(item.childCount())] + it
     return out
 
@@ -198,3 +198,39 @@ def test_the_pane_pops_out_to_its_own_window_and_docks_back(window, setup, downl
     g.files.popout_btn.click()
     window.go("grade_setup")                                 # leaving docks it too
     assert g.files_window is None and g.split.widget(1) is g.files
+
+
+def test_grading_from_another_assignment_s_downloads(window, setup, tmp_path, monkeypatch):
+    """The grade file is for 7001, but students submitted to 7005 (a separate grading
+    assignment): the pane offers 7005, and remembers it for 7001."""
+    monkeypatch.setattr(sf, "default_download_root", lambda: tmp_path / "nothing-here")
+    course = tmp_path / "SI105"
+    rick = course / "Build-a-Game_7005" / "A2-8" / "Roe-Rick_502"
+    (rick / "game" / "game").mkdir(parents=True)
+    make_pdf(rick / "game" / "game" / "report.pdf")
+    (rick / "game" / "game" / "main.py").write_text("print(5)\n")
+    (rick / "game.zip").write_bytes(b"PK")
+    window.session.settings.download_folder = str(course)
+    g = start(window, setup)
+    pane = g.files
+    assert pane.index is None and pane.others.isVisibleTo(g)
+    assert pane.others.itemText(1) == "Build a Game (7005)"
+    pane.others.activated.emit(1)
+    assert tree_names(pane) == ["game", "game", "main.py", "report.pdf"]
+    assert pane.viewer.title.text() == "main.py"
+    v = pick(pane, "report.pdf")
+    assert v.stack.currentWidget() is v.pdf[0] and v.pdf[1].pageCount() == 1
+    assert window.session.settings.submission_folders == {"7001": str(course / "Build-a-Game_7005")}
+    g = start(window, setup)                                  # opened again: straight there
+    assert g.files.index is not None and not g.files.others.isVisibleTo(g)
+
+
+def test_change_folder_to_a_student_s_own_folder(window, setup, downloads):
+    other = downloads / "DATE-Scenario_7001"
+    moved = downloads.parent / "Elsewhere_9"
+    other.rename(moved)                                       # nothing for 7001 any more
+    g = start(window, setup)
+    g.files.pick = lambda parent, start: str(moved / "A2-8" / "Roe-Rick_502")
+    g.files.change_btn.click()
+    assert "report.pdf" in tree_names(g.files)
+    assert window.session.settings.submission_folders["7001"].endswith("Roe-Rick_502")

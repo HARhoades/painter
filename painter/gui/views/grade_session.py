@@ -9,6 +9,7 @@ Ctrl+Enter done and next, Alt+Down/Up next and previous student.
 """
 from __future__ import annotations
 
+from pathlib import Path
 import time
 
 from PySide6.QtCore import QEvent, Qt, QTimer
@@ -142,10 +143,18 @@ class GradeSessionView(View):
         self.files.setVisible(opened)
         self.files_btn.setText("Hide submissions" if opened else "Show submissions")
 
-    def _folder_chosen(self, folder: str) -> None:
-        if self.s is not None and self.s.course_id is not None:
-            self.session.settings.submission_roots[str(self.s.course_id)] = folder
-            self.session.save()
+    def _folder_chosen(self, folder: str, course_folder: bool) -> None:
+        """A course folder serves every assignment of the course; any other folder
+        (an assignment, section or student folder) serves this assignment only."""
+        if self.s is None:
+            return
+        st = self.session.settings
+        if course_folder and self.s.course_id is not None:
+            st.submission_roots[str(self.s.course_id)] = folder
+            st.submission_folders.pop(str(self.s.assignment_id), None)
+        elif not course_folder:
+            st.submission_folders[str(self.s.assignment_id)] = folder
+        self.session.save()
 
     # ---- the section summary strip (gui/grade_summary.py) ----
     def _summary_strip(self) -> SummaryStrip:
@@ -314,8 +323,7 @@ class GradeSessionView(View):
         self.scope = GROUP
         self._show_files_pane()
         st = self.session.settings
-        root = find_root([st.submission_roots.get(str(s.course_id), ""), st.download_folder],
-                         s.assignment_id)
+        root = submissions_folder(st, s.course_id, s.assignment_id)
         self.files.student = (None, "")           # a new session: list its first student
         self.files.set_root(root, s.assignment_id, s.host or st.base_url)
         self.refresh_list()
@@ -722,3 +730,17 @@ class GradeSessionView(View):
         self.win.go("grades_pick")
         pick = self.win.views["grades_pick"]
         pick.add([path])
+
+
+def submissions_folder(st, course_id, assignment_id) -> Path | None:
+    """Where the submissions pane looks: a folder chosen for this assignment; else
+    one holding the assignment's folder; else the course's folder as it is, so the
+    pane can offer other assignments' downloads."""
+    chosen = st.submission_folders.get(str(assignment_id), "")
+    if chosen and Path(chosen).is_dir():
+        return Path(chosen)
+    course = st.submission_roots.get(str(course_id), "")
+    found = find_root([course, st.download_folder], assignment_id)
+    if found is not None:
+        return found
+    return next((Path(p) for p in (course, st.download_folder) if p and Path(p).is_dir()), None)
