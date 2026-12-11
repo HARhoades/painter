@@ -836,9 +836,21 @@ Question kinds Painter can't edit yet (matching, ordering, fill in the blank,
 formula, hot spot, stimuli, item-bank questions) appear as cards marked "kept
 as is": you can move or delete them, and they go back to Canvas unchanged.
 
-**One task at a time.** While a download or a post runs, the other task waits.
+**One task at a time, except grade posts.** While a download or a check runs,
+the other tasks wait. A grade post runs in the background instead: after the
+file is sent, Canvas finishes the update as a job of its own, which can take
+minutes. The Post and verify screen shows where that job is ("Canvas says:
+queued", "running, 40%", the next check) and you can leave it: downloads,
+grade files, quiz drafts and posting *other* assignments carry on meanwhile.
+A banner at the top of the window says when Canvas confirms; "Show results"
+opens the verification, ✕ closes the banner. Posting the *same* assignment
+again waits until Canvas has confirmed the first post, and a review checked
+before then must be checked again, because it compared against the grades
+and comments Canvas had before the update, and could send a comment twice.
+
 Closing the window during a download asks first and then stops cleanly;
-during a post it waits for the file being posted to finish.
+during a grade post it asks, then closes once Canvas confirms and the log is
+saved.
 
 **Errors** are shown in words on the screen where they happened. Anything
 unexpected also saves a crash report under `%LOCALAPPDATA%\painter\logs`

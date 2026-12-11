@@ -31,6 +31,12 @@ def check(window, pick, qtbot):
     return window.views["grades_review"]
 
 
+def settled(result, qtbot):
+    """Wait for the post (or re-check) the result screen shows to stop."""
+    qtbot.waitUntil(lambda: result.job is not None and not result.job.runner.running,
+                    timeout=5000)
+
+
 def test_unreadable_file_blocks_checking(pick, tmp_path):
     good = gfile(tmp_path)
     bad = gfile(tmp_path, GRADES.replace("grade=8.5", "grade=8.5\ngrade=9"), "A3.txt")
@@ -67,8 +73,8 @@ def test_confirm_post_verify(window, pick, qtbot, tmp_path, courses):
     seen = []
     review.confirm = lambda parent, plans: seen.append(plans.total) or True
     result = window.views["grades_result"]
-    with qtbot.waitSignal(window.runner.finished, timeout=5000):
-        review.post()
+    review.post()
+    settled(result, qtbot)
     assert seen == [2] and window.current is result
     assert result.h1.text() == "2 of 2 updates are on Canvas"
     assert result.banner.title.text() == "Every update is on Canvas"
@@ -96,16 +102,16 @@ def test_post_again_only_the_failed_row(window, pick, qtbot, tmp_path, courses):
     review = check(window, pick, qtbot)
     review.confirm = lambda parent, plans: True
     result = window.views["grades_result"]
-    with qtbot.waitSignal(window.runner.finished, timeout=5000):
-        review.post()
+    review.post()
+    settled(result, qtbot)
     assert result.h1.text() == "1 of 2 updates are on Canvas"
     assert "1 update failed" in result.banner.title.text()
     asked = []
     result.confirm = lambda parent, plans: asked.append([i.user_id for p in plans.plans
                                                          for i in p.to_send]) or True
-    with qtbot.waitSignal(window.runner.finished, timeout=5000):      # the re-plan
-        result.post_again(None)
-    qtbot.waitUntil(lambda: not window.runner.running and result._phase is None, timeout=5000)
+    first = result.job
+    result.post_again(None)                                          # re-plan, confirm, post
+    qtbot.waitUntil(lambda: result.job is not first and result._phase is None, timeout=5000)
     assert asked == [[503]]
     assert result.h1.text() == "1 of 1 update is on Canvas"
     assert len(courses.posted_forms) == 2

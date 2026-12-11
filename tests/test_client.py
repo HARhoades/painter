@@ -150,6 +150,26 @@ def test_wait_for_progress_polls_the_progress_url():
     assert c.session.requests[0][1] == "p"
 
 
+def test_waiting_on_a_job_says_where_canvas_has_it():
+    c = client(make_response("p", payload={"id": 9, "workflow_state": "completed"}))
+    seen = []
+    c.on_wait = lambda reason, seconds, percent=None: seen.append((reason, percent))
+    c.wait_for_progress({"id": 9, "workflow_state": "running", "completion": 40, "url": "p"})
+    assert seen == [("waiting for Canvas to finish the job (running)", 40.0)]
+
+
+def test_clone_shares_the_token_but_nothing_that_runs():
+    """A grade post confirming in the background uses its own client, so a
+    download's watch() and requests.Session are never shared with it."""
+    from painter.canvas.client import Canvas
+    a = Canvas("https://canvas.test", "secret")
+    b = a.clone()
+    assert b.base == a.base and b.session.headers["Authorization"] == "Bearer secret"
+    assert b.session is not a.session and b._lock is not a._lock
+    a.on_wait, a.should_stop = print, (lambda: True)
+    assert b.on_wait is None and b.should_stop is None
+
+
 def test_client_refuses_plain_http():
     """Review finding 16: the token is never sent over http."""
     import pytest

@@ -138,6 +138,9 @@ class GradesReviewView(View):
         self.page.addWidget(foot)
         self.page.addStretch(1)
         self.confirm = confirm             # replaced in tests
+        self.plans = None
+        self.stale: list[str] = []         # checked while a post of these was pending
+        win.grade_jobs.done.connect(lambda _job: self._gate())
 
     def enter(self, plans=None, allow_dup=False, **kw):
         if plans is None:
@@ -158,14 +161,44 @@ class GradesReviewView(View):
                                f"{'s' * (files != 1)}" + (f" · <b>⚠ {w} warning"
                                f"{'s' * (w != 1)}</b> to look at" if w else ""))
         self.post_btn.setText(f"Post {n} update{'s' * (n != 1)}…")
-        self.post_btn.setVisible(bool(n) and not plans.errors)
-        self.blocked.setText("Fix the errors above, then go back and check again."
-                             if plans.errors else "" if n else
-                             "Nothing to post: every grade and comment is already on Canvas.")
-        self.blocked.setVisible(bool(self.blocked.text()))
+        # Planned while Canvas was still applying an earlier post of the same
+        # assignment: the grades and comments it compared against may be the
+        # old ones, so it must be checked again once Canvas confirms.
+        self.stale = self.win.grade_jobs.conflicts(plans)
+        self._gate()
+
+    def _waiting_on(self) -> list[str]:
+        return self.win.grade_jobs.conflicts(self.plans) if self.plans else []
+
+    def _gate(self):
+        """Show Post, or say why not: errors, nothing to send, or a post of the
+        same assignment that Canvas hasn't confirmed yet."""
+        plans = self.plans
+        if plans is None:
+            return
+        n = plans.total
+        waiting = self._waiting_on()
+        if plans.errors:
+            why = "Fix the errors above, then go back and check again."
+        elif not n:
+            why = "Nothing to post: every grade and comment is already on Canvas."
+        elif waiting:
+            why = (f"<b>Canvas is still confirming an earlier post of {', '.join(waiting)}.</b> "
+                   "Wait for it to be confirmed (Painter says so at the top of the window), "
+                   "then go Back and check again, so nothing is sent twice.")
+        elif self.stale:
+            why = (f"<b>Canvas has confirmed the earlier post of {', '.join(self.stale)}.</b> "
+                   "This review was checked before that, so go Back and check again to "
+                   "compare against what's on Canvas now.")
+        else:
+            why = ""
+        self.post_btn.setVisible(not why)
+        self.blocked.setText(why)
+        self.blocked.setVisible(bool(why))
 
     def post(self):
-        if self.plans.errors or not self.plans.total or self.win.runner.running:
+        if self.plans.errors or not self.plans.total or self.stale or self._waiting_on():
+            self._gate()
             return
         if self.confirm(self, self.plans):
             self.win.go("grades_result", plans=self.plans, allow_dup=self.allow_dup)
