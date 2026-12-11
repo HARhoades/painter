@@ -311,3 +311,66 @@ def test_posting_keeps_a_record_and_offers_to_delete_the_session(window, setup, 
     result.delete_sessions()
     assert not session_file.exists()
     assert "working session was deleted" in result.records.text.text()
+
+
+# ---- fixes after the first look ---------------------------------------------------------
+def test_home_has_a_button_for_every_task(window, qtbot):
+    connect_window(window, qtbot)
+    home = window.views["home"]
+    assert list(home.task_buttons) == ["download_setup", "grade_files_make", "grade_setup",
+                                       "grades_pick", "quizzes_library"]
+    home.list.setCurrentRow(0)
+    home.task_buttons["grade_setup"].click()
+    assert window.current is window.views["grade_setup"]
+
+
+def test_resume_grading_picks_up_the_last_pair(window, setup):
+    v, gf = setup
+    assert not v.resume.isVisibleTo(v)
+    start(window, setup)
+    window.go("grade_setup")
+    assert v.resume.isVisibleTo(v) and "A2-DATE-Scenario.txt" in v.resume_text.text()
+    assert "Synthetic" in v.resume_text.text()
+    v.grade_file = v.rubric_file = None
+    v.resume_last()
+    assert window.current is window.views["grade_session"]
+
+
+def test_clicking_a_card_toggles_its_code(window, setup, qtbot):
+    g = start(window, setup)
+    row = g.rows["C2"]
+    qtbot.mouseClick(row.name, Qt.LeftButton)
+    assert g.s.state("id:502").sel == {"C2": True}
+    qtbot.mouseClick(row, Qt.LeftButton)
+    assert "C2" not in g.s.state("id:502").sel
+    qtbot.mouseClick(g.rows["C1"].meta, Qt.LeftButton)          # per occurrence: 0 → 1
+    assert g.s.state("id:502").sel["C1"] == 1
+    qtbot.mouseClick(g.rows["C1"].more, Qt.LeftButton)          # "?" only shows details
+    assert g.s.state("id:502").sel["C1"] == 1 and g.rows["C1"].info.isVisibleTo(g.rows["C1"])
+    qtbot.mouseClick(g.rows["C1"], Qt.LeftButton)
+    assert "C1" not in g.s.state("id:502").sel
+
+
+def test_the_section_summary_is_a_strip_that_folds(window, setup):
+    g = start(window, setup)
+    g.quick.setText("C1")
+    g.apply_quick()
+    g.done_next()
+    figures = [(big, cap) for big, cap, _ in g.summary_figures()]
+    assert figures[0] == ("1 / 2", "done") and ("18.5", "average of 20") in figures
+    assert ("C1×1", "most common codes") in figures
+    assert g.strip_body.isVisibleTo(g) and g.strip_toggle.text() == "Hide"
+    g.toggle_summary()
+    assert not g.strip_body.isVisibleTo(g) and window.session.settings.grade_summary_open is False
+    assert g.strip_line.text().startswith("1 / 2 done · 18.5 average of 20")
+    g.toggle_summary()
+    assert g.strip_body.isVisibleTo(g)
+
+
+def test_both_panes_share_one_scroll_bar_style(window, setup):
+    g = start(window, setup)
+    from PySide6.QtWidgets import QSplitter
+    split = g.findChild(QSplitter, "gradepanes")
+    assert split is not None
+    from painter.gui.style import build_qss
+    assert "QSplitter#gradepanes QScrollBar::handle" in build_qss()

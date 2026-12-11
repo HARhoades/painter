@@ -125,6 +125,8 @@ class Settings:
     quiz_library: str = ""                          # the folder the user chose for drafts
     rubric_library: str = ""                        # the folder the user chose for rubrics
     rubric_choices: dict = field(default_factory=dict)  # assignment id -> rubric file last used
+    last_grading: dict = field(default_factory=dict)    # {"grade_file", "rubric"} graded last
+    grade_summary_open: bool = True                     # the Grade screen's summary strip
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -151,6 +153,10 @@ def load_settings(path: Path | None = None) -> Settings:
         s.rubric_library = ""
     if not isinstance(s.rubric_choices, dict):
         s.rubric_choices = {}
+    if not isinstance(s.last_grading, dict):
+        s.last_grading = {}
+    if not isinstance(s.grade_summary_open, bool):
+        s.grade_summary_open = True
     return s
 
 

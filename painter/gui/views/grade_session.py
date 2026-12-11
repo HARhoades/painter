@@ -15,8 +15,8 @@ import time
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
-    QScrollArea, QSplitter, QVBoxLayout, QWidget,
+    QApplication, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+    QProgressBar, QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
@@ -59,14 +59,15 @@ class GradeSessionView(View):
         super().__init__(win)
         head, self.head_title, self.head_sub = heading("Grade with a rubric")
         self.page.addWidget(head)
-        self.summary_btn = button("Section summary", "secondary", self.show_summary)
         self.export_btn = button("Export grades…", "primary", self.export)
         self.page.addLayout(hbox(button("‹ Change file or rubric", "link",
                                         lambda: self.win.go("grade_setup")), None,
-                                 self.summary_btn, self.export_btn))
+                                 self.export_btn))
+        self.page.addWidget(self._summary_strip())
         self.banner = Banner()
         self.page.addWidget(self.banner)
         split = QSplitter(Qt.Horizontal)
+        split.setObjectName("gradepanes")           # one scroll bar style (style.py)
         split.addWidget(self._students_pane())
         split.addWidget(self._rubric_pane())
         split.addWidget(self._score_pane())
@@ -87,6 +88,77 @@ class GradeSessionView(View):
         self.clock = time.monotonic                           # replaced in tests
         self._keys()
         QGuiApplication.instance().applicationStateChanged.connect(self._app_state)
+
+    # ---- the section summary strip ----
+    def _summary_strip(self) -> Card:
+        self.strip = Card(padding=14)
+        self.strip_line = label("", "muted")
+        self.strip_toggle = button("", "link", self.toggle_summary)
+        self.strip.body.addLayout(hbox(label("Section summary", "h2"), self.strip_line, None,
+                                       self.strip_toggle, spacing=12))
+        self.strip_body = QWidget()
+        self.tiles = QHBoxLayout(self.strip_body)
+        self.tiles.setContentsMargins(0, 4, 0, 0)
+        self.tiles.setSpacing(10)
+        self.strip.body.addWidget(self.strip_body)
+        return self.strip
+
+    def toggle_summary(self) -> None:
+        self.session.settings.grade_summary_open = not self.session.settings.grade_summary_open
+        self.session.save()
+        self.refresh_summary()
+
+    def _tile(self, big: str, caption: str, tip: str = "") -> QFrame:
+        tile = QFrame()
+        tile.setObjectName("stattile")
+        col = QVBoxLayout(tile)
+        col.setContentsMargins(12, 8, 12, 8)
+        col.setSpacing(0)
+        col.addWidget(label(big, "stat"))
+        col.addWidget(label(caption, "muted", wrap=True))
+        tile.setToolTip(tip)
+        return tile
+
+    def summary_figures(self) -> list[tuple[str, str, str]]:
+        """(big text, caption, tooltip) for each tile: the done students."""
+        s = self.s
+        done = [k for k in s.keys if is_done(s, k)]
+        sm = summarize(s.rubric, [(s.name_of(k), result_for(s, k)) for k in done])
+        tiles = [(f"{len(done)} / {len(s.keys)}", "done", "")]
+        if sm.students:
+            tiles += [(f"{sm.mean_c / 100:.2f}".rstrip("0").rstrip("."),
+                       f"average of {fmt_grade(s.rubric.max_c)}", ""),
+                      (fmt_grade(sm.low_c), "low", ""), (fmt_grade(sm.high_c), "high", "")]
+        times = [s.state(k).active_seconds for k in s.keys if s.state(k).active_seconds]
+        if times:
+            tiles.append((span(sum(times)), f"grading; {span(median(times))} a student "
+                          "(median)", "Time with the window active, per student marked done "
+                          "or not"))
+        if sm.flagged:
+            tiles.append((str(len(sm.flagged)), "flagged for review",
+                          "\n".join(f"{who}: {', '.join(c)}" for who, c in sm.flagged)))
+        if sm.codes:
+            top = sm.codes[:4]
+            tiles.append(("  ".join(f"{c.code}×{c.students}" for c in top), "most common codes",
+                          "\n".join(f"{c.code} {c.name}: {c.students} student"
+                                    f"{'s' * (c.students != 1)}" for c in sm.codes)))
+        return tiles
+
+    def refresh_summary(self) -> None:
+        if self.s is None:
+            return
+        tiles = self.summary_figures()
+        opened = self.session.settings.grade_summary_open
+        self.strip_body.setVisible(opened)
+        self.strip_toggle.setText("Hide" if opened else "Show")
+        self.strip_line.setText("" if opened else " · ".join(
+            f"{big} {cap.split(';')[0]}" for big, cap, _ in tiles[:4]))
+        if not opened:
+            return
+        clear(self.tiles)
+        for big, caption, tip in tiles:
+            self.tiles.addWidget(self._tile(big, caption, tip))
+        self.tiles.addStretch(1)
 
     # ---- panes ----
     def _students_pane(self) -> QWidget:
@@ -457,6 +529,7 @@ class GradeSessionView(View):
         self.progress_text.setText(f"{done} of {n} done")
         self.progress.setMaximum(max(n, 1))
         self.progress.setValue(done)
+        self.refresh_summary()
 
     def show_student(self) -> None:
         if self.s is None or self.key is None:
@@ -629,23 +702,10 @@ class GradeSessionView(View):
         pick = self.win.views["grades_pick"]
         pick.add([path])
 
-    def summary_text(self) -> str:
-        s = self.s
-        done = [k for k in s.keys if is_done(s, k)]
-        sm = summarize(s.rubric, [(s.name_of(k), result_for(s, k)) for k in done])
-        lines = [f"{sm.students} of {len(s.keys)} done."]
-        if sm.students:
-            lines.append(f"Average {sm.mean_c / 100:.2f} of {fmt_grade(s.rubric.max_c)}; "
-                         f"low {fmt_grade(sm.low_c)}, high {fmt_grade(sm.high_c)}.")
-        times = [s.state(k).active_seconds for k in s.keys if s.state(k).active_seconds]
-        if times:
-            lines.append(f"Time in this screen: {sum(times) / 60:.0f} min in all, "
-                         f"{median(times) / 60:.1f} min per student (median).")
-        for who, codes in sm.flagged:
-            lines.append(f"Flagged for review: {who}: {', '.join(codes)}")
-        lines += [f"{c.code} {c.name}: {c.students} student{'s' * (c.students != 1)}"
-                  for c in sm.codes]
-        return "\n".join(lines)
 
-    def show_summary(self) -> None:
-        self.tell(self, "Section summary (students marked done)", self.summary_text())
+def span(seconds: float) -> str:
+    """45 s, 12 min, 1 h 05 min."""
+    if seconds < 60:
+        return f"{seconds:.0f} s"
+    minutes = round(seconds / 60)
+    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (
-    QCheckBox, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
+    QCheckBox, QGridLayout, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
 )
 
 from painter.domain.freshness import classify
@@ -16,6 +16,22 @@ from painter.gui.widgets import (
     Banner, FreshnessTag, badge, button, heading, hbox, label, show_problem,
 )
 from painter.gui.worker import TaskRunner
+
+
+# A button per task under the course list, in the sidebar's order.
+TASK_BUTTONS = (
+    ("download_setup", "Download submissions",
+     "Pick assignments and students; files land in one folder per student (or one flat "
+     "folder), with a manifest and an Excel log."),
+    ("grade_files_make", "Make grade files",
+     "One grade file per section, with each student's name and Canvas ID, ready to fill in."),
+    ("grade_setup", "Grade with a rubric",
+     "Grade a section's grade file against a rubric; export the grades and comments to the file."),
+    ("grades_pick", "Post grades",
+     "Check filled-in grade files against Canvas, review every change, then post and verify."),
+    ("quizzes_library", "Quiz drafts",
+     "Write New Quizzes as drafts in your library folder and check every question."),
+)
 
 
 class CourseRow(QWidget):
@@ -76,15 +92,17 @@ class HomeView(View):
         self.banner = Banner()
         self.page.addWidget(self.banner)
 
-        self.dl = button("Download submissions  →", "secondary", lambda: self._task("download_setup"))
-        self.gr = button("Post grades  →", "secondary", lambda: self._task("grades_pick"))
-        for b, tip in ((self.dl, "Pick assignments and students; files land in one folder per "
-                                 "student (or one flat folder), with a manifest and an Excel log."),
-                       (self.gr, "Check filled-in grade files against Canvas, review every "
-                                 "change, then post and verify.")):
+        tasks = QGridLayout()
+        tasks.setSpacing(16)
+        self.task_buttons = {}
+        for i, (view, text, tip) in enumerate(TASK_BUTTONS):
+            b = button(f"{text}  →", "secondary", lambda _=False, v=view: self._task(v))
             b.setMinimumHeight(64)
             b.setToolTip(tip)
-        self.page.addLayout(hbox(self.dl, self.gr, spacing=16))
+            self.task_buttons[view] = b
+            tasks.addWidget(b, i // 3, i % 3)
+        self.dl, self.gr = self.task_buttons["download_setup"], self.task_buttons["grades_pick"]
+        self.page.addLayout(tasks)
         self.page.addStretch(1)
         self.lookup = TaskRunner(self)
         self.lookup.finished.connect(self._refreshed)

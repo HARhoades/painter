@@ -64,6 +64,7 @@ class GradeSetupView(View):
         self.page.addWidget(heading(
             "Grade with a rubric", "Pick a grade file and the rubric to grade it with. Your "
             "work is saved as you go; nothing reaches Canvas until you post the file.")[0])
+        self.page.addWidget(self._resume_card())
         self.page.addWidget(self._file_card())
         self.page.addWidget(self._rubric_card())
         self.banner = Banner()
@@ -74,6 +75,40 @@ class GradeSetupView(View):
         self.grade_file: Path | None = None
         self.rubric_file: Path | None = None
         self.ask, self.tell = ask, tell            # replaced in tests
+
+    # ---- the last pair ----
+    def _resume_card(self) -> Card:
+        self.resume = Card("primary")
+        self.resume_text = label("", wrap=True)
+        self.resume_btn = button("Resume grading", "primary", self.resume_last)
+        self.resume.body.addLayout(hbox(self.resume_text, None, self.resume_btn, spacing=16))
+        return self.resume
+
+    def last_pair(self) -> tuple[Path, Path] | None:
+        """The grade file and rubric graded last, if both are still there."""
+        last = self.session.settings.last_grading or {}
+        gf, rubric = last.get("grade_file"), last.get("rubric")
+        if gf and rubric and Path(gf).is_file() and Path(rubric).is_file():
+            return Path(gf), Path(rubric)
+        return None
+
+    def show_resume(self) -> None:
+        pair = self.last_pair()
+        self.resume.setVisible(pair is not None)
+        if pair:
+            try:
+                title = read_rubric_file(pair[1]).rubric.title or pair[1].stem
+            except RubricFileError:
+                title = pair[1].name
+            self.resume_text.setText(f"<b>Pick up where you left off</b><br>{pair[0].name} "
+                                     f"graded with {title}")
+
+    def resume_last(self) -> None:
+        pair = self.last_pair()
+        if pair:
+            self.pick_file(pair[0])
+            self.pick_rubric(pair[1])
+            self.start()
 
     # ---- grade files ----
     def _file_card(self) -> Card:
@@ -229,6 +264,7 @@ class GradeSetupView(View):
         self.banner.set("info")
         self.scan_files()
         self.scan_rubrics()
+        self.show_resume()
 
     def request(self) -> SessionRequest:
         course, canvas = self.session.course, self.session.canvas
@@ -267,6 +303,8 @@ class GradeSetupView(View):
         choices = self.session.settings.rubric_choices or {}
         choices[str(s.assignment_id)] = str(self.rubric_file)
         self.session.settings.rubric_choices = choices
+        self.session.settings.last_grading = {"grade_file": str(self.grade_file),
+                                              "rubric": str(self.rubric_file)}
         self.session.save()
         self.win.go("grade_session", session=s, report=report)
 

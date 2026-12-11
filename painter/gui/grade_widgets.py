@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLineEdit, QPushButton,
+    QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
@@ -35,6 +35,8 @@ class CodeRow(QFrame):
     def __init__(self, code, describe_text: str):
         super().__init__()
         self.setObjectName("coderow")
+        self.setCursor(Qt.PointingHandCursor)       # the whole card toggles the code
+        self._state = RowState()
         self.code = code.code
         self.kind = code.deduction.kind
         col = QVBoxLayout(self)
@@ -54,6 +56,8 @@ class CodeRow(QFrame):
         self.info.setText("".join([f"<p>{code.desc}</p>" if code.desc else "",
                                    f"<p><i>Example:</i> {code.example}</p>" if code.example else ""]))
         self.info.setVisible(False)
+        for lab in self.findChildren(QLabel):       # text in a card is for clicking, not selecting
+            lab.setTextInteractionFlags(Qt.NoTextInteraction)
         col.addWidget(self.info)
 
     def _top(self, code) -> QHBoxLayout:
@@ -100,10 +104,30 @@ class CodeRow(QFrame):
         w.setLayout(hbox(self.p_edit, self.n_edit, spacing=6))
         return w
 
+    def mousePressEvent(self, ev):                    # noqa: N802 - Qt name
+        if ev.button() == Qt.LeftButton:
+            ev.accept()                               # so the release comes here too
+        else:
+            super().mousePressEvent(ev)
+
+    def mouseReleaseEvent(self, ev):                  # noqa: N802 - Qt name
+        """A click anywhere on the card toggles the code. Buttons, the tick box
+        and the instructor fields take their own clicks, so they never get here."""
+        if ev.button() != Qt.LeftButton or not self.rect().contains(ev.position().toPoint()):
+            return super().mouseReleaseEvent(ev)
+        st = self._state
+        if st.covered_by or st.locked:
+            return
+        if self.kind == PER:
+            self.counted.emit(self.code, 0 if st.count else 1)
+        else:
+            self.toggled.emit(self.code, not st.on)
+
     def _toggle_info(self):
         self.info.setVisible(not self.info.isVisible())
 
     def show_state(self, st: RowState) -> None:
+        self._state = st
         self._n = st.count
         state = "covered" if st.covered_by else "inherited" if st.locked else "on" if st.on else ""
         restyle(self, state=state)

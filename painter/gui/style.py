@@ -232,6 +232,19 @@ QPlainTextEdit#comment { background: #FFFFFF; border: 1px solid ${line}; border-
 QProgressBar#catbar { border: 1px solid ${line}; border-radius: 5px; background: #FFFFFF;
     max-height: 10px; text-align: right; }
 QProgressBar#catbar::chunk { background: ${secondary}; border-radius: 4px; }
+QLabel#stat { font-family: "${heading_font}"; font-size: 22px; font-weight: 700; }
+QFrame#stattile { background: ${background}; border: 1px solid ${line}; border-radius: 10px; }
+/* One scroll bar style for every pane of the Grade screen. */
+QSplitter#gradepanes QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 0; }
+QSplitter#gradepanes QScrollBar:horizontal { background: transparent; height: 12px; margin: 0 2px; }
+QSplitter#gradepanes QScrollBar::handle { background: ${line}; border-radius: 5px; margin: 1px 2px; }
+QSplitter#gradepanes QScrollBar::handle:vertical { min-height: 32px; }
+QSplitter#gradepanes QScrollBar::handle:horizontal { min-width: 32px; }
+QSplitter#gradepanes QScrollBar::handle:hover { background: ${secondary}; }
+QSplitter#gradepanes QScrollBar::add-line, QSplitter#gradepanes QScrollBar::sub-line {
+    width: 0; height: 0; border: 0; background: none; }
+QSplitter#gradepanes QScrollBar::add-page, QSplitter#gradepanes QScrollBar::sub-page {
+    background: none; }
 """)
 
 

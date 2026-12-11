@@ -778,8 +778,11 @@ Download; Settings can't be opened while a download runs. 1 downloads one
 file at a time, in order. Lower it if Canvas reports rate limiting.
 
 **Choose a course.** Courses where you are a teacher or a TA, current term
-first, with a filter by name, term and role. A TA can do whatever their
-Canvas role allows; when Canvas refuses something, the window says so.
+first, with a filter by name, term and role. Under the list, a button for
+each task (Download submissions, Make grade files, Grade with a rubric, Post
+grades, Quiz drafts) opens it for the chosen course, as the sidebar does. A
+TA can do whatever their Canvas role allows; when Canvas refuses something,
+the window says so.
 
 **Searching lists.** Every list you choose from has a search bar: the
 assignments, the sections (by section name or instructor), the students under
@@ -910,6 +913,8 @@ Post grades. It works without connecting; the course comes from the file.
    file…"). The rubric folder is its own folder; when there's none yet and a
    quiz library is set, Painter offers a `Rubrics` folder beside it. The
    rubric is remembered for the assignment.
+   **Resume grading**, at the top, picks up the grade file and rubric you
+   graded last.
 2. **Start grading** opens your saved grading for that file and rubric, or
    starts it. A file that already has grades offers to **rebuild** the
    grading: from the latest grading record (exactly, groups and time
@@ -923,9 +928,9 @@ Post grades. It works without connecting; the course comes from the file.
    - **Students:** how many are done, and each student's score and state
      (not started, in progress, done, review, needs fix), or the grade
      already in the file.
-   - **Rubric:** a row per code: tick it, or count occurrences with − and +,
-     or tick it and type the points and a note for an instructor-entered
-     code. "?" shows the description and an example. Rows say what applies:
+   - **Rubric:** a row per code: click anywhere on it (or its tick box) to
+     choose it or take it off, or count occurrences with − and +; an
+     instructor-entered code then asks for the points and a note. "?" shows the description and an example. Rows say what applies:
      "Only one of …", "Shares 3 with …" (a shared limit, whose note is listed
      above the codes), "Covered by …". **Quick entry** takes codes typed in
      one go: `A4` ticks (or adds one occurrence), `A4x2` sets a count, `-F6`
@@ -943,9 +948,11 @@ Post grades. It works without connecting; the course comes from the file.
    Alt+↑ move between students; `/` jumps to quick entry.
 5. Everything is saved as you go (in `grade-files/_sessions/`, which git
    ignores), with the time spent on each student while the window is active
-   (it stops after 2 minutes without a key press or click). **Section
-   summary** shows the average, low, high, time, flagged students and how
-   many students got each code.
+   (it stops after 2 minutes without a key press or click). The **section
+   summary** across the top shows, for the students marked done, how many,
+   the average, low and high, the time spent, how many are flagged for
+   review, and the most common codes (hover a tile for the full list).
+   **Hide** folds it to one line; Painter remembers the choice.
 6. **Export grades…** writes the done students' grades and comments into the
    grade file; everyone else is left exactly as they are, and nothing is
    written while a done student has a problem. If another program changed the
