@@ -117,6 +117,7 @@ class QuizEditorView(View):
         left.body.addWidget(self.settings_btn)
         left.body.addWidget(label("<b>Questions</b> · drag to reorder", "muted"))
         self.cards = QListWidget()
+        self.cards.setObjectName("questions")
         self.cards.setAccessibleName("Questions")
         self.cards.setDragDropMode(QAbstractItemView.InternalMove)
         self.cards.setMinimumHeight(360)

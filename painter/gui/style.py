@@ -67,7 +67,7 @@ QPushButton#settings:checked { background: ${primary}; color: ${on_primary}; bor
   font-weight: 600; ${brush} }
 QPushButton#settings:checked:hover { background: ${primary_hover}; }
 QListWidget#courses { background: ${surface}; }
-QListWidget#courses::item { border: 0; border-bottom: 1px solid ${line}; }
+QListWidget#courses::item { border: 0; border-bottom: 1px solid ${line}; padding: 0; }
 QListWidget#courses::item:hover { background: ${background}; }
 QListWidget#courses::item:selected { background: ${primary_tint}; color: ${ink}; }
 QLabel#later { color: ${muted}; padding: 6px 12px; }
@@ -210,7 +210,7 @@ QLabel#muted[kind="dirty"] { color: ${ink}; font-weight: 600; }
 QTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
 QTextEdit#comment:focus { border: 2px solid ${ink}; }
 QTextBrowser { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px; padding: 6px; }
-QListWidget::item { padding: 8px 6px; border-bottom: 1px solid ${line}; }
+QListWidget#questions::item { padding: 8px 6px; border-bottom: 1px solid ${line}; }
 QFrame#summary { background: ${surface}; border: 2px solid ${primary}; border-radius: 14px; }
 QDialog { background: ${surface}; }
 QToolTip { background: ${ink}; color: #FFFFFF; border: 0; padding: 4px 8px; }
