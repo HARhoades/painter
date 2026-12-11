@@ -340,6 +340,10 @@ def test_summary_gives_the_spread_and_each_category_s_average():
     assert [c.id for c in s.categories] == [c.id for c in r.categories]
     assert cats["A"].mean_c == cats["A"].cap_c            # nobody lost points in A
     assert round(cats["C"].mean_c) == round((150 + 350 + 500) / 3)   # 1.5, 3.5, 5 of 5
+    assert s.median_c == 1850
+    assert cats["C"].values_c == [150, 350, 500]
+    assert (cats["C"].top_code.code, cats["C"].top_code.students) == ("C1", 2)
+    assert cats["A"].top_code is None
     assert summarize(r, []).categories == [] and summarize(r, []).sd_c is None
 
 

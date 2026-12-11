@@ -1,7 +1,8 @@
 """The Grade screen's section summary: a strip across the top that folds to one line.
 
-Left, the section-wide figures (average, spread, range, time, flagged, codes);
-right, an average bar per rubric category. Every figure counts the students
+Left, the section-wide figures (average, median, spread, range, time, codes);
+right, a table of the rubric's categories: average, most missed code, and a
+dot per student with a tick at the average. Every figure counts the students
 marked done, except the time, which counts every student graded so far.
 """
 from __future__ import annotations
@@ -9,13 +10,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from statistics import median
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QProgressBar, QVBoxLayout, QWidget
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import (
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget,
+)
 
-from painter.gui.widgets import Card, badge, button, clear, hbox, label
+from painter.gui.style import PAINTER
+from painter.gui.widgets import Card, button, clear, hbox, label
 from painter.rubric import CategoryAverage, Summary
-
-TWO_COLUMNS_FROM = 5          # categories in two columns from this many
 
 
 @dataclass
@@ -52,6 +55,8 @@ def overall_figures(f: StripFigures) -> list[tuple[str, str, str]]:
     if sm.students:
         out += [(f"{points(sm.mean_c)} / {points(sm.max_c)}",
                  f"average · {percent(sm.mean_c, sm.max_c)}", ""),
+                (f"{points(sm.median_c)} / {points(sm.max_c)}",
+                 f"median · {percent(sm.median_c, sm.max_c)}", ""),
                 (points(sm.sd_c), f"std dev · {percent(sm.sd_c, sm.max_c)}",
                  "Population standard deviation of the totals"),
                 (f"{points(sm.low_c)} – {points(sm.high_c)}",
@@ -60,8 +65,6 @@ def overall_figures(f: StripFigures) -> list[tuple[str, str, str]]:
         out.append((span(sum(f.seconds)), f"{span(median(f.seconds))} each",
                     "Time with the window active; median per student graded"))
     if sm.students:
-        out.append((str(len(sm.flagged)), "flagged",
-                    "\n".join(f"{who}: {', '.join(c)}" for who, c in sm.flagged)))
         top = sm.codes[0] if sm.codes else None
         out.append((f"{top.code} ×{top.students}" if top else "—",
                     "most common code" if top else "no codes yet",
@@ -106,14 +109,15 @@ class SummaryStrip(Card):
         row.setSpacing(12)
         self.overall = panel()
         self.figs = QGridLayout()
-        self.figs.setHorizontalSpacing(28)
+        self.figs.setHorizontalSpacing(24)
         self.figs.setVerticalSpacing(10)
         self.overall.layout().addLayout(self.figs)
+        self.overall.layout().addStretch(1)         # figures stay at the top
         self.cats = panel()
-        self.cats.layout().addWidget(label("By category", "subhead"))
+        self.cats.layout().addWidget(label("By category", "h2"))
         self.cat_grid = QGridLayout()
-        self.cat_grid.setHorizontalSpacing(8)
-        self.cat_grid.setVerticalSpacing(6)
+        self.cat_grid.setHorizontalSpacing(14)
+        self.cat_grid.setVerticalSpacing(4)
         self.cats.layout().addLayout(self.cat_grid)
         self.cats.layout().addStretch(1)
         row.addWidget(self.overall, 0)
@@ -149,45 +153,87 @@ class SummaryStrip(Card):
         clear(self.cat_grid)
         self.cats.setVisible(bool(cats))
         low = lowest(cats)
-        groups = 2 if len(cats) >= TWO_COLUMNS_FROM else 1
-        per_col = -(-len(cats) // groups)
-        for i, cat in enumerate(cats):
-            g, r = divmod(i, per_col)
-            self._category_row(cat, r, g * 6, cat.id == low, named=groups == 1)
-        for g in range(groups):
-            self.cat_grid.setColumnStretch(g * 6 + 2, 1)
-            if g:
-                self.cat_grid.setColumnMinimumWidth(g * 6 - 1, 20)
+        for r, cat in enumerate(cats):
+            self._category_row(cat, r, cat.id == low)
+        self.cat_grid.setColumnStretch(4, 1)
 
-    def _category_row(self, cat: CategoryAverage, r: int, c: int, is_low: bool,
-                      named: bool) -> None:
-        """One category. In two columns the name is on hover only, as in the score pane."""
+    def _category_row(self, cat: CategoryAverage, r: int, is_low: bool) -> None:
+        """Letter · name · average · most missed · a dot per student."""
         tip = "\n".join([f"{cat.id} {cat.name}"] + [
             f"{name}: −{points(off)} average off (cap {points(cap)})" for name, off, cap in cat.subs])
-        code = label(cat.id, "code")
-        code.setToolTip(tip)
-        self.cat_grid.addWidget(code, r, c)
-        if named:
-            name = label(cat.name, wrap=True)
-            name.setMaximumWidth(220)
-            name.setToolTip(tip)
-            self.cat_grid.addWidget(name, r, c + 1)
+        name = label(cat.name, wrap=True)
+        name.setMaximumWidth(170)
         if cat.off_the_top:
-            off = label(f"−{points(cat.mean_c)} average, off the top", "muted")
-            self.cat_grid.addWidget(off, r, c + 2, 1, 2)
-            return
-        bar = QProgressBar()
-        bar.setObjectName("catbar")
-        bar.setTextVisible(False)
-        bar.setFixedHeight(10)
-        bar.setMinimumWidth(60)
-        bar.setMaximum(max(cat.cap_c, 1))
-        bar.setValue(round(cat.mean_c))
-        bar.setToolTip(tip)
-        self.cat_grid.addWidget(bar, r, c + 2)
-        self.cat_grid.addWidget(label(f"{points(cat.mean_c)} / {points(cat.cap_c)}"), r, c + 3)
-        if is_low:
-            self.cat_grid.addWidget(badge("lowest", "warn"), r, c + 4, Qt.AlignLeft)
+            avg = label(f"−{points(cat.mean_c)} off the top")
+        else:
+            avg = label(f"{points(cat.mean_c)} / {points(cat.cap_c)}", "lowavg" if is_low else "")
+            if is_low:
+                tip += "\nThe lowest share of its points of any category"
+        top = cat.top_code
+        missed = Elided(f"{top.code} {top.name} ({top.students})" if top else "—", "muted", 190)
+        cells = [label(cat.id, "code"), name, avg, missed]
+        if cat.off_the_top:
+            taken = sum(1 for v in cat.values_c if v)
+            cells.append(label(f"taken off for {taken} of {len(cat.values_c)}", "muted"))
+        else:
+            cells.append(DotPlot(cat.values_c, cat.cap_c, cat.mean_c))
+        for c, w in enumerate(cells):
+            w.setToolTip(tip if c < 3 else w.toolTip())
+            self.cat_grid.addWidget(w, r, c, Qt.AlignVCenter)
+
+
+class Elided(QLabel):
+    """One line, cut with … to the room it gets; the whole text on hover."""
+
+    def __init__(self, text: str, name: str, max_width: int):
+        super().__init__(text)
+        self.full, self.max_width = text, max_width
+        self.setObjectName(name)
+        self.setToolTip(text)
+        self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+
+    def sizeHint(self) -> QSize:                       # noqa: N802 - Qt name
+        w = self.fontMetrics().horizontalAdvance(self.full) + 4
+        return QSize(min(w, self.max_width), super().sizeHint().height())
+
+    def minimumSizeHint(self) -> QSize:                # noqa: N802 - Qt name
+        return QSize(min(60, self.sizeHint().width()), super().minimumSizeHint().height())
+
+    def resizeEvent(self, ev):                         # noqa: N802 - Qt name
+        self.setText(self.fontMetrics().elidedText(self.full, Qt.ElideRight, self.width()))
+        super().resizeEvent(ev)
+
+
+class DotPlot(QWidget):
+    """A track from 0 to the category's cap: a dot per student, a tick at the average."""
+
+    def __init__(self, values_c: list[int], cap_c: int, mean_c: float):
+        super().__init__()
+        self.values, self.cap, self.mean = values_c, max(cap_c, 1), mean_c
+        self.setMinimumSize(100, 20)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setToolTip(f"A dot per student marked done, from 0 to {points(cap_c)}; "
+                        f"the tick is the average.\nLow {points(min(values_c))}, "
+                        f"high {points(max(values_c))}" if values_c else "")
+
+    def x(self, value: float) -> float:
+        return 7 + (self.width() - 14) * min(max(value, 0), self.cap) / self.cap
+
+    def paintEvent(self, _):                          # noqa: N802 - Qt name
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        mid = self.height() / 2
+        p.setPen(QPen(QColor(PAINTER.line), 2))
+        p.drawLine(QPointF(self.x(0), mid), QPointF(self.x(self.cap), mid))
+        dot = QColor(PAINTER.secondary)
+        dot.setAlpha(150)
+        p.setPen(Qt.NoPen)
+        p.setBrush(dot)
+        for v in self.values:
+            p.drawEllipse(QRectF(self.x(v) - 4.5, mid - 4.5, 9, 9))
+        p.setPen(QPen(QColor(PAINTER.ink), 2))
+        p.drawLine(QPointF(self.x(self.mean), mid - 8), QPointF(self.x(self.mean), mid + 8))
+        p.end()
 
 
 def panel() -> QFrame:

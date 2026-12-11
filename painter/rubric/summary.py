@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import re
-from statistics import fmean, pstdev
+from statistics import fmean, median, pstdev
 
 from painter.rubric.model import Rubric
 from painter.rubric.score import Result
@@ -25,6 +25,8 @@ class CategoryAverage:
     cap_c: int
     mean_c: float                     # capped: the average score; off the top: the average taken off
     subs: list[tuple[str, float, int]] = field(default_factory=list)   # (name, average off, cap)
+    values_c: list[int] = field(default_factory=list)   # each student's score (or amount taken off)
+    top_code: CodeCount | None = None   # the code in this category the most students got
 
 
 @dataclass
@@ -36,6 +38,7 @@ class Summary:
     codes: list[CodeCount] = field(default_factory=list)       # most frequent first
     flagged: list[tuple[str, list[str]]] = field(default_factory=list)  # (who, codes)
     sd_c: float | None = None         # population standard deviation of the totals
+    median_c: float | None = None
     max_c: int = 0
     categories: list[CategoryAverage] = field(default_factory=list)    # rubric order
 
@@ -59,21 +62,31 @@ def summarize(rubric: Rubric, results: list[tuple[str, Result]]) -> Summary:
                    min(totals) if totals else None, max(totals) if totals else None,
                    [CodeCount(c, rubric.codes[c].name, n) for c, n in codes], flagged,
                    sd_c=pstdev(totals) if totals else None, max_c=rubric.max_c,
-                   categories=_category_averages([r for _, r in results]))
+                   median_c=median(totals) if totals else None,
+                   categories=_category_averages(rubric, [r for _, r in results]))
 
 
-def _category_averages(results: list[Result]) -> list[CategoryAverage]:
+def _category_averages(rubric: Rubric, results: list[Result]) -> list[CategoryAverage]:
     if not results:
         return []
     out = []
     for i, first in enumerate(results[0].categories):
         cats = [r.categories[i] for r in results]
-        if first.off_the_top:
-            mean = fmean(c.ded_c for c in cats)
-        else:
-            mean = fmean(c.score_c for c in cats)
+        values = [c.ded_c if first.off_the_top else c.score_c for c in cats]
         subs = [(sub.name, fmean(c.subs[j].ded_c for c in cats), sub.cap_c)
                 for j, sub in enumerate(first.subs)]
         out.append(CategoryAverage(first.id, first.name, first.off_the_top, first.cap_c,
-                                   mean, subs))
+                                   fmean(values), subs, values,
+                                   _top_code(rubric, results, first.id)))
     return out
+
+
+def _top_code(rubric: Rubric, results: list[Result], cat_id: str) -> CodeCount | None:
+    freq: dict[str, int] = {}
+    for r in results:
+        for code in {ln.code for ln in r.lines if ln.category == cat_id}:
+            freq[code] = freq.get(code, 0) + 1
+    if not freq:
+        return None
+    code, n = min(freq.items(), key=lambda kv: (-kv[1], _natural(kv[0])))
+    return CodeCount(code, rubric.codes[code].name, n)

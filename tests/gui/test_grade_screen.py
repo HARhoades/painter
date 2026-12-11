@@ -313,7 +313,9 @@ def test_posting_keeps_a_record_and_offers_to_delete_the_session(window, setup, 
     assert "working session was deleted" in result.records.text.text()
 
 
-from painter.gui.grade_summary import lowest, overall_figures, points  # noqa: E402
+from PySide6.QtWidgets import QLabel  # noqa: E402
+
+from painter.gui.grade_summary import DotPlot, lowest, overall_figures, points  # noqa: E402
 
 
 # ---- fixes after the first look ---------------------------------------------------------
@@ -364,9 +366,14 @@ def test_the_section_summary_is_a_strip_that_folds(window, setup):
     figures = [(big, cap) for big, cap, _ in overall_figures(g.summary_figures())]
     assert ("18.5 / 20", "average · 92.5%") in figures
     assert ("0", "std dev · 0.0%") in figures and ("18.5 – 18.5", "range · 92.5% – 92.5%") in figures
-    assert ("C1 ×1", "most common code") in figures
+    assert ("C1 ×1", "most common code") in figures and ("18.5 / 20", "median · 92.5%") in figures
+    assert not any(cap == "flagged" for _, cap in figures)
     cats = {c.id: c for c in g.summary_figures().summary.categories}
     assert points(cats["C"].mean_c) == "3.5" and cats["C"].cap_c == 500
+    texts = [getattr(w, "full", w.text()) for w in strip.cats.findChildren(QLabel)]
+    assert "By category" in texts and "3.5 / 5" in texts and "C1 Gamma issue (1)" in texts
+    plots = strip.cats.findChildren(DotPlot)
+    assert len(plots) == 3 and plots[2].values == [350]          # A, B, C; D is off the top
     assert strip.body_w.isVisibleTo(g) and strip.toggle_btn.text() == "Hide"
     assert strip.cats.isVisibleTo(g)
     g.toggle_summary()
