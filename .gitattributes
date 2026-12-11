@@ -8,3 +8,7 @@
 *.imscc binary
 *.pdf binary
 *.png binary
+
+# Grade-file goldens are compared byte for byte (BOM, CRLF and LF cases), so
+# git must store and check them out exactly as written.
+tests/golden/grade_files/**/*.txt -text

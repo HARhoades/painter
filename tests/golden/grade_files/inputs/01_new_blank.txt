@@ -1,0 +1,22 @@
+[ASSIGNMENT]
+title=DATE Scenario
+id=7001
+course=100
+
+[SECTION]
+title=A2-8
+instructor=Rhoades
+id=12
+
+[STUDENT]
+name=Roe, Rick
+id=502
+grade=
+comments=
+
+[STUDENT]
+name=De La Cruz, Ana
+id=503
+grade=
+comments=
+

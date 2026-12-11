@@ -164,15 +164,20 @@ def name_section_files(sections: list[tuple[int, str, str]], base: str, naming: 
 
 
 def render_grade_file(assignment: dict | None, label: str, section: dict,
-                      instructor: str, students: list[dict]) -> str:
+                      instructor: str, students: list[dict],
+                      course_id: int | None = None) -> str:
     """The grade file itself: an [ASSIGNMENT] and [SECTION] header, then one
-    [STUDENT] block per student with name and Canvas id filled in."""
+    [STUDENT] block per student with name and Canvas id filled in.
+
+    course= names the Canvas course, so the file can't be posted to another
+    one and a grading session can be rebuilt from the file alone."""
     # Without an assignment, title= is left blank to fill in, as documented;
     # the label only names the file (review finding 14).
     title = assignment.get("name", "") if assignment else ""
     out = ["[ASSIGNMENT]",
            f"title={title}",
            f"id={(assignment or {}).get('id', '')}",
+           *([f"course={course_id}"] if course_id is not None else []),
            "",
            "[SECTION]",
            f"title={section.get('name', '')}",
@@ -271,7 +276,8 @@ def make_grade_files(canvas: Canvas, req: GradeFilesRequest,
     out_dir.mkdir(parents=True, exist_ok=True)
     result = GradeFilesResult(out_dir)
     _write_section_files(_Batch(roster, instructors, naming, out_dir, req.force,
-                                reporter, result), section_ids, assignment, label)
+                                reporter, result, req.course_id),
+                         section_ids, assignment, label)
     reporter.info(f"\n{len(result.written)} file(s) written to {out_dir}")
     return result
 
@@ -295,6 +301,7 @@ class _Batch:
     force: bool
     reporter: Reporter
     result: GradeFilesResult
+    course_id: int | None = None
 
 
 def students_of(roster: Roster, sid: int) -> list[dict]:
@@ -345,7 +352,7 @@ def _write_section_files(b: _Batch, section_ids, assignment: dict | None,
             continue
         path.write_text(
             render_grade_file(assignment, label, section,
-                              teachers[0] if teachers else "", students),
+                              teachers[0] if teachers else "", students, b.course_id),
             encoding="utf-8")
         reporter.info(f"  {path}  ({len(students)} students)")
         b.result.written.append(path)
@@ -407,7 +414,7 @@ def make_grade_files_for(canvas: Canvas, req: GradeFilesBatch,
     out_dir.mkdir(parents=True, exist_ok=True)
     result = GradeFilesResult(out_dir)
     b = _Batch(roster, section_instructors(canvas, req.course_id), naming, out_dir,
-               req.force, reporter, result)
+               req.force, reporter, result, req.course_id)
     labels = batch_labels(chosen, req.bases)
     for i, a in enumerate(chosen, 1):
         if reporter.cancelled():
@@ -424,7 +431,7 @@ def make_grade_files_for(canvas: Canvas, req: GradeFilesBatch,
 # Posting grades and comments
 # --------------------------------------------------------------------------
 GRADE_FILE_KEYS = {
-    "ASSIGNMENT": ("title", "id"),
+    "ASSIGNMENT": ("title", "id", "course"),
     "SECTION": ("title", "instructor", "id"),
     "STUDENT": ("name", "id", "grade", "comments"),
 }
@@ -466,6 +473,7 @@ class GradeFile:
     blank_entries: int = 0     # named students with no grade and no comment
     students: list[GradeEntry] = field(default_factory=list)   # every named student,
                                                                # filled in or not
+    course_id: int | None = None   # [ASSIGNMENT] course=; older files don't have it
 
 
 def parse_grade_file(path: Path) -> GradeFile:
@@ -498,6 +506,7 @@ def grade_file_from_blocks(path: Path, blocks: list[dict]) -> GradeFile:
         entries=entries,
         blank_entries=blank,
         students=students,
+        course_id=_int_field(path, a, "course", required=False),
     )
 
 

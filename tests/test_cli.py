@@ -155,7 +155,7 @@ def test_make_grade_files(fake_canvas, run_cli, tmp_path):
     assert code == 0, err
     assert tree(tmp_path) == ["A1-DATE-Scenario-27-1.txt", "A2-DATE-Scenario-27-1.txt"]
     text = (tmp_path / "A2-DATE-Scenario-27-1.txt").read_text(encoding="utf-8")
-    assert text.startswith("[ASSIGNMENT]\ntitle=DATE Scenario\nid=7001\n\n"
+    assert text.startswith("[ASSIGNMENT]\ntitle=DATE Scenario\nid=7001\ncourse=100\n\n"
                            "[SECTION]\ntitle=A2-8\ninstructor=Smith\nid=12\n")
     assert text.index("De La Cruz, Ana") < text.index("Roe, Rick")
     # existing files are kept unless --force

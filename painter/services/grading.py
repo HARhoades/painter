@@ -191,7 +191,11 @@ def plan_grade_file(canvas: Canvas, gf: GradeFile, course_id: int | None,
         return None, err
 
     if course_id not in rosters:
-        rosters[course_id] = Roster.load(canvas, course_id)     # once per course
+        try:
+            rosters[course_id] = Roster.load(canvas, course_id)     # once per course
+        except NotFound as exc:
+            err(f"course {course_id} not found ({exc})")
+            return None, err
     roster = rosters[course_id]
     notes: list[str] = []
 
@@ -229,9 +233,17 @@ def plan_grade_file(canvas: Canvas, gf: GradeFile, course_id: int | None,
 
 def _grade_file_course(canvas: Canvas, gf: GradeFile, course_id: int | None,
                        err: _Errors) -> int | None:
-    """The course: --course if given, else the one the file's section is in."""
+    """The course: --course if given, else the file's course=, else the one
+    the file's section is in. A file whose course= differs from --course is
+    refused: it was made for another course."""
+    if course_id is not None and gf.course_id is not None and gf.course_id != course_id:
+        err(f"the file is for course {gf.course_id}, not course {course_id}; "
+            "it can't be posted here")
+        return None
     if course_id is not None:
         return course_id
+    if gf.course_id is not None:
+        return gf.course_id
     if gf.section_id is None:
         err("no [SECTION] id to find the course from; pass --course")
         return None

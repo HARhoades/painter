@@ -328,7 +328,8 @@ only in capitals count as the same, as they do on Windows.
 | `--force` | overwrite existing files |
 
 `instructor=` in the file is the section's teacher (TAs only where there is
-no teacher). An existing file is never overwritten without `--force`. What a
+no teacher), and `course=` is the course the file was made for (see
+[Grade file format](#grade-file-format)). An existing file is never overwritten without `--force`. What a
 file is for comes from its contents, not its name, so renaming a grade file
 never changes what is posted.
 
@@ -369,12 +370,15 @@ shows a note on each New Quiz file instead of the error, and every row of the
 post log for those files has `new_quiz_override` set to `yes`. No setting or
 environment variable turns this on, and `--yes` does not imply it.
 
-Grade file format (one assignment and one section per file):
+### Grade file format
+
+One assignment and one section per file:
 
 ```
 [ASSIGNMENT]
 title=DATE Scenario
 id=280869
+course=24463
 
 [SECTION]
 title=A2-8
@@ -397,8 +401,21 @@ comments=Clear analysis. Tighten the
   pass/complete...). `EX` or `excused` excuses the student. Blank sends only a
   comment.
 - `comments=` may continue onto following lines. Blank sends only a grade.
-- Unused `[STUDENT]` blocks are ignored. `--course` is optional: it is found
-  from the section ID.
+- Unused `[STUDENT]` blocks are ignored.
+- `course=` is the Canvas course ID. `grades new` writes it; files made
+  before it existed don't have it and still work. A file whose `course=`
+  differs from `--course` is refused, so it can't be posted to another
+  course. `--course` is optional: without it the course is the file's
+  `course=`, else the one the section is in.
+- A comment line can't start with a `[STUDENT]` key (`name=`, `id=`,
+  `grade=`, `comments=`, in any capitals and with spaces before the `=`, such
+  as `Grade = 0 because…`): the file would read it as that field. Nor can it
+  be a block header on its own, such as `[Note]`. The window refuses to save
+  such a comment; put a word before it ("The grade = 0 because…").
+- Indenting the lines after `comments=` is optional and isn't sent to Canvas.
+- Any other line Painter doesn't know is an error, with its line number.
+  Files with or without a byte-order mark, and with Windows or Unix line
+  endings, all work; Painter keeps whichever the file has when it saves.
 - A comment already on the submission word for word is not posted again, so a
   rerun doesn't duplicate comments. "Replaces existing grade" is only flagged
   when the value really changes (9 and 9.0 are the same).

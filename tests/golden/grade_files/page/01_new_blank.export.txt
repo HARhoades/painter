@@ -1,0 +1,29 @@
+[ASSIGNMENT]
+title=DATE Scenario
+id=7001
+course=100
+
+[SECTION]
+title=A2-8
+instructor=Rhoades
+id=12
+
+[STUDENT]
+name=Roe, Rick
+id=502
+grade=8.5
+comments=Score: 8.5/10
+A1 Missing header: -1.00
+C2 Custom deduction: missing citations, see p. 3: -0.50
+Individual adjustments:
+Late submission (2 days): -0.50
+Use a == b to compare, not a = b.
+Résumé section — nice work.
+
+[STUDENT]
+name=De La Cruz, Ana
+id=503
+grade=10
+comments=Score: 10/10
+No deficiencies noted.
+

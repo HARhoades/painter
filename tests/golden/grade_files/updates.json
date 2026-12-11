@@ -1,0 +1,44 @@
+{
+  "01_new_blank.txt": {
+    "502": {
+      "grade": "8.5",
+      "comments": "Score: 8.5/10\nA1 Missing header: -1.00\nC2 Custom deduction: missing citations, see p. 3: -0.50\nIndividual adjustments:\nLate submission (2 days): -0.50\nUse a == b to compare, not a = b.\nRésumé section — nice work."
+    },
+    "503": {
+      "grade": "10",
+      "comments": "Score: 10/10\nNo deficiencies noted."
+    }
+  },
+  "02_old_crlf_bom.txt": {
+    "502": {
+      "grade": "8.5",
+      "comments": "Score: 8.5/10\nA1 Missing header: -1.00\nC2 Custom deduction: missing citations, see p. 3: -0.50\nIndividual adjustments:\nLate submission (2 days): -0.50\nUse a == b to compare, not a = b.\nRésumé section — nice work."
+    },
+    "503": {
+      "grade": "10",
+      "comments": "Score: 10/10\nNo deficiencies noted."
+    }
+  },
+  "03_hand_filled.txt": {
+    "503": {
+      "grade": "10",
+      "comments": "Score: 10/10\nNo deficiencies noted."
+    }
+  },
+  "04_key_lookalike.txt": {
+    "503": {
+      "grade": "10",
+      "comments": "Score: 10/10\nNo deficiencies noted."
+    }
+  },
+  "05_unknown_key.txt": {
+    "502": {
+      "grade": "8.5",
+      "comments": "Score: 8.5/10\nA1 Missing header: -1.00\nC2 Custom deduction: missing citations, see p. 3: -0.50\nIndividual adjustments:\nLate submission (2 days): -0.50\nUse a == b to compare, not a = b.\nRésumé section — nice work."
+    },
+    "503": {
+      "grade": "10",
+      "comments": "Score: 10/10\nNo deficiencies noted."
+    }
+  }
+}
