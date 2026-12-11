@@ -27,10 +27,11 @@ python canvas_fetch_submissions.py <command> [options]     (the old script name)
 11. [painter quiz export](#painter-quiz-export)
 12. [painter quiz uploads](#painter-quiz-uploads)
 13. [Quiz drafts: painter quiz new, validate, show](#quiz-drafts-painter-quiz-new-validate-show)
-14. [Exit status](#exit-status)
-15. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
-16. [Old options to new commands](#old-options-to-new-commands)
-17. [The window: painter-gui](#the-window-painter-gui)
+14. [Rubric files: painter rubric check](#rubric-files-painter-rubric-check)
+15. [Exit status](#exit-status)
+16. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
+17. [Old options to new commands](#old-options-to-new-commands)
+18. [The window: painter-gui](#the-window-painter-gui)
 
 ## Setup
 
@@ -59,6 +60,7 @@ The token is only ever sent to your Canvas host, and only over https.
 | `painter quiz new` | make a quiz draft in the library (offline) |
 | `painter quiz validate DRAFT...` | check drafts before a push (offline) |
 | `painter quiz show DRAFT` | a draft at a glance (offline) |
+| `painter rubric check FILE...` | check rubric files for grading with a rubric (offline) |
 
 ## Options every command takes
 
@@ -556,6 +558,126 @@ that Painter doesn't model is kept in the file too, so nothing is lost.
 
 `quiz.json` is plain JSON, sorted and indented so changes are easy to see in
 a diff. You can edit it by hand; `painter quiz validate` checks the result.
+
+## Rubric files: painter rubric check
+
+```
+painter rubric check FILE...
+```
+
+A rubric is a list of **categories**, each with **codes**: one deficiency
+each, and what it costs. Grading with a rubric (in the window, coming next)
+means picking codes for each student; Painter adds up the points, applies the
+caps, and writes the comment. Rubrics hold no student data.
+
+`painter rubric check` reads each file and lists what stops grading with it
+(`x`) and what is only worth knowing (`i`). Exit status: 0 every rubric can be
+graded with, 1 one has problems, 2 a file can't be read. It reads both
+Painter's format and the browser grader's (files with `"schemaVersion": 1`),
+which Painter keeps reading as they are.
+
+**How a score is worked out**, in this order:
+
+1. Each chosen code takes its points: a **fixed** amount; **per occurrence**
+   (times the count, up to its maximum count and maximum points); or
+   **instructor-entered** (points typed while grading, with a note).
+2. A code that **covers** others makes them moot (`B1` "Email missing"
+   covers `B2-B10`): they're ignored, with a note while grading.
+3. **Subcategories** cap their codes; a subcategory without a cap (such as
+   "Miscellaneous") is capped only by its category. Codes can also sit
+   straight in a category, beside its subcategories.
+4. Each **capped category** loses at most its value (its cap). A code that
+   **zeroes the category** sets it to 0.
+5. **Off-the-top** categories have no value: their points come off the
+   total of the capped categories. Whether a category is capped or off the
+   top is one setting on the category.
+6. **Adjustments** for one student come last: points taken off (a late
+   penalty) or added (a bump), each with a reason, which goes in the comment.
+7. The total never goes below 0. Added points can take it above the
+   rubric's total; that's allowed, with a warning on the student.
+
+**Rules between codes:**
+
+- An **exclusive group** allows one of its codes: choosing one clears the
+  others (partial or full; occasional, frequent or excessive).
+- A **shared limit** caps how many times its codes may be charged together.
+  It is "one per item" without tracking items: with three research items,
+  each missing (A1) or lacking a citation (A4) but not both, `A1` + `A4` may
+  be charged at most 3 times between them. Going over is refused while
+  grading, and the limit's note is shown with the codes.
+- **Former codes** (the browser grader's `codeMapping`) are accepted when
+  typed and when an old comment is read back.
+
+**The comment** is one line per code, then the adjustments:
+
+```
+Score: 47.5/75
+A1 Missing research item (x2): -7.50
+A11 Other Part 1 issue: entry not identifiable: -1.25
+B1 Email missing: -10.00
+Adjustments:
+Late submission (1 day): -0.50
+Strong presentation: +3.00
+Good effort.
+```
+
+Lines are added when a cap or a zeroed category changes the points ("Part 2:
+Spear Phishing Email: deductions capped at 10.00."), and the instructor's
+note goes last. A group member's own codes and adjustments come under
+"Individual adjustments:" instead. Painter can read such a comment back into
+the codes, counts and points that produced it.
+
+**Painter's format** (`"schema": "painter.rubric/1"`), as the rubric editor
+will save it:
+
+```json
+{
+  "schema": "painter.rubric/1",
+  "id": "AI105-AY27-1-digital-footprint",
+  "title": "AI105 Digital Footprint",
+  "total_points": 75,
+  "deduction_rules": {"minimum": 0.75, "increment": 0.25},
+  "notes": ["Shown while grading."],
+  "categories": [
+    {
+      "id": "A", "name": "Part 1: Research on Assigned Classmate",
+      "scoring": "capped", "cap": 15,
+      "subcategories": [{"id": "misc", "name": "Miscellaneous"}],
+      "exclusive": [["A9", "A10"]],
+      "limits": [{"codes": ["A1", "A4"], "max": 3, "note": "One per research item."}],
+      "codes": [
+        {"code": "A1", "name": "Missing research item",
+         "deduction": {"kind": "per", "points": 3.75, "max_count": 2},
+         "covers": [], "desc": "…", "example": "…", "note": "…"},
+        {"code": "A11", "name": "Other Part 1 issue", "sub": "misc",
+         "deduction": {"kind": "instructor", "min": 0.75, "max": 5}}
+      ]
+    }
+  ]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `total_points` | the rubric's total; must equal the capped categories' caps added up |
+| `deduction_rules` | `minimum` and `increment` for instructor-entered points; adjustments follow the increment too |
+| `scoring` | `capped` (with `cap`) or `off_the_top` (no cap, no subcategories) |
+| `subcategories` | `id`, `name`, and `cap` (leave it out to share the category's cap). Caps adding up to more than the category's are an error; to less, a warning |
+| `exclusive` | groups of codes of which one may be chosen |
+| `limits` | `codes`, `max`, `note`: the codes' counts together may not exceed `max` |
+| `deduction` | `kind` `fixed` (`points`), `per` (`points`, optional `max_count`, `max_points`) or `instructor` (optional `min`, `max`, `default`; `"comment_required": false` makes the note optional) |
+| `covers` | codes this one makes moot, ranges allowed (`B2-B10`), in the same category |
+| `zeroes_category`, `review_flag` | `true` to set the category to 0, or to flag the student for review (not in the comment) |
+| `aliases` | former codes |
+| `desc`, `example`, `note` | shown while grading |
+| `tags`, `objective` | optional, for reports later |
+
+Keys Painter doesn't know are kept when it saves. In the browser grader's
+format the same things are called `mode` (`once`, `per`, `custom`),
+`deduction`, `maxCount`, `maxPoints`, `absorbs`, `zeroesCategory`, `flag`,
+`offTop`, `subcaps` (a subcategory with `"misc": true`, or one worth the
+whole category when the others already add up to it, shares the category's
+cap), `requiresComment` and `codeMapping`. It has no shared limits.
 
 ## Exit status
 

@@ -1,0 +1,1445 @@
+[
+ {
+  "group": false,
+  "shared": {
+   "D5": {
+    "points": "0.07",
+    "note": "See p. 3: unclear"
+   },
+   "C2": {
+    "points": "0",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.07",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7486,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "C2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.86/75\nC2 Video Quality: See p. 3: unclear: -0.00\nD5 Miscellaneous: See p. 3: unclear: -0.07\nAdjustments:\nLate submission (2 days): -0.07\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D4": {
+    "points": "0.12",
+    "note": "Missing part"
+   },
+   "B2": {
+    "points": "0.07",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.15",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7466,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.66/75\nB2 Version Scope: Too short: -0.07\nD4 Wow Factor: Missing part: -0.12\nAdjustments:\nLate submission (2 days): -0.15\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": {
+    "points": "0.05",
+    "note": "Too short"
+   },
+   "B1": {
+    "points": "0.02",
+    "note": "Missing part"
+   },
+   "A4": {
+    "points": "0.1",
+    "note": "Missing part"
+   },
+   "A2": {
+    "points": "0.11",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7472,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.72/75\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.11\nA4 Miscellaneous: Missing part: -0.10\nB1 Overall Scope: Missing part: -0.02\nC2 Video Quality: Too short: -0.05"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": {
+    "points": "0.01",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.17",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "0.18",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7464,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.64/75\nA1 Clear Instructions: Too short: -0.01\nAdjustments:\nResubmission: -0.17\nResubmission: -0.18\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": {
+    "points": "0.08",
+    "note": "Too short"
+   },
+   "E3": {
+    "points": "0.01",
+    "note": "See p. 3: unclear"
+   },
+   "D5": {
+    "points": "0.06",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7485,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "D5: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.85/75\nC2 Video Quality: Too short: -0.08\nD5 Miscellaneous: -0.06\nE3 Professionalism: See p. 3: unclear: -0.01\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": {
+    "points": "0",
+    "note": "Too short"
+   },
+   "A3": {
+    "points": "0.01",
+    "note": ""
+   },
+   "D3": {
+    "points": "0.07",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.15",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7477,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A3: a note explaining the deduction is required.",
+    "B2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.77/75\nA3 Validation - Edge Cases: -0.01\nB2 Version Scope: Too short: -0.00\nD3 Creativity: See p. 3: unclear: -0.07\nAdjustments:\nResubmission: -0.15"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C3": {
+    "points": "0.03",
+    "note": "See p. 3: unclear"
+   },
+   "B2": {
+    "points": "0.12",
+    "note": "Missing part"
+   },
+   "B3": {
+    "points": "0.11",
+    "note": ""
+   },
+   "A2": {
+    "points": "0.08",
+    "note": "See p. 3: unclear"
+   },
+   "E3": {
+    "points": "0",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "E2": {
+    "points": "0.09",
+    "note": "Too short"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7457,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B3: a note explaining the deduction is required.",
+    "E3: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.57/75\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.08\nB2 Version Scope: Missing part: -0.12\nB3 Meaningful Iteration: -0.11\nC3 Miscellaneous: See p. 3: unclear: -0.03\nE3 Professionalism: Too short: -0.00\nIndividual adjustments:\nE2 Late Penalty: Too short: -0.09\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": {
+    "points": "0.016",
+    "note": "Too short"
+   },
+   "E2": {
+    "points": "0.05",
+    "note": "Too short"
+   },
+   "E1": {
+    "points": "0.02",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7491,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A4: use at most two decimal places."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.91/75\nA4 Miscellaneous: Too short: -0.02\nE1 Documentation & Acknowledgment: Missing part: -0.02\nE2 Late Penalty: Too short: -0.05\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B3": {
+    "points": "0.12",
+    "note": "Too short"
+   },
+   "D2": {
+    "points": "0",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "B3": {
+    "points": "0.12",
+    "note": "Too short"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 7488,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "D2: enter a point deduction."
+   ],
+   "warnings": [
+    "B3 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 74.88/75\nB3 Meaningful Iteration: Too short: -0.12\nD2 Visual Polish: See p. 3: unclear: -0.00\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D5": {
+    "points": "0.05",
+    "note": "Missing part"
+   },
+   "D2": {
+    "points": "0.07",
+    "note": "Missing part"
+   },
+   "A3": {
+    "points": "0.03",
+    "note": "Too short"
+   },
+   "A1": {
+    "points": "0.04",
+    "note": "Too short"
+   },
+   "C3": {
+    "points": "0.06",
+    "note": "See p. 3: unclear"
+   },
+   "A2": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "A3": {
+    "points": "0.1",
+    "note": "Missing part"
+   },
+   "E5": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7475,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A2: enter a point deduction.",
+    "E5: enter a point deduction."
+   ],
+   "warnings": [
+    "A3 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 74.75/75\nA1 Clear Instructions: Too short: -0.04\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.00\nA3 Validation - Edge Cases: Too short: -0.03\nC3 Miscellaneous: See p. 3: unclear: -0.06\nD2 Visual Polish: Missing part: -0.07\nD5 Miscellaneous: Missing part: -0.05\nIndividual adjustments:\nE5 Miscellaneous: See p. 3: unclear: -0.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A2": {
+    "points": "0.04",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7496,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.96/75\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.04"
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D3": {
+    "points": "0.02",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7498,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.98/75\nD3 Creativity: Missing part: -0.02"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": {
+    "points": "0.1",
+    "note": "Missing part"
+   },
+   "D3": {
+    "points": "0.07",
+    "note": "See p. 3: unclear"
+   },
+   "C1": {
+    "points": "0.1",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.2",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7453,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.53/75\nA4 Miscellaneous: Missing part: -0.10\nC1 Video Content: Too short: -0.10\nD3 Creativity: See p. 3: unclear: -0.07\nAdjustments:\nLate submission (2 days): -0.20\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C3": {
+    "points": "0.08",
+    "note": "See p. 3: unclear"
+   },
+   "E2": {
+    "points": "0",
+    "note": "Missing part"
+   },
+   "A4": {
+    "points": "0.03",
+    "note": ""
+   },
+   "E1": {
+    "points": "0.03",
+    "note": "Too short"
+   },
+   "D5": {
+    "points": "0.01",
+    "note": "Too short"
+   },
+   "A3": {
+    "points": "0.11",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 7474,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A4: a note explaining the deduction is required.",
+    "E2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.74/75\nA3 Validation - Edge Cases: Missing part: -0.11\nA4 Miscellaneous: -0.03\nC3 Miscellaneous: See p. 3: unclear: -0.08\nD5 Miscellaneous: Too short: -0.01\nE1 Documentation & Acknowledgment: Too short: -0.03\nE2 Late Penalty: Missing part: -0.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E5": {
+    "points": "0.06",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7494,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "E5: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.94/75\nE5 Miscellaneous: -0.06"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": {
+    "points": "0",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.12",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7488,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B3: enter a point deduction.",
+    "B3: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.88/75\nB3 Meaningful Iteration: -0.00\nAdjustments:\nLate submission (2 days): -0.12"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": {
+    "points": "0.12",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "B2": {
+    "points": "0.07",
+    "note": "Missing part"
+   },
+   "A1": {
+    "points": "0.11",
+    "note": ""
+   },
+   "C1": {
+    "points": "0.12",
+    "note": "Too short"
+   }
+  },
+  "items": [
+   {
+    "points": "0.14",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7456,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A1: a note explaining the deduction is required."
+   ],
+   "warnings": [
+    "C1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 74.56/75\nC1 Video Content: Too short: -0.12\nIndividual adjustments:\nA1 Clear Instructions: -0.11\nB2 Version Scope: Missing part: -0.07\nWrong file: -0.14\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A2": {
+    "points": "0.04",
+    "note": "Too short"
+   },
+   "E1": {
+    "points": "0.09",
+    "note": "Missing part"
+   },
+   "A1": {
+    "points": "0.01",
+    "note": "See p. 3: unclear"
+   },
+   "E5": {
+    "points": "0.04",
+    "note": "Missing part"
+   }
+  },
+  "individual": {
+   "A2": {
+    "points": "0.04",
+    "note": "Too short"
+   }
+  },
+  "items": [
+   {
+    "points": "0.08",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7474,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 74.74/75\nA1 Clear Instructions: See p. 3: unclear: -0.01\nA2 Validation - Normal Conditions: Too short: -0.04\nE1 Documentation & Acknowledgment: Missing part: -0.09\nE5 Miscellaneous: Missing part: -0.04\nIndividual adjustments:\nWrong file: -0.08\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E4": {
+    "points": "0.12",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7488,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "E4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.88/75\nE4 Requirement Adherence: -0.12"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": {
+    "points": "0.06",
+    "note": "Missing part"
+   },
+   "B4": {
+    "points": "0",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7494,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B4: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.94/75\nB4 Miscellaneous: Missing part: -0.00\nD1 Player Experience: Missing part: -0.06"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D2": {
+    "points": "0.06",
+    "note": "Missing part"
+   },
+   "C3": {
+    "points": "0.1",
+    "note": ""
+   },
+   "A3": {
+    "points": "0.01",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "D1": {
+    "points": "0.016",
+    "note": ""
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7481,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "C3: a note explaining the deduction is required.",
+    "D1: use at most two decimal places.",
+    "D1: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.81/75\nA3 Validation - Edge Cases: See p. 3: unclear: -0.01\nC3 Miscellaneous: -0.10\nD2 Visual Polish: Missing part: -0.06\nIndividual adjustments:\nD1 Player Experience: -0.02\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": {
+    "points": "",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nB2 Version Scope: Missing part: -0.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E4": {
+    "points": "0.05",
+    "note": "See p. 3: unclear"
+   },
+   "E5": {
+    "points": "0.11",
+    "note": "Too short"
+   },
+   "D2": {
+    "points": "0.11",
+    "note": "Too short"
+   },
+   "E1": {
+    "points": "0.07",
+    "note": ""
+   }
+  },
+  "individual": {
+   "C1": {
+    "points": "0.03",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [
+   {
+    "points": "0.04",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7459,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "E1: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.59/75\nD2 Visual Polish: Too short: -0.11\nE1 Documentation & Acknowledgment: -0.07\nE4 Requirement Adherence: See p. 3: unclear: -0.05\nE5 Miscellaneous: Too short: -0.11\nIndividual adjustments:\nC1 Video Content: See p. 3: unclear: -0.03\nResubmission: -0.04\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E5": {
+    "points": "0.01",
+    "note": "Too short"
+   },
+   "E2": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "E3": {
+    "points": "0.11",
+    "note": "Too short"
+   },
+   "B3": {
+    "points": "0.12",
+    "note": ""
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7476,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B3: a note explaining the deduction is required.",
+    "E2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.76/75\nE2 Late Penalty: See p. 3: unclear: -0.00\nE5 Miscellaneous: Too short: -0.01\nIndividual adjustments:\nB3 Meaningful Iteration: -0.12\nE3 Professionalism: Too short: -0.11\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "0.1",
+    "note": "Too short"
+   },
+   "A2": {
+    "points": "0.12",
+    "note": "See p. 3: unclear"
+   },
+   "E2": {
+    "points": "0.07",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7471,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.71/75\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.12\nD2 Visual Polish: Too short: -0.10\nE2 Late Penalty: Too short: -0.07"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C3": {
+    "points": "",
+    "note": "Too short"
+   },
+   "E5": {
+    "points": "0.05",
+    "note": "Too short"
+   },
+   "E3": {
+    "points": "0.03",
+    "note": "See p. 3: unclear"
+   },
+   "B4": {
+    "points": "0",
+    "note": "Missing part"
+   },
+   "D1": {
+    "points": "0",
+    "note": "Missing part"
+   },
+   "D4": {
+    "points": "0.03",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7489,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B4: enter a point deduction.",
+    "C3: enter a point deduction.",
+    "D1: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.89/75\nB4 Miscellaneous: Missing part: -0.00\nC3 Miscellaneous: Too short: -0.00\nD1 Player Experience: Missing part: -0.00\nD4 Wow Factor: Missing part: -0.03\nE3 Professionalism: See p. 3: unclear: -0.03\nE5 Miscellaneous: Too short: -0.05\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": {
+    "points": "0.07",
+    "note": "Too short"
+   },
+   "C1": {
+    "points": "0.08",
+    "note": "Missing part"
+   },
+   "A2": {
+    "points": "0.1",
+    "note": "See p. 3: unclear"
+   },
+   "B4": {
+    "points": "0",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7475,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B4: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.75/75\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.10\nB3 Meaningful Iteration: Too short: -0.07\nB4 Miscellaneous: Missing part: -0.00\nC1 Video Content: Missing part: -0.08\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E3": {
+    "points": "0.1",
+    "note": "See p. 3: unclear"
+   },
+   "B3": {
+    "points": "0.09",
+    "note": "See p. 3: unclear"
+   },
+   "E5": {
+    "points": "0.1",
+    "note": "Missing part"
+   },
+   "B4": {
+    "points": "0.11",
+    "note": ""
+   },
+   "E1": {
+    "points": "0.01",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7459,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.59/75\nB3 Meaningful Iteration: See p. 3: unclear: -0.09\nB4 Miscellaneous: -0.11\nE1 Documentation & Acknowledgment: See p. 3: unclear: -0.01\nE3 Professionalism: See p. 3: unclear: -0.10\nE5 Miscellaneous: Missing part: -0.10\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A2": {
+    "points": "0.12",
+    "note": "See p. 3: unclear"
+   },
+   "A3": {
+    "points": "0.016",
+    "note": "See p. 3: unclear"
+   },
+   "C3": {
+    "points": "0",
+    "note": "Too short"
+   },
+   "E3": {
+    "points": "0.08",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7478,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A3: use at most two decimal places.",
+    "C3: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.78/75\nA2 Validation - Normal Conditions: See p. 3: unclear: -0.12\nA3 Validation - Edge Cases: See p. 3: unclear: -0.02\nC3 Miscellaneous: Too short: -0.00\nE3 Professionalism: Too short: -0.08\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E3": {
+    "points": "0.03",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.09",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7488,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.88/75\nE3 Professionalism: See p. 3: unclear: -0.03\nAdjustments:\nResubmission: -0.09\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": {
+    "points": "0.02",
+    "note": "See p. 3: unclear"
+   },
+   "D4": {
+    "points": "0.01",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.2",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "0.08",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7469,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "D4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.69/75\nA3 Validation - Edge Cases: See p. 3: unclear: -0.02\nD4 Wow Factor: -0.01\nAdjustments:\nLate submission (2 days): -0.20\nLate submission (2 days): -0.08\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   },
+   "A2": {
+    "points": "0.03",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.08",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7489,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "A4: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.89/75\nA2 Validation - Normal Conditions: Too short: -0.03\nA4 Miscellaneous: See p. 3: unclear: -0.00\nAdjustments:\nLate submission (2 days): -0.08\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": {
+    "points": "0.1",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7490,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.9/75\nB2 Version Scope: Too short: -0.10\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": {
+    "points": "0.12",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "B1": {
+    "points": "0.08",
+    "note": "Missing part"
+   },
+   "C1": {
+    "points": "0.12",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [
+   {
+    "points": "0.12",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 7468,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "C1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 74.68/75\nC1 Video Content: See p. 3: unclear: -0.12\nIndividual adjustments:\nB1 Overall Scope: Missing part: -0.08\nResubmission: -0.12\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E4": {
+    "points": "0.01",
+    "note": "See p. 3: unclear"
+   },
+   "B3": {
+    "points": "0.02",
+    "note": "Missing part"
+   }
+  },
+  "individual": {
+   "E4": {
+    "points": "0.01",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [
+   {
+    "points": "0.19",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "0.11",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 7467,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "E4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 74.67/75\nB3 Meaningful Iteration: Missing part: -0.02\nE4 Requirement Adherence: See p. 3: unclear: -0.01\nIndividual adjustments:\nResubmission: -0.19\nResubmission: -0.11\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "B4": {
+    "points": "0.11",
+    "note": "Missing part"
+   }
+  },
+  "items": [
+   {
+    "points": "0.2",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7469,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.69/75\nIndividual adjustments:\nB4 Miscellaneous: Missing part: -0.11\nResubmission: -0.20\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E5": {
+    "points": "0.07",
+    "note": "See p. 3: unclear"
+   },
+   "D5": {
+    "points": "0.09",
+    "note": "Too short"
+   },
+   "E1": {
+    "points": "0.03",
+    "note": "Missing part"
+   },
+   "D2": {
+    "points": "0.08",
+    "note": "Too short"
+   },
+   "B2": {
+    "points": "0",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.15",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "0.02",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7456,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.56/75\nB2 Version Scope: Missing part: -0.00\nD2 Visual Polish: Too short: -0.08\nD5 Miscellaneous: Too short: -0.09\nE1 Documentation & Acknowledgment: Missing part: -0.03\nE5 Miscellaneous: See p. 3: unclear: -0.07\nAdjustments:\nResubmission: -0.15\nResubmission: -0.02"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": {
+    "points": "0.06",
+    "note": "Too short"
+   },
+   "D4": {
+    "points": "0.03",
+    "note": "Missing part"
+   },
+   "D3": {
+    "points": "0.12",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "E2": {
+    "points": "0.01",
+    "note": "Too short"
+   },
+   "C2": {
+    "points": "0.08",
+    "note": "Too short"
+   }
+  },
+  "items": [
+   {
+    "points": "0.1",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "0.16",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7444,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.44/75\nA4 Miscellaneous: Too short: -0.06\nD3 Creativity: Too short: -0.12\nD4 Wow Factor: Missing part: -0.03\nIndividual adjustments:\nC2 Video Quality: Too short: -0.08\nE2 Late Penalty: Too short: -0.01\nWrong file: -0.10\nResubmission: -0.16\nGroup note.\nOwn note."
+  }
+ }
+]

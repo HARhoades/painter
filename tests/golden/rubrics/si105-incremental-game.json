@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "rubricId": "SI105-AY27-1-incremental-game-development-75-custom",
+  "title": "SI105 Incremental Game Development",
+  "totalPoints": 75,
+  "deductionRules": {
+    "minimum": 0.01,
+    "increment": 0.01
+  },
+  "categories": [
+    {
+      "id": "A",
+      "name": "Functionality",
+      "cap": 25,
+      "codes": [
+        {
+          "code": "A1",
+          "name": "Clear Instructions",
+          "mode": "custom",
+          "desc": "Assess whether the game communicates its objective, controls, and rules clearly enough for a player to begin."
+        },
+        {
+          "code": "A2",
+          "name": "Validation - Normal Conditions",
+          "mode": "custom",
+          "desc": "Assess evidence that the student tested expected gameplay and confirmed that common actions and game states worked."
+        },
+        {
+          "code": "A3",
+          "name": "Validation - Edge Cases",
+          "mode": "custom",
+          "desc": "Assess evidence that the student tested unusual situations or boundary conditions relevant to the game."
+        },
+        {
+          "code": "A4",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Process",
+      "cap": 15,
+      "codes": [
+        {
+          "code": "B1",
+          "name": "Overall Scope",
+          "mode": "custom",
+          "desc": "Assess whether the project sets an appropriate scope for a complete, non-trivial game."
+        },
+        {
+          "code": "B2",
+          "name": "Version Scope",
+          "mode": "custom",
+          "desc": "Assess whether the submitted beginning, middle, and final versions have clear, workable scopes."
+        },
+        {
+          "code": "B3",
+          "name": "Meaningful Iteration",
+          "mode": "custom",
+          "desc": "Assess whether successive versions add meaningful functionality or improvements and show the student applying Define–Design–Create–Validate."
+        },
+        {
+          "code": "B4",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Communication",
+      "cap": 15,
+      "codes": [
+        {
+          "code": "C1",
+          "name": "Video Content",
+          "mode": "custom",
+          "desc": "Assess whether the demo shows key features and changes across the submitted phases, explains validation, and describes how the student used the development method and SI."
+        },
+        {
+          "code": "C2",
+          "name": "Video Quality",
+          "mode": "custom",
+          "desc": "Assess whether the screen capture, narration, and pacing make the demonstration easy to follow."
+        },
+        {
+          "code": "C3",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Quality",
+      "cap": 20,
+      "codes": [
+        {
+          "code": "D1",
+          "name": "Player Experience",
+          "mode": "custom",
+          "desc": "Assess how well the controls, feedback, game flow, and challenge support play."
+        },
+        {
+          "code": "D2",
+          "name": "Visual Polish",
+          "mode": "custom",
+          "desc": "Assess the legibility, consistency, and finish of the game's visual presentation."
+        },
+        {
+          "code": "D3",
+          "name": "Creativity",
+          "mode": "custom",
+          "desc": "Assess how substantially the concept differs from the student's Lesson 20 game and how originally it uses mechanics or presentation."
+        },
+        {
+          "code": "D4",
+          "name": "Wow Factor",
+          "mode": "custom",
+          "desc": "Assess the impact of distinctive, memorable features or interactions in the finished game."
+        },
+        {
+          "code": "D5",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Administrative",
+      "offTop": true,
+      "codes": [
+        {
+          "code": "E1",
+          "name": "Documentation & Acknowledgment",
+          "mode": "custom",
+          "desc": "Assess the signed coversheet, documentation, acknowledgment, and required SI conversation export."
+        },
+        {
+          "code": "E2",
+          "name": "Late Penalty",
+          "mode": "custom",
+          "desc": "Record the deduction under the applicable course late policy and explain its basis."
+        },
+        {
+          "code": "E3",
+          "name": "Professionalism",
+          "mode": "custom",
+          "desc": "Assess the professional standard of the submission and its accompanying materials."
+        },
+        {
+          "code": "E4",
+          "name": "Requirement Adherence",
+          "mode": "custom",
+          "desc": "Assess compliance with assignment requirements such as pygame-ce, file naming, packaging, and the video time limit."
+        },
+        {
+          "code": "E5",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    }
+  ]
+}

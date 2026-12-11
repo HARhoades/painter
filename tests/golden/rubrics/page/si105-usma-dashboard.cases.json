@@ -1,0 +1,1590 @@
+[
+ {
+  "group": false,
+  "shared": {
+   "E7": true,
+   "D7": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4700,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47/50\nD7 Cohorts: minor error: -1.00\nE7 Other minor chart error: -1.00\nAdjustments:\nWrong file: -1.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "G2": true,
+   "D7": true,
+   "A8": true
+  },
+  "individual": {
+   "G2": true
+  },
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4600,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "G2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 46/50\nA8 1b — Weapon validation: partial: -1.00\nD7 Cohorts: minor error: -1.00\nG2 Color choice ineffective: -0.25\nIndividual adjustments:\nResubmission: -1.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "A13": true,
+   "C1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "4.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 3575,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 35.75/50\nA3 1c — Company validation absent: -2.00\nA13 Weapon System column not cleaned: -2.00\nC1 Headcount substantially incorrect: -3.00\nAdjustments:\nWrong file: -2.75\nResubmission: -4.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "E9": true,
+   "A8": true,
+   "D7": true,
+   "A13": true,
+   "E2": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "4.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 3200,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 32/50\nA1 1a — Inconsistent weapon systems: -3.00\nA8 1b — Weapon validation: partial: -1.00\nA13 Weapon System column not cleaned: -2.00\nD7 Cohorts: minor error: -1.00\nE2 Incorrect source data: -3.00\nE9 Incorrect data shape causes series mismatch: -1.50\nAdjustments:\nLate submission (2 days): -2.00\nWrong file: -4.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A13": true,
+   "E8": true,
+   "G8": {
+    "points": "2.25",
+    "note": "Missing part"
+   },
+   "E7": true,
+   "E3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4175,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 41.75/50\nA13 Weapon System column not cleaned: -2.00\nE8 Source data: minor error: -1.00\nE3 Inner points not shown: -2.00\nE7 Other minor chart error: -1.00\nG8 Miscellaneous issue: Missing part: -2.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F6": true,
+   "E5": true,
+   "A9": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4750,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47.5/50\nA9 1c — Company validation: partial: -1.00\nE5 Company labels missing or wrong: -1.00\nF6 Other minor chart error: -0.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "D7": true,
+   "A5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4700,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47/50\nIndividual adjustments:\nA5 1d — Duplicate list missing or incorrect: -2.00\nD7 Cohorts: minor error: -1.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "0.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4675,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 46.75/50\nAdjustments:\nWrong file: -2.50\nResubmission: -0.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "1.25",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "4",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4475,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 44.75/50\nAdjustments:\nWrong file: -1.25\nLate submission (2 days): -4.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "G2": true,
+   "A9": true,
+   "E1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "3",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 3825,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 38.25/50\nA9 1c — Company validation: partial: -1.00\nE1 Wrong chart type: -5.00\nG2 Color choice ineffective: -0.25\nAdjustments:\nWrong file: -2.50\nLate submission (2 days): -3.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E5": true,
+   "A8": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4800,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 48/50\nA8 1b — Weapon validation: partial: -1.00\nE5 Company labels missing or wrong: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "G6": true,
+   "G4": true,
+   "E9": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4200,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 42/50\nA1 1a — Inconsistent weapon systems: -3.00\nE9 Incorrect data shape causes series mismatch: -1.50\nG4 Layout does not follow mockup: -2.50\nG6 Inconsistent formatting or clutter: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "B5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4700,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47/50\nB5 Visible formula errors: -1.00\nC2 Company rows incorrect: -1.00\nAdjustments:\nLate submission (2 days): -1.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A12": true,
+   "G3": true,
+   "A9": true
+  },
+  "individual": {
+   "A12": true
+  },
+  "items": [
+   {
+    "points": "1.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 4575,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A12 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 45.75/50\nA9 1c — Company validation: partial: -1.00\nA12 Data validation rules missing: -1.50\nG3 Dashboard not visible at 100% zoom: -0.50\nIndividual adjustments:\nWrong file: -1.25\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A2": true,
+   "B2": true,
+   "A1": true,
+   "F4": true,
+   "G1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "3.25",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 3550,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 35.5/50\nA1 1a — Inconsistent weapon systems: -3.00\nA2 1b — Weapon validation absent: -2.00\nB2 Green source tabs changed: -1.00\nF4 Colors or legend inadequate: -1.00\nG1 Grade table lacks decision-support color: -0.25\nAdjustments:\nResubmission: -4.00\nResubmission: -3.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 5000,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 50/50\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E9": true,
+   "A11": true,
+   "G8": {
+    "points": "1",
+    "note": ""
+   },
+   "E6": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4450,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [
+    "G8: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 44.5/50\nA11 1d — Duplicate list: partial: -1.00\nE6 Incorrect data shape: -2.00\nE9 Incorrect data shape causes series mismatch: -1.50\nG8 Miscellaneous issue: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F1": true,
+   "A2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4500,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 45/50\nA2 1b — Weapon validation absent: -2.00\nF1 Chart is not stacked: -3.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B5": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4900,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 49/50\nB5 Visible formula errors: -1.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4900,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 49/50\nB3 Calculations outside separate work areas: -1.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E7": true,
+   "E6": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "0.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4250,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 42.5/50\nE6 Incorrect data shape: -2.00\nE7 Other minor chart error: -1.00\nAdjustments:\nWrong file: -3.75\nResubmission: -0.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "F7": true,
+   "G3": true
+  },
+  "individual": {
+   "A9": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4750,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47.5/50\nF7 Counts or categorization: minor error: -1.00\nG3 Dashboard not visible at 100% zoom: -0.50\nIndividual adjustments:\nA9 1c — Company validation: partial: -1.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A11": true,
+   "A12": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4750,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47.5/50\nA11 1d — Duplicate list: partial: -1.00\nA12 Data validation rules missing: -1.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A12": true,
+   "E3": true,
+   "E8": true,
+   "A4": true
+  },
+  "individual": {
+   "E3": true
+  },
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4350,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "E3 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 43.5/50\nA4 1d — Duplicate highlighting incorrect: -2.00\nA12 Data validation rules missing: -1.50\nE8 Source data: minor error: -1.00\nE3 Inner points not shown: -2.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A8": true,
+   "A7": true,
+   "G7": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4300,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43/50\nA7 1a — Inconsistent weapon systems: partial: -1.00\nA8 1b — Weapon validation: partial: -1.00\nG7 Incorrect submission filename: -1.00\nAdjustments:\nWrong file: -4.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "B3": true
+  },
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "4.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 4250,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 42.5/50\nIndividual adjustments:\nB3 Calculations outside separate work areas: -1.00\nResubmission: -1.75\nResubmission: -4.75\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F7": true,
+   "B4": true,
+   "A2": true,
+   "A12": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4450,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 44.5/50\nA2 1b — Weapon validation absent: -2.00\nA12 Data validation rules missing: -1.50\nB4 Fixed ranges exclude new rows: -1.00\nF7 Counts or categorization: minor error: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": true,
+   "G3": true,
+   "F2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4650,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 46.5/50\nB2 Green source tabs changed: -1.00\nF2 Counts or activity types incorrect: -2.00\nG3 Dashboard not visible at 100% zoom: -0.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "0.25",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4700,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47/50\nC2 Company rows incorrect: -1.00\nAdjustments:\nWrong file: -1.75\nLate submission (2 days): -0.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": true,
+   "F7": true,
+   "A6": true,
+   "F3": true,
+   "D1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 3950,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 39.5/50\nA6 Changes made outside existing worksheet: -1.00\nB2 Green source tabs changed: -1.00\nD1 Grade calculation method incorrect: -4.00\nF7 Counts or categorization: minor error: -1.00\nF3 Segment labels missing: -1.00\nAdjustments:\nResubmission: -2.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 5000,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 50/50\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C1": true,
+   "C3": true,
+   "D2": true,
+   "G4": true,
+   "D1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 3750,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 37.5/50\nC1 Headcount substantially incorrect: -3.00\nC3 Header missing or unclear: -1.00\nD1 Grade calculation method incorrect: -4.00\nD2 Cohorts missing or misassigned: -2.00\nG4 Layout does not follow mockup: -2.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "G1": true,
+   "C5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4525,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 45.25/50\nC5 Headcount: minor count error: -1.00\nG1 Grade table lacks decision-support color: -0.25\nAdjustments:\nResubmission: -3.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A14": true,
+   "E8": true,
+   "A8": true,
+   "D7": true,
+   "A11": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4500,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 45/50\nA8 1b — Weapon validation: partial: -1.00\nA11 1d — Duplicate list: partial: -1.00\nA14 Nomenclature column not cleaned: -1.00\nD7 Cohorts: minor error: -1.00\nE8 Source data: minor error: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A10": true,
+   "G1": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4875,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 48.75/50\nA10 1d — Duplicate highlighting: partial: -1.00\nG1 Grade table lacks decision-support color: -0.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F2": true,
+   "A2": true,
+   "E8": true,
+   "A6": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4400,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 44/50\nA2 1b — Weapon validation absent: -2.00\nA6 Changes made outside existing worksheet: -1.00\nE8 Source data: minor error: -1.00\nF2 Counts or activity types incorrect: -2.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E6": true,
+   "B2": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.25",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4125,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 41.25/50\nB2 Green source tabs changed: -1.00\nE6 Incorrect data shape: -2.00\nAdjustments:\nWrong file: -3.25\nWrong file: -2.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A13": true,
+   "G5": 3,
+   "F5": true,
+   "C2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4400,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "G5: 3 occurrences entered, limited to 2."
+   ],
+   "flags": [],
+   "comment": "Score: 44/50\nA13 Weapon System column not cleaned: -2.00\nC2 Company rows incorrect: -1.00\nF5 Chart not at bottom right: -1.00\nG5 Missing or default titles (x2): -2.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E7": true,
+   "F5": true,
+   "E2": true,
+   "A2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4300,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43/50\nA2 1b — Weapon validation absent: -2.00\nE2 Incorrect source data: -3.00\nE7 Other minor chart error: -1.00\nF5 Chart not at bottom right: -1.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F7": true,
+   "E3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4700,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47/50\nE3 Inner points not shown: -2.00\nF7 Counts or categorization: minor error: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A8": true,
+   "A12": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "3.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4250,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 42.5/50\nA8 1b — Weapon validation: partial: -1.00\nA12 Data validation rules missing: -1.50\nAdjustments:\nResubmission: -1.75\nWrong file: -3.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "4",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4525,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 45.25/50\nE4 Y-axis scale or format incorrect: -0.50\nAdjustments:\nLate submission (2 days): -0.25\nWrong file: -4.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "G5": 2
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4800,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 48/50\nG5 Missing or default titles (x2): -2.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 5000,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 50/50\nNo deficiencies noted.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E3": true,
+   "D2": true,
+   "E4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4200,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 42/50\nD2 Cohorts missing or misassigned: -2.00\nE3 Inner points not shown: -2.00\nE4 Y-axis scale or format incorrect: -0.50\nAdjustments:\nLate submission (2 days): -3.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D5": true,
+   "F5": true,
+   "E7": true,
+   "D2": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4325,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43.25/50\nD2 Cohorts missing or misassigned: -2.00\nD5 Other minor table error: -1.00\nE7 Other minor chart error: -1.00\nF5 Chart not at bottom right: -1.00\nAdjustments:\nResubmission: -1.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A8": true,
+   "C1": true,
+   "G6": true,
+   "F3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4150,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 41.5/50\nA8 1b — Weapon validation: partial: -1.00\nB1 Dashboard does not update: -2.50\nC1 Headcount substantially incorrect: -3.00\nF3 Segment labels missing: -1.00\nG6 Inconsistent formatting or clutter: -1.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "G8": {
+    "points": "2.25",
+    "note": ""
+   },
+   "E8": true,
+   "E9": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4325,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [
+    "G8: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43.25/50\nA4 1d — Duplicate highlighting incorrect: -2.00\nE8 Source data: minor error: -1.00\nE9 Incorrect data shape causes series mismatch: -1.50\nG8 Miscellaneous issue: -2.25\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "G8": {
+    "points": "2.75",
+    "note": "Too short"
+   },
+   "C5": true,
+   "E9": true,
+   "D7": true,
+   "B5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "4.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 3425,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 34.25/50\nB5 Visible formula errors: -1.00\nC5 Headcount: minor count error: -1.00\nD7 Cohorts: minor error: -1.00\nE9 Incorrect data shape causes series mismatch: -1.50\nG8 Miscellaneous issue: Too short: -2.75\nAdjustments:\nLate submission (2 days): -4.25\nLate submission (2 days): -4.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true,
+   "E8": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "0.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4325,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43.25/50\nB3 Calculations outside separate work areas: -1.00\nE8 Source data: minor error: -1.00\nAdjustments:\nLate submission (2 days): -4.00\nResubmission: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A12": true,
+   "C3": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4750,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47.5/50\nA12 Data validation rules missing: -1.50\nC3 Header missing or unclear: -1.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "G5": 2,
+   "A7": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "0.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4375,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43.75/50\nA7 1a — Inconsistent weapon systems: partial: -1.00\nG5 Missing or default titles (x2): -2.00\nIndividual adjustments:\nLate submission (2 days): -2.75\nResubmission: -0.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "G2": true,
+   "E3": true,
+   "E1": true,
+   "D6": true,
+   "A13": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 3425,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 34.25/50\nA13 Weapon System column not cleaned: -2.00\nD6 Grade calculation: minor error: -2.00\nE1 Wrong chart type: -5.00\nE3 Inner points not shown: -2.00\nG2 Color choice ineffective: -0.25\nAdjustments:\nLate submission (2 days): -4.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E4": true,
+   "F7": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4850,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 48.5/50\nE4 Y-axis scale or format incorrect: -0.50\nF7 Counts or categorization: minor error: -1.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E5": true
+  },
+  "individual": {
+   "B5": true,
+   "E5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4800,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "E5 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 48/50\nE5 Company labels missing or wrong: -1.00\nIndividual adjustments:\nB5 Visible formula errors: -1.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A7": true
+  },
+  "individual": {
+   "A7": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 4900,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A7 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 49/50\nA7 1a — Inconsistent weapon systems: partial: -1.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E4": true,
+   "G8": {
+    "points": "1.75",
+    "note": "Missing part"
+   },
+   "G4": true,
+   "D3": true,
+   "A7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 4325,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 43.25/50\nA7 1a — Inconsistent weapon systems: partial: -1.00\nD3 Percent formatting inconsistent: -1.00\nE4 Y-axis scale or format incorrect: -0.50\nG4 Layout does not follow mockup: -2.50\nG8 Miscellaneous issue: Missing part: -1.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A13": true,
+   "C3": true,
+   "D4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "3.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 3900,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 39/50\nA13 Weapon System column not cleaned: -2.00\nC3 Header missing or unclear: -1.00\nD4 Company rows missing or out of order: -1.00\nAdjustments:\nLate submission (2 days): -3.25\nWrong file: -3.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A8": true,
+   "E1": true,
+   "A5": true,
+   "C4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4100,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 41/50\nA8 1b — Weapon validation: partial: -1.00\nA5 1d — Duplicate list missing or incorrect: -2.00\nC4 Other minor table error: -1.00\nE1 Wrong chart type: -5.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "C5": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4700,
+   "max_c": 5000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 47/50\nA5 1d — Duplicate list missing or incorrect: -2.00\nC5 Headcount: minor count error: -1.00\nNice work."
+  }
+ }
+]

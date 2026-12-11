@@ -1,0 +1,4915 @@
+[
+ {
+  "group": true,
+  "shared": {
+   "D2": {
+    "points": "2.25",
+    "note": "Too short"
+   },
+   "D1": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 1025,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10.25/20\nD1 Late (x3): -7.50\nD2 Other admin: Too short: -2.25\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": 5,
+   "A7": {
+    "points": "0.5",
+    "note": "Missing part"
+   },
+   "C1": 1,
+   "B2": 4,
+   "C2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 50,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 0.5/20\nA7 Other alpha: Missing part: -0.50\nB2 Wrong (x4): -8.00\nBeta: deductions capped at 7.00.\nC1 Gamma issue: -1.50\nC2 Review me: -0.50\nD1 Late (x4): -10.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "B2": 1,
+   "D1": 4
+  },
+  "individual": {
+   "A4": true,
+   "C2": true
+  },
+  "items": [
+   {
+    "points": "4",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 150,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 1.5/20\nA4 Mid: -2.00\nB2 Wrong: -2.00\nD1 Late (x4): -10.00\nIndividual adjustments:\nC2 Review me: -0.50\nResubmission: -4.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A2": 4,
+   "A5": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 825,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "A2: 4 occurrences entered, limited to 3."
+   ],
+   "flags": [],
+   "comment": "Score: 8.25/20\nA2 Small miss (x3): -3.75\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha one deductions capped at 3.00.\nAlpha two deductions capped at 5.00.\nAdjustments:\nLate submission (2 days): -3.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "A3": true,
+   "A5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "0.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1125,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 11.25/20\nA3 Low: -1.00\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nAdjustments:\nLate submission (2 days): -3.25\nWrong file: -0.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C2": true,
+   "A1": true,
+   "A6": 6
+  },
+  "individual": {
+   "C2": true
+  },
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1150,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A6: 6 occurrences entered, limited to 5.",
+    "C2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 11.5/20\nA1 Big miss: -3.00\nA6 Repeat (x5): -2.50\nC2 Review me: -0.50\nIndividual adjustments:\nLate submission (2 days): -2.50\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 2000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 20/20\nNo deficiencies noted.\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "1.25",
+    "note": ""
+   },
+   "A6": 2,
+   "B1": true,
+   "C2": true,
+   "D1": 4
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [
+    "D2: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 0/20\nA6 Repeat (x2): -1.50\nB1 Blank: -7.00\nC2 Review me: -0.50\nD1 Late (x4): -10.00\nD2 Other admin: -1.25\nScore cannot go below 0.\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A1": true,
+   "C2": true,
+   "B3": true,
+   "D2": {
+    "points": "2.5",
+    "note": "See p. 3: unclear"
+   },
+   "B2": 1
+  },
+  "individual": {
+   "B4": {
+    "points": "1.5",
+    "note": "Missing part"
+   },
+   "A1": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "B3",
+    "C2"
+   ],
+   "comment": "Score: 7/20\nA1 Big miss: -3.00\nB2 Wrong: -2.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nC2 Review me: -0.50\nD2 Other admin: See p. 3: unclear: -2.50\nIndividual adjustments:\nB4 Other beta: Missing part: -1.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 13/20\nB1 Blank: -7.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true,
+   "A4": true,
+   "A1": true,
+   "B4": {
+    "points": "2",
+    "note": "See p. 3: unclear"
+   },
+   "A2": 3,
+   "A3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 800,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2 ignored: absorbed by A1.",
+    "A3 ignored: absorbed by A1."
+   ],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 8/20\nA1 Big miss: -3.00\nA4 Mid: -2.00\nB3 Unsafe: -3.00\nB4 Other beta: See p. 3: unclear: -2.00\nBeta: category score set to 0."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": 1,
+   "A5": true,
+   "B3": true,
+   "C1": 2
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 600,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 6/20\nA5 High: -4.00\nB2 Wrong: -2.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nC1 Gamma issue (x2): -3.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A2": 1,
+   "A1": true,
+   "C1": 1
+  },
+  "individual": {
+   "A6": 5,
+   "A2": 1
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2 ignored: absorbed by A1."
+   ],
+   "flags": [],
+   "comment": "Score: 13/20\nA1 Big miss: -3.00\nC1 Gamma issue: -1.50\nIndividual adjustments:\nA6 Repeat (x5): -2.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A7": {
+    "points": "3.25",
+    "note": "Too short"
+   },
+   "A2": 1,
+   "A3": true,
+   "C2": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1200,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A4 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 12/20\nA2 Small miss: -1.25\nA3 Low: -1.00\nA4 Mid: -2.00\nA7 Other alpha: Too short: -3.25\nC2 Review me: -0.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B1": true,
+   "C2": true,
+   "A3": true
+  },
+  "individual": {
+   "A2": 2,
+   "B1": true
+  },
+  "items": [
+   {
+    "points": "0.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 825,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 8.25/20\nA3 Low: -1.00\nB1 Blank: -7.00\nC2 Review me: -0.50\nIndividual adjustments:\nA2 Small miss (x2): -2.50\nResubmission: -0.75\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A7": {
+    "points": "3",
+    "note": "Too short"
+   },
+   "B2": 3,
+   "D2": {
+    "points": "1.5",
+    "note": ""
+   },
+   "A3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 850,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "D2: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 8.5/20\nA3 Low: -1.00\nA7 Other alpha: Too short: -3.00\nB2 Wrong (x3): -6.00\nD2 Other admin: -1.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A1": true,
+   "B3": true,
+   "D1": 3
+  },
+  "individual": {
+   "A6": 5,
+   "A1": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 0/20\nA1 Big miss: -3.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nD1 Late (x3): -7.50\nIndividual adjustments:\nA6 Repeat (x5): -2.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1800,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 18/20\nA4 Mid: -2.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C1": 1,
+   "A6": 5
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1325,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 13.25/20\nA6 Repeat (x5): -2.50\nC1 Gamma issue: -1.50\nAdjustments:\nResubmission: -2.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 2000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 20/20\nNo deficiencies noted.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 13/20\nB3 Unsafe: -3.00\nBeta: category score set to 0."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "D1": 5,
+   "A7": {
+    "points": "2.25",
+    "note": "Too short"
+   },
+   "B3": true,
+   "B2": 3,
+   "A5": true
+  },
+  "individual": {
+   "A4": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4.",
+    "A4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 0/20\nA4 Mid: -2.00\nA5 High: -4.00\nA7 Other alpha: Too short: -2.25\nAlpha two deductions capped at 5.00.\nB2 Wrong (x3): -6.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nD1 Late (x4): -10.00\nScore cannot go below 0.\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B2": 3,
+   "B3": true,
+   "A7": {
+    "points": "1",
+    "note": "Too short"
+   },
+   "B1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 850,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B2 ignored: absorbed by B1.",
+    "B3 ignored: absorbed by B1."
+   ],
+   "flags": [],
+   "comment": "Score: 8.5/20\nA7 Other alpha: Too short: -1.00\nB1 Blank: -7.00\nIndividual adjustments:\nResubmission: -3.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "4.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 950,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9.5/20\nA4 Mid: -2.00\nAdjustments:\nLate submission (2 days): -3.75\nLate submission (2 days): -4.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A7": {
+    "points": "2.5",
+    "note": "Missing part"
+   },
+   "B2": 1,
+   "A2": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1175,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 11.75/20\nA2 Small miss: -1.25\nA7 Other alpha: Missing part: -2.50\nB2 Wrong: -2.00\nIndividual adjustments:\nWrong file: -2.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "D2": {
+    "points": "1.25",
+    "note": "Too short"
+   },
+   "B1": true,
+   "C2": true,
+   "A5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 225,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 2.25/20\nA3 Low: -1.00\nA5 High: -4.00\nB1 Blank: -7.00\nC2 Review me: -0.50\nD2 Other admin: Too short: -1.25\nAdjustments:\nLate submission (2 days): -4.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A6": 4,
+   "A5": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1500,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 15/20\nA5 High: -4.00\nA6 Repeat (x4): -2.50\nAlpha two deductions capped at 5.00.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "B4": {
+    "points": "2.75",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 925,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9.25/20\nA5 High: -4.00\nB4 Other beta: See p. 3: unclear: -2.75\nAdjustments:\nWrong file: -4.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B4": {
+    "points": "0.75",
+    "note": "See p. 3: unclear"
+   },
+   "A5": true,
+   "D2": {
+    "points": "1.25",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1075,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10.75/20\nA5 High: -4.00\nB4 Other beta: See p. 3: unclear: -0.75\nD2 Other admin: Missing part: -1.25\nAdjustments:\nWrong file: -3.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 2000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 20/20\nNo deficiencies noted.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true,
+   "B2": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 13/20\nB2 Wrong (x3): -6.00\nB3 Unsafe: -3.00\nBeta: category score set to 0."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A5": true,
+   "B2": 3
+  },
+  "individual": {
+   "C2": true
+  },
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "1.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 625,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 6.25/20\nA5 High: -4.00\nB2 Wrong (x3): -6.00\nIndividual adjustments:\nC2 Review me: -0.50\nResubmission: -1.75\nLate submission (2 days): -1.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C1": 1,
+   "D2": {
+    "points": "2.25",
+    "note": "Missing part"
+   },
+   "B2": 3,
+   "A4": true,
+   "A6": 5
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 575,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 5.75/20\nA4 Mid: -2.00\nA6 Repeat (x5): -2.50\nB2 Wrong (x3): -6.00\nC1 Gamma issue: -1.50\nD2 Other admin: Missing part: -2.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 2000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 20/20\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "0.75",
+    "note": "Missing part"
+   },
+   "A7": {
+    "points": "2.75",
+    "note": "Missing part"
+   },
+   "A3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1550,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 15.5/20\nA3 Low: -1.00\nA7 Other alpha: Missing part: -2.75\nD2 Other admin: Missing part: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "C1": 1,
+   "B2": 3
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 825,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 8.25/20\nA1 Big miss: -3.00\nB2 Wrong (x3): -6.00\nC1 Gamma issue: -1.50\nAdjustments:\nWrong file: -1.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B4": {
+    "points": "2.75",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "3",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1225,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 12.25/20\nB4 Other beta: -2.75\nAdjustments:\nResubmission: -2.00\nLate submission (2 days): -3.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A3": true,
+   "D2": {
+    "points": "2",
+    "note": "See p. 3: unclear"
+   },
+   "D1": 5,
+   "B4": {
+    "points": "2.75",
+    "note": "Missing part"
+   }
+  },
+  "individual": {
+   "A1": true
+  },
+  "items": [
+   {
+    "points": "4",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "4",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [
+    "A3 ignored: absorbed by A1.",
+    "D1: 5 occurrences entered, limited to 4."
+   ],
+   "flags": [],
+   "comment": "Score: 0/20\nB4 Other beta: Missing part: -2.75\nD1 Late (x4): -10.00\nD2 Other admin: See p. 3: unclear: -2.00\nIndividual adjustments:\nA1 Big miss: -3.00\nWrong file: -4.00\nResubmission: -4.00\nScore cannot go below 0.\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D1": 1,
+   "B3": true,
+   "D2": {
+    "points": "1.25",
+    "note": "Missing part"
+   },
+   "A7": {
+    "points": "1.25",
+    "note": "Too short"
+   },
+   "A2": 3
+  },
+  "individual": {
+   "D1": 1
+  },
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 0/20\nA2 Small miss (x3): -3.75\nA7 Other alpha: Too short: -1.25\nAlpha one deductions capped at 3.00.\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nD1 Late: -2.50\nD2 Other admin: Missing part: -1.25\nIndividual adjustments:\nD1 Late: -2.50\nLate submission (2 days): -2.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A7": {
+    "points": "1.5",
+    "note": "Missing part"
+   },
+   "D1": 5,
+   "A6": 2,
+   "A3": true,
+   "B4": {
+    "points": "0.25",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 575,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: deduction 0.25 is below the 0.50 minimum."
+   ],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4."
+   ],
+   "flags": [],
+   "comment": "Score: 5.75/20\nA3 Low: -1.00\nA6 Repeat (x2): -1.50\nA7 Other alpha: Missing part: -1.50\nB4 Other beta: Too short: -0.25\nD1 Late (x4): -10.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 13/20\nB3 Unsafe: -3.00\nBeta: category score set to 0."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A7": {
+    "points": "0.75",
+    "note": "See p. 3: unclear"
+   },
+   "A1": true,
+   "B2": 2,
+   "B4": {
+    "points": "0.75",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.25",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "2",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 825,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 8.25/20\nA1 Big miss: -3.00\nA7 Other alpha: See p. 3: unclear: -0.75\nB2 Wrong (x2): -4.00\nB4 Other beta: -0.75\nAdjustments:\nResubmission: -1.25\nResubmission: -2.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B4": {
+    "points": "0.626",
+    "note": "Too short"
+   },
+   "A1": true,
+   "A7": {
+    "points": "1",
+    "note": "Missing part"
+   },
+   "A2": 1
+  },
+  "individual": {
+   "A2": 4,
+   "B4": {
+    "points": "0.626",
+    "note": "Too short"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1537,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [
+    "A2 ignored: absorbed by A1.",
+    "B4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 15.37/20\nA1 Big miss: -3.00\nA7 Other alpha: Missing part: -1.00\nB4 Other beta: Too short: -0.63\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "B1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1025,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10.25/20\nA4 Mid: -2.00\nB1 Blank: -7.00\nAdjustments:\nResubmission: -0.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "A2": 3
+  },
+  "items": [
+   {
+    "points": "2",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "4.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1050,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10.5/20\nAlpha one deductions capped at 3.00.\nIndividual adjustments:\nA2 Small miss (x3): -3.75\nResubmission: -2.00\nResubmission: -4.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "A1": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "2.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 675,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 6.75/20\nA1 Big miss: -3.00\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nAdjustments:\nLate submission (2 days): -3.00\nWrong file: -2.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": 4
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1125,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 11.25/20\nB2 Wrong (x4): -8.00\nBeta: deductions capped at 7.00.\nAdjustments:\nResubmission: -1.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A3": true,
+   "B4": {
+    "points": "2",
+    "note": "Too short"
+   },
+   "D2": {
+    "points": "0.25",
+    "note": "Missing part"
+   },
+   "A7": {
+    "points": "0.5",
+    "note": "Missing part"
+   },
+   "A1": true
+  },
+  "individual": {
+   "B1": true,
+   "B3": true,
+   "A3": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 925,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "D2: deduction 0.25 is below the 0.50 minimum."
+   ],
+   "warnings": [
+    "A3 ignored: absorbed by A1.",
+    "B3 ignored: absorbed by B1.",
+    "A3 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 9.25/20\nA1 Big miss: -3.00\nA7 Other alpha: Missing part: -0.50\nB4 Other beta: Too short: -2.00\nBeta: deductions capped at 7.00.\nD2 Other admin: Missing part: -0.25\nIndividual adjustments:\nB1 Blank: -7.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B1": true
+  },
+  "individual": {
+   "B1": true
+  },
+  "items": [
+   {
+    "points": "5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "1",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 7/20\nB1 Blank: -7.00\nIndividual adjustments:\nLate submission (2 days): -5.00\nLate submission (2 days): -1.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "A2": 4,
+   "B4": {
+    "points": "1.75",
+    "note": "See p. 3: unclear"
+   },
+   "D1": 1
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1225,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2: 4 occurrences entered, limited to 3."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 12.25/20\nA2 Small miss (x3): -3.75\nAlpha one deductions capped at 3.00.\nB4 Other beta: See p. 3: unclear: -1.75\nC2 Review me: -0.50\nD1 Late: -2.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "C1": 3,
+   "D2": {
+    "points": "0.75",
+    "note": ""
+   },
+   "A2": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 975,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "D2: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9.75/20\nA2 Small miss (x3): -3.75\nA4 Mid: -2.00\nAlpha one deductions capped at 3.00.\nC1 Gamma issue (x3): -4.50\nD2 Other admin: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "0.75",
+    "note": "Missing part"
+   },
+   "A5": true,
+   "C2": true,
+   "C1": 4,
+   "B2": 2
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 625,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 6.25/20\nA5 High: -4.00\nB2 Wrong (x2): -4.00\nC1 Gamma issue (x4): -6.00\nC2 Review me: -0.50\nGamma: deductions capped at 5.00.\nD2 Other admin: Missing part: -0.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "2.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1225,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 12.25/20\nC2 Review me: -0.50\nAdjustments:\nLate submission (2 days): -5.00\nWrong file: -2.25"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D1": 4,
+   "A1": true,
+   "A6": 4
+  },
+  "individual": {
+   "A5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 200,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 2/20\nA1 Big miss: -3.00\nA6 Repeat (x4): -2.50\nAlpha two deductions capped at 5.00.\nD1 Late (x4): -10.00\nIndividual adjustments:\nA5 High: -4.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   },
+   "A5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10/20\nA5 High: -4.00\nD2 Other admin: See p. 3: unclear: -1.50\nAdjustments:\nLate submission (2 days): -4.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A4 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 17/20\nA3 Low: -1.00\nA4 Mid: -2.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "B4": {
+    "points": "3.25",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "0.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 875,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 8.75/20\nA1 Big miss: -3.00\nB4 Other beta: Missing part: -3.25\nAdjustments:\nLate submission (2 days): -4.75\nWrong file: -0.25"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": 3
+  },
+  "individual": {
+   "A1": true,
+   "C1": 3
+  },
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 1025,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10.25/20\nC1 Gamma issue (x3): -4.50\nGamma: deductions capped at 5.00.\nIndividual adjustments:\nA1 Big miss: -3.00\nC1 Gamma issue (x3): -4.50\nResubmission: -1.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": 5,
+   "A7": {
+    "points": "3.25",
+    "note": ""
+   },
+   "A2": 1
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 550,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: a note explaining the deduction is required."
+   ],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4."
+   ],
+   "flags": [],
+   "comment": "Score: 5.5/20\nA2 Small miss: -1.25\nA7 Other alpha: -3.25\nD1 Late (x4): -10.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B3": true,
+   "A5": true
+  },
+  "individual": {
+   "B3": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B3 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 9/20\nA5 High: -4.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 800,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 8/20\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nAdjustments:\nLate submission (2 days): -5.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B4": {
+    "points": "1.25",
+    "note": "See p. 3: unclear"
+   },
+   "A3": true,
+   "B1": true,
+   "C1": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 775,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 7.75/20\nA3 Low: -1.00\nB1 Blank: -7.00\nB4 Other beta: See p. 3: unclear: -1.25\nBeta: deductions capped at 7.00.\nC1 Gamma issue: -1.50\nAdjustments:\nResubmission: -2.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "D1": 2,
+   "B4": {
+    "points": "3.25",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.25",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "4",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 150,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 1.5/20\nA1 Big miss: -3.00\nB4 Other beta: -3.25\nD1 Late (x2): -5.00\nAdjustments:\nWrong file: -3.25\nWrong file: -4.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true,
+   "B1": true,
+   "D1": 2
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 800,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B3 ignored: absorbed by B1."
+   ],
+   "flags": [],
+   "comment": "Score: 8/20\nB1 Blank: -7.00\nD1 Late (x2): -5.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "A7": {
+    "points": "0.25",
+    "note": "See p. 3: unclear"
+   },
+   "A4": true,
+   "D1": 1,
+   "D2": {
+    "points": "3",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "3.5",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 475,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: deduction 0.25 is below the 0.50 minimum."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 4.75/20\nA1 Big miss: -3.00\nA4 Mid: -2.00\nA7 Other alpha: See p. 3: unclear: -0.25\nD1 Late: -2.50\nD2 Other admin: See p. 3: unclear: -3.00\nAdjustments:\nWrong file: -1.00\nResubmission: -3.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A7": {
+    "points": "0.5",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1950,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 19.5/20\nA7 Other alpha: See p. 3: unclear: -0.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "C2": true,
+   "A5": true,
+   "A6": 1,
+   "A7": {
+    "points": "0.75",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "D2": {
+    "points": "0.25",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 1075,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one.",
+    "D2: deduction 0.25 is below the 0.50 minimum."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 10.75/20\nA4 Mid: -2.00\nA5 High: -4.00\nA6 Repeat: -0.75\nA7 Other alpha: Too short: -0.75\nAlpha two deductions capped at 5.00.\nC2 Review me: -0.50\nIndividual adjustments:\nD2 Other admin: See p. 3: unclear: -0.25\nLate submission (2 days): -2.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1950,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 19.5/20\nC2 Review me: -0.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1625,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 16.25/20\nAdjustments:\nLate submission (2 days): -3.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C1": 4,
+   "D1": 2
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10/20\nC1 Gamma issue (x4): -6.00\nGamma: deductions capped at 5.00.\nD1 Late (x2): -5.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "B2": 3,
+   "B4": {
+    "points": "3",
+    "note": ""
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.5",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "0.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9/20\nA4 Mid: -2.00\nB2 Wrong (x3): -6.00\nB4 Other beta: -3.00\nBeta: deductions capped at 7.00.\nAdjustments:\nResubmission: -1.50\nLate submission (2 days): -0.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "C2": true,
+   "D1": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.25",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "2",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 475,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 4.75/20\nB1 Blank: -7.00\nC2 Review me: -0.50\nD1 Late: -2.50\nAdjustments:\nWrong file: -3.25\nWrong file: -2.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B4": {
+    "points": "1.5",
+    "note": "Too short"
+   },
+   "A2": 2,
+   "A5": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1200,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 12/20\nA2 Small miss (x2): -2.50\nA5 High: -4.00\nB4 Other beta: Too short: -1.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "A4": true,
+   "A6": 4,
+   "A7": {
+    "points": "0.626",
+    "note": "See p. 3: unclear"
+   },
+   "D2": {
+    "points": "2",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1237,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 12.37/20\nA4 Mid: -2.00\nA6 Repeat (x4): -2.50\nA7 Other alpha: See p. 3: unclear: -0.63\nC2 Review me: -0.50\nD2 Other admin: Missing part: -2.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D1": 5,
+   "D2": {
+    "points": "1.75",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "D1": 2
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 825,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D1: 7 occurrences entered, limited to 4.",
+    "D1: the individual count adds nothing because the code's limit is already reached."
+   ],
+   "flags": [],
+   "comment": "Score: 8.25/20\nD1 Late (x4): -10.00\nD2 Other admin: See p. 3: unclear: -1.75\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "B4": {
+    "points": "0.75",
+    "note": "Missing part"
+   },
+   "A4": true,
+   "D2": {
+    "points": "1.5",
+    "note": "Too short"
+   },
+   "A1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 775,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 7.75/20\nA1 Big miss: -3.00\nA4 Mid: -2.00\nB4 Other beta: Missing part: -0.75\nC2 Review me: -0.50\nD2 Other admin: Too short: -1.50\nAdjustments:\nLate submission (2 days): -4.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "A1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 925,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9.25/20\nA1 Big miss: -3.00\nA5 High: -4.00\nAdjustments:\nLate submission (2 days): -3.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "A3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A4 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 17/20\nA3 Low: -1.00\nA4 Mid: -2.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "A1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1650,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 16.5/20\nA1 Big miss: -3.00\nC2 Review me: -0.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": 2,
+   "B4": {
+    "points": "1.75",
+    "note": "Too short"
+   },
+   "C1": 4,
+   "A2": 3
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "3.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 0/20\nA2 Small miss (x3): -3.75\nAlpha one deductions capped at 3.00.\nB4 Other beta: Too short: -1.75\nC1 Gamma issue (x4): -6.00\nGamma: deductions capped at 5.00.\nD1 Late (x2): -5.00\nAdjustments:\nLate submission (2 days): -4.00\nResubmission: -3.50\nScore cannot go below 0.\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A6": 4
+  },
+  "individual": {
+   "B2": 1,
+   "A6": 4
+  },
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1200,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A6: 8 occurrences entered, limited to 5.",
+    "A6: the individual count adds nothing because the code's limit is already reached."
+   ],
+   "flags": [],
+   "comment": "Score: 12/20\nA6 Repeat (x4): -2.50\nIndividual adjustments:\nB2 Wrong: -2.00\nResubmission: -1.75\nResubmission: -1.75\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C2": true,
+   "A4": true,
+   "B4": {
+    "points": "0.5",
+    "note": ""
+   },
+   "A2": 1
+  },
+  "individual": {
+   "A1": true,
+   "B2": 2
+  },
+  "items": [
+   {
+    "points": "0.25",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 975,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [
+    "A2 ignored: absorbed by A1."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 9.75/20\nA4 Mid: -2.00\nB4 Other beta: -0.50\nC2 Review me: -0.50\nIndividual adjustments:\nA1 Big miss: -3.00\nB2 Wrong (x2): -4.00\nLate submission (2 days): -0.25\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A3": true,
+   "C2": true,
+   "B2": 3
+  },
+  "individual": {
+   "C1": 4
+  },
+  "items": [
+   {
+    "points": "4.25",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "3.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 0/20\nA3 Low: -1.00\nB2 Wrong (x3): -6.00\nC2 Review me: -0.50\nGamma: deductions capped at 5.00.\nIndividual adjustments:\nC1 Gamma issue (x4): -6.00\nWrong file: -4.25\nWrong file: -3.75\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": 2,
+   "C1": 2,
+   "D2": {
+    "points": "1.75",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 950,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9.5/20\nB2 Wrong (x2): -4.00\nC1 Gamma issue (x2): -3.00\nD2 Other admin: Too short: -1.75\nAdjustments:\nWrong file: -1.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "D1": 2,
+   "A2": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 975,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9.75/20\nA2 Small miss: -1.25\nA5 High: -4.00\nD1 Late (x2): -5.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A2": 1,
+   "C1": 3
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1325,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 13.25/20\nA2 Small miss: -1.25\nC1 Gamma issue (x3): -4.50\nIndividual adjustments:\nWrong file: -1.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "A7": {
+    "points": "0.75",
+    "note": "See p. 3: unclear"
+   },
+   "B3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1125,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 11.25/20\nA3 Low: -1.00\nA7 Other alpha: See p. 3: unclear: -0.75\nB3 Unsafe: -3.00\nBeta: category score set to 0."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A5": true,
+   "A2": 3
+  },
+  "individual": {
+   "A3": true,
+   "C1": 4,
+   "A5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "A5 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 7/20\nA2 Small miss (x3): -3.75\nA5 High: -4.00\nAlpha one deductions capped at 3.00.\nGamma: deductions capped at 5.00.\nIndividual adjustments:\nA3 Low: -1.00\nC1 Gamma issue (x4): -6.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A2": 2
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1450,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 14.5/20\nA2 Small miss (x2): -2.50\nAdjustments:\nLate submission (2 days): -3.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "A5": true,
+   "A2": 2,
+   "C2": true
+  },
+  "individual": {
+   "D2": {
+    "points": "3",
+    "note": "See p. 3: unclear"
+   },
+   "A4": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "A4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 9/20\nA2 Small miss (x2): -2.50\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nC2 Review me: -0.50\nIndividual adjustments:\nD2 Other admin: See p. 3: unclear: -3.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A2": 2,
+   "A1": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2 ignored: absorbed by A1."
+   ],
+   "flags": [],
+   "comment": "Score: 17/20\nA1 Big miss: -3.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "D1": 4,
+   "D2": {
+    "points": "3.25",
+    "note": ""
+   },
+   "C2": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [
+    "D2: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 0/20\nA4 Mid: -2.00\nB1 Blank: -7.00\nC2 Review me: -0.50\nD1 Late (x4): -10.00\nD2 Other admin: -3.25\nAdjustments:\nWrong file: -4.00\nScore cannot go below 0.\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B2": 4,
+   "D1": 1,
+   "B1": true,
+   "D2": {
+    "points": "1",
+    "note": "Missing part"
+   },
+   "A3": true
+  },
+  "individual": {
+   "A4": true,
+   "C1": 3
+  },
+  "items": [
+   {
+    "points": "4.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "1.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [
+    "A3 and A4 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "B2 ignored: absorbed by B1."
+   ],
+   "flags": [],
+   "comment": "Score: 0/20\nA3 Low: -1.00\nB1 Blank: -7.00\nD1 Late: -2.50\nD2 Other admin: Missing part: -1.00\nIndividual adjustments:\nA4 Mid: -2.00\nC1 Gamma issue (x3): -4.50\nWrong file: -4.75\nLate submission (2 days): -1.75\nScore cannot go below 0.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "4.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1525,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 15.25/20\nAdjustments:\nWrong file: -4.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "C1": 1,
+   "B4": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1175,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 11.75/20\nA1 Big miss: -3.00\nB4 Other beta: See p. 3: unclear: -0.00\nC1 Gamma issue: -1.50\nAdjustments:\nResubmission: -3.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 19/20\nA3 Low: -1.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B4": {
+    "points": "2",
+    "note": "Too short"
+   },
+   "A4": true,
+   "C1": 2,
+   "D1": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 550,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 5.5/20\nA4 Mid: -2.00\nB4 Other beta: Too short: -2.00\nC1 Gamma issue (x2): -3.00\nD1 Late (x3): -7.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": 3,
+   "A3": true,
+   "A5": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 750,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 7.5/20\nA3 Low: -1.00\nA5 High: -4.00\nD1 Late (x3): -7.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": 4,
+   "D1": 5,
+   "A4": true,
+   "A7": {
+    "points": "2.5",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {
+   "A7": {
+    "points": "1.5",
+    "note": "Too short"
+   },
+   "D2": {
+    "points": "0.5",
+    "note": "Too short"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4.",
+    "A7 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 0/20\nA4 Mid: -2.00\nA7 Other alpha: See p. 3: unclear: -2.50\nC1 Gamma issue (x4): -6.00\nGamma: deductions capped at 5.00.\nD1 Late (x4): -10.00\nIndividual adjustments:\nD2 Other admin: Too short: -0.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C1": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1850,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 18.5/20\nC1 Gamma issue: -1.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A5": true,
+   "B1": true
+  },
+  "individual": {
+   "A5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A5 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 9/20\nA5 High: -4.00\nB1 Blank: -7.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "A5": true,
+   "D2": {
+    "points": "0.5",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1450,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 14.5/20\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nD2 Other admin: Too short: -0.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "D2": {
+    "points": "2.5",
+    "note": "Missing part"
+   },
+   "B4": {
+    "points": "0.5",
+    "note": ""
+   },
+   "D1": 3,
+   "A5": true,
+   "A1": true
+  },
+  "individual": {
+   "C2": true,
+   "B1": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one.",
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 0/20\nA1 Big miss: -3.00\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nB4 Other beta: -0.50\nBeta: deductions capped at 7.00.\nD1 Late (x3): -7.50\nD2 Other admin: Missing part: -2.50\nIndividual adjustments:\nB1 Blank: -7.00\nC2 Review me: -0.50\nScore cannot go below 0.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true,
+   "C2": true,
+   "B2": 2,
+   "B4": {
+    "points": "1",
+    "note": "Too short"
+   },
+   "A7": {
+    "points": "0.75",
+    "note": "See p. 3: unclear"
+   },
+   "D2": {
+    "points": "3.25",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 850,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3",
+    "C2"
+   ],
+   "comment": "Score: 8.5/20\nA7 Other alpha: See p. 3: unclear: -0.75\nB2 Wrong (x2): -4.00\nB3 Unsafe: -3.00\nB4 Other beta: Too short: -1.00\nBeta: category score set to 0.\nC2 Review me: -0.50\nD2 Other admin: See p. 3: unclear: -3.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "B2": 3,
+   "C1": 1,
+   "A5": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 750,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 7.5/20\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nB2 Wrong (x3): -6.00\nC1 Gamma issue: -1.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "B2": 3
+  },
+  "individual": {
+   "A2": 2,
+   "C2": true,
+   "A4": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 9/20\nA4 Mid: -2.00\nB2 Wrong (x3): -6.00\nIndividual adjustments:\nA2 Small miss (x2): -2.50\nC2 Review me: -0.50\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "C1": 3,
+   "D2": {
+    "points": "1.5",
+    "note": ""
+   },
+   "A5": true
+  },
+  "individual": {
+   "A4": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one.",
+    "D2: a note explaining the deduction is required."
+   ],
+   "warnings": [
+    "A4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 9/20\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nC1 Gamma issue (x3): -4.50\nD2 Other admin: -1.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": 2,
+   "A7": {
+    "points": "2",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "A5": true,
+   "C2": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1050,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 10.5/20\nA7 Other alpha: Too short: -2.00\nC1 Gamma issue (x2): -3.00\nIndividual adjustments:\nA5 High: -4.00\nC2 Review me: -0.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": 4,
+   "A1": true,
+   "A6": 5
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "2",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 325,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 3.25/20\nA1 Big miss: -3.00\nA6 Repeat (x5): -2.50\nB2 Wrong (x4): -8.00\nBeta: deductions capped at 7.00.\nAdjustments:\nLate submission (2 days): -2.25\nResubmission: -2.00\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B3": true,
+   "C1": 2,
+   "B2": 2,
+   "A6": 6
+  },
+  "individual": {
+   "A7": {
+    "points": "3",
+    "note": "Too short"
+   }
+  },
+  "items": [
+   {
+    "points": "2.25",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "3.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [
+    "A6: 6 occurrences entered, limited to 5."
+   ],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 0/20\nA6 Repeat (x5): -2.50\nB2 Wrong (x2): -4.00\nB3 Unsafe: -3.00\nC1 Gamma issue (x2): -3.00\nIndividual adjustments:\nA7 Other alpha: Too short: -3.00\nResubmission: -2.25\nWrong file: -3.75\nScore cannot go below 0.\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A6": 4,
+   "C2": true,
+   "A1": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1400,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 14/20\nA1 Big miss: -3.00\nA6 Repeat (x4): -2.50\nC2 Review me: -0.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "0.75",
+    "note": "Missing part"
+   },
+   "A7": {
+    "points": "2.75",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1175,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 11.75/20\nA7 Other alpha: Missing part: -2.75\nD2 Other admin: Missing part: -0.75\nAdjustments:\nResubmission: -4.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "B4": {
+    "points": "0.626",
+    "note": "Missing part"
+   },
+   "A6": 2,
+   "B2": 1
+  },
+  "individual": {
+   "B4": {
+    "points": "2.75",
+    "note": "Missing part"
+   },
+   "A3": true,
+   "A4": true
+  },
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 1287,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A4 are mutually exclusive; select only one.",
+    "B4: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [
+    "B4 is already applied to the whole group, so the individual entry has no effect.",
+    "A4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 12.87/20\nA4 Mid: -2.00\nA6 Repeat (x2): -1.50\nB2 Wrong: -2.00\nB4 Other beta: Missing part: -0.63\nIndividual adjustments:\nA3 Low: -1.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": 1,
+   "D2": {
+    "points": "0.75",
+    "note": "See p. 3: unclear"
+   },
+   "A3": true,
+   "B1": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 875,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 8.75/20\nA3 Low: -1.00\nB1 Blank: -7.00\nD1 Late: -2.50\nD2 Other admin: See p. 3: unclear: -0.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D2": {
+    "points": "1",
+    "note": "Missing part"
+   },
+   "A3": true,
+   "A7": {
+    "points": "3.25",
+    "note": "Too short"
+   },
+   "C1": 4,
+   "C2": true
+  },
+  "individual": {
+   "D2": {
+    "points": "1",
+    "note": "Missing part"
+   }
+  },
+  "items": [
+   {
+    "points": "1",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "2.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 600,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 6/20\nA3 Low: -1.00\nA7 Other alpha: Too short: -3.25\nC1 Gamma issue (x4): -6.00\nC2 Review me: -0.50\nGamma: deductions capped at 5.00.\nD2 Other admin: Missing part: -1.00\nIndividual adjustments:\nResubmission: -1.00\nWrong file: -2.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A7": {
+    "points": "0.626",
+    "note": "See p. 3: unclear"
+   },
+   "A3": true,
+   "C2": true,
+   "A6": 3,
+   "B2": 3
+  },
+  "individual": {
+   "A7": {
+    "points": "0.626",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 462,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [
+    "A7 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 4.62/20\nA3 Low: -1.00\nA6 Repeat (x3): -2.25\nA7 Other alpha: See p. 3: unclear: -0.63\nB2 Wrong (x3): -6.00\nC2 Review me: -0.50\nIndividual adjustments:\nWrong file: -2.50\nWrong file: -2.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1550,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 15.5/20\nAdjustments:\nWrong file: -4.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "C2": true,
+   "A7": {
+    "points": "3.25",
+    "note": "Missing part"
+   },
+   "C1": 1
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1075,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 10.75/20\nA5 High: -4.00\nA7 Other alpha: Missing part: -3.25\nC1 Gamma issue: -1.50\nC2 Review me: -0.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D2": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   },
+   "A1": true,
+   "C2": true,
+   "D1": 5,
+   "B1": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "0.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 0/20\nA1 Big miss: -3.00\nB1 Blank: -7.00\nC2 Review me: -0.50\nD1 Late (x4): -10.00\nD2 Other admin: See p. 3: unclear: -1.50\nIndividual adjustments:\nResubmission: -3.00\nWrong file: -0.75\nScore cannot go below 0.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "B3": true,
+   "B2": 3,
+   "A7": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 950,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 9.5/20\nA4 Mid: -2.00\nA7 Other alpha: See p. 3: unclear: -1.50\nB2 Wrong (x3): -6.00\nB3 Unsafe: -3.00\nBeta: category score set to 0."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A7": {
+    "points": "0.5",
+    "note": "Too short"
+   },
+   "A3": true,
+   "B4": {
+    "points": "0.5",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "2.25",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 13/20\nA3 Low: -1.00\nA7 Other alpha: Too short: -0.50\nB4 Other beta: Missing part: -0.50\nAdjustments:\nLate submission (2 days): -2.75\nResubmission: -2.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B2": 4
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "2.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 550,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 5.5/20\nB2 Wrong (x4): -8.00\nBeta: deductions capped at 7.00.\nAdjustments:\nResubmission: -4.75\nWrong file: -2.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true,
+   "D1": 3,
+   "A1": true,
+   "B4": {
+    "points": "0.5",
+    "note": ""
+   },
+   "A6": 6
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [
+    "A6: 6 occurrences entered, limited to 5."
+   ],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 0/20\nA1 Big miss: -3.00\nA6 Repeat (x5): -2.50\nB3 Unsafe: -3.00\nB4 Other beta: -0.50\nBeta: category score set to 0.\nD1 Late (x3): -7.50\nAdjustments:\nResubmission: -1.75\nScore cannot go below 0."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A3": true,
+   "B3": true,
+   "D2": {
+    "points": "1.75",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1025,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B3 ignored: absorbed by B1."
+   ],
+   "flags": [],
+   "comment": "Score: 10.25/20\nA3 Low: -1.00\nB1 Blank: -7.00\nD2 Other admin: Missing part: -1.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "2",
+    "note": "See p. 3: unclear"
+   },
+   "A2": 4,
+   "A6": 2
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "1.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1025,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2: 4 occurrences entered, limited to 3."
+   ],
+   "flags": [],
+   "comment": "Score: 10.25/20\nA2 Small miss (x3): -3.75\nA6 Repeat (x2): -1.50\nAlpha one deductions capped at 3.00.\nD2 Other admin: See p. 3: unclear: -2.00\nAdjustments:\nWrong file: -1.75\nLate submission (2 days): -1.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A5": true,
+   "A1": true,
+   "B3": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 500,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "B3 ignored: absorbed by B1."
+   ],
+   "flags": [],
+   "comment": "Score: 5/20\nA1 Big miss: -3.00\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nB1 Blank: -7.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A2": 1,
+   "B3": true
+  },
+  "individual": {
+   "A6": 5
+  },
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 550,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 5.5/20\nA2 Small miss: -1.25\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nIndividual adjustments:\nA6 Repeat (x5): -2.50\nLate submission (2 days): -3.75\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 2000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 20/20\nNo deficiencies noted.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "A7": {
+    "points": "1",
+    "note": ""
+   },
+   "D1": 1
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1250,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 12.5/20\nA5 High: -4.00\nA7 Other alpha: -1.00\nD1 Late: -2.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": true,
+   "A5": true,
+   "D2": {
+    "points": "0.75",
+    "note": "Too short"
+   },
+   "C2": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 10/20\nA1 Big miss: -3.00\nA5 High: -4.00\nC2 Review me: -0.50\nD2 Other admin: Too short: -0.75\nAdjustments:\nResubmission: -1.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A6": 5,
+   "B4": {
+    "points": "0.75",
+    "note": "Too short"
+   },
+   "A7": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 900,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 9/20\nA6 Repeat (x5): -2.50\nA7 Other alpha: See p. 3: unclear: -1.50\nB1 Blank: -7.00\nB4 Other beta: Too short: -0.75\nBeta: deductions capped at 7.00.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "A5": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1500,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 15/20\nA3 Low: -1.00\nA5 High: -4.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B3": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 850,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 8.5/20\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nAdjustments:\nWrong file: -4.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": true,
+   "A7": {
+    "points": "2.5",
+    "note": "Too short"
+   },
+   "A5": true
+  },
+  "individual": {
+   "A5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 1250,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "A5 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 12.5/20\nA4 Mid: -2.00\nA5 High: -4.00\nA7 Other alpha: Too short: -2.50\nAlpha two deductions capped at 5.00.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C2": true,
+   "A3": true,
+   "B3": true,
+   "A7": {
+    "points": "0.626",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "C2": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1087,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [
+    "C2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "B3",
+    "C2"
+   ],
+   "comment": "Score: 10.87/20\nA3 Low: -1.00\nA7 Other alpha: Too short: -0.63\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nC2 Review me: -0.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1100,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 11/20\nA4 Mid: -2.00\nB1 Blank: -7.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "A6": 5
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1700,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 17/20\nA6 Repeat (x5): -2.50\nC2 Review me: -0.50"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": {
+    "points": "",
+    "note": "Too short"
+   },
+   "B3": true,
+   "C2": true,
+   "B2": 1
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1250,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "D2: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [
+    "B3",
+    "C2"
+   ],
+   "comment": "Score: 12.5/20\nB2 Wrong: -2.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nC2 Review me: -0.50\nD2 Other admin: Too short: -0.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A7": {
+    "points": "2.5",
+    "note": "See p. 3: unclear"
+   },
+   "A5": true,
+   "D1": 2,
+   "C1": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 0/20\nA5 High: -4.00\nA7 Other alpha: See p. 3: unclear: -2.50\nB1 Blank: -7.00\nC1 Gamma issue (x3): -4.50\nD1 Late (x2): -5.00\nScore cannot go below 0."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B1": true,
+   "A1": true,
+   "D1": 3,
+   "D2": {
+    "points": "1.25",
+    "note": "Missing part"
+   },
+   "B2": 1
+  },
+  "individual": {
+   "D2": {
+    "points": "0.75",
+    "note": ""
+   },
+   "A4": true,
+   "B1": true
+  },
+  "items": [
+   {
+    "points": "1.5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "4",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [
+    "B2 ignored: absorbed by B1.",
+    "D2 is already applied to the whole group, so the individual entry has no effect.",
+    "B1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 0/20\nA1 Big miss: -3.00\nB1 Blank: -7.00\nD1 Late (x3): -7.50\nD2 Other admin: Missing part: -1.25\nIndividual adjustments:\nA4 Mid: -2.00\nLate submission (2 days): -1.50\nResubmission: -4.00\nScore cannot go below 0.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B2": 4,
+   "D1": 5
+  },
+  "individual": {
+   "A7": {
+    "points": "1.75",
+    "note": "Missing part"
+   },
+   "D1": 3
+  },
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 125,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D1: 8 occurrences entered, limited to 4.",
+    "D1: the individual count adds nothing because the code's limit is already reached."
+   ],
+   "flags": [],
+   "comment": "Score: 1.25/20\nB2 Wrong (x4): -8.00\nBeta: deductions capped at 7.00.\nD1 Late (x4): -10.00\nIndividual adjustments:\nA7 Other alpha: Missing part: -1.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 1725,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 17.25/20\nAdjustments:\nWrong file: -2.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B1": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 13/20\nB1 Blank: -7.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B1": true,
+   "A3": true,
+   "B2": 2
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "1.25",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 775,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B2 ignored: absorbed by B1."
+   ],
+   "flags": [],
+   "comment": "Score: 7.75/20\nA3 Low: -1.00\nB1 Blank: -7.00\nAdjustments:\nLate submission (2 days): -3.00\nLate submission (2 days): -1.25\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B3": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 925,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "B3"
+   ],
+   "comment": "Score: 9.25/20\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nIndividual adjustments:\nWrong file: -3.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A4": true,
+   "C1": 2,
+   "D1": 3,
+   "D2": {
+    "points": "1.25",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "2.5",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 25,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 0.25/20\nA4 Mid: -2.00\nC1 Gamma issue (x2): -3.00\nD1 Late (x3): -7.50\nD2 Other admin: Too short: -1.25\nAdjustments:\nLate submission (2 days): -3.50\nLate submission (2 days): -2.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B4": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   },
+   "C2": true,
+   "B2": 3
+  },
+  "individual": {
+   "B4": {
+    "points": "",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1350,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: enter a point deduction."
+   ],
+   "warnings": [
+    "B4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 13.5/20\nB2 Wrong (x3): -6.00\nB4 Other beta: See p. 3: unclear: -0.00\nC2 Review me: -0.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1500,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 15/20\nAdjustments:\nLate submission (2 days): -5.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B4": {
+    "points": "2.25",
+    "note": ""
+   },
+   "A6": 4,
+   "B2": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1050,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "B4: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 10.5/20\nA6 Repeat (x4): -2.50\nB2 Wrong (x3): -6.00\nB4 Other beta: -2.25\nBeta: deductions capped at 7.00.\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": 4,
+   "C2": true,
+   "B1": true,
+   "B4": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   },
+   "A3": true,
+   "A5": true
+  },
+  "individual": {
+   "B2": 4,
+   "C1": 4
+  },
+  "items": [
+   {
+    "points": "1",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 200,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [
+    "B2 ignored: absorbed by B1."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 2/20\nA3 Low: -1.00\nA5 High: -4.00\nB1 Blank: -7.00\nB4 Other beta: See p. 3: unclear: -1.50\nBeta: deductions capped at 7.00.\nC1 Gamma issue (x4): -6.00\nC2 Review me: -0.50\nGamma: deductions capped at 5.00.\nIndividual adjustments:\nC1 Gamma issue (x4): -6.00\nResubmission: -1.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A3": true,
+   "D1": 5,
+   "C2": true,
+   "D2": {
+    "points": "2.75",
+    "note": "Too short"
+   },
+   "B3": true
+  },
+  "individual": {
+   "A3": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 0,
+   "max_c": 2000,
+   "floored": true,
+   "errors": [],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4.",
+    "A3 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "B3",
+    "C2"
+   ],
+   "comment": "Score: 0/20\nA3 Low: -1.00\nB3 Unsafe: -3.00\nBeta: category score set to 0.\nC2 Review me: -0.50\nD1 Late (x4): -10.00\nD2 Other admin: Too short: -2.75\nScore cannot go below 0.\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C2": true,
+   "D1": 4,
+   "A3": true,
+   "B4": {
+    "points": "3",
+    "note": "Missing part"
+   },
+   "A4": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 350,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A3 and A4 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 3.5/20\nA3 Low: -1.00\nA4 Mid: -2.00\nB4 Other beta: Missing part: -3.00\nC2 Review me: -0.50\nD1 Late (x4): -10.00\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D1": 3,
+   "A1": true,
+   "A3": true
+  },
+  "individual": {
+   "A2": 2
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 950,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2 ignored: absorbed by A1.",
+    "A3 ignored: absorbed by A1."
+   ],
+   "flags": [],
+   "comment": "Score: 9.5/20\nA1 Big miss: -3.00\nD1 Late (x3): -7.50\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 2000,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 20/20\nNo deficiencies noted.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D1": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1250,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 12.5/20\nD1 Late (x3): -7.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A5": true,
+   "A2": 2,
+   "A1": true,
+   "D1": 4
+  },
+  "individual": {
+   "A1": true,
+   "A5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 300,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2 ignored: absorbed by A1.",
+    "A1 is already applied to the whole group, so the individual entry has no effect.",
+    "A5 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 3/20\nA1 Big miss: -3.00\nA5 High: -4.00\nD1 Late (x4): -10.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A5": true,
+   "C2": true,
+   "A4": true,
+   "B4": {
+    "points": "1.75",
+    "note": "See p. 3: unclear"
+   },
+   "B2": 4
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 750,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A4 and A5 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 7.5/20\nA4 Mid: -2.00\nA5 High: -4.00\nAlpha two deductions capped at 5.00.\nB2 Wrong (x4): -8.00\nB4 Other beta: See p. 3: unclear: -1.75\nBeta: deductions capped at 7.00.\nC2 Review me: -0.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": 3
+  },
+  "individual": {
+   "A7": {
+    "points": "0.25",
+    "note": "Missing part"
+   },
+   "C2": true,
+   "C1": 3
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 1475,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: deduction 0.25 is below the 0.50 minimum."
+   ],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 14.75/20\nC1 Gamma issue (x3): -4.50\nGamma: deductions capped at 5.00.\nIndividual adjustments:\nA7 Other alpha: Missing part: -0.25\nC1 Gamma issue (x3): -4.50\nC2 Review me: -0.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "A7": {
+    "points": "0.626",
+    "note": "Too short"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 1837,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 18.37/20\nA3 Low: -1.00\nA7 Other alpha: Too short: -0.63\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A3": true,
+   "D1": 5,
+   "C2": true,
+   "A7": {
+    "points": "",
+    "note": "Missing part"
+   },
+   "C1": 3
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 400,
+   "max_c": 2000,
+   "floored": false,
+   "errors": [
+    "A7: enter a point deduction."
+   ],
+   "warnings": [
+    "D1: 5 occurrences entered, limited to 4."
+   ],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 4/20\nA3 Low: -1.00\nA7 Other alpha: Missing part: -0.00\nC1 Gamma issue (x3): -4.50\nC2 Review me: -0.50\nD1 Late (x4): -10.00"
+  }
+ }
+]

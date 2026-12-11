@@ -1,0 +1,1386 @@
+{
+  "schemaVersion": 1,
+  "rubricId": "AI105-AY27-1-strategic-proposal",
+  "title": "AI105 Strategic Proposal",
+  "totalPoints": 75,
+  "deductionRules": {
+    "minimum": 0.5,
+    "increment": 0.25
+  },
+  "categories": [
+    {
+      "id": "A",
+      "name": "Part A: Vision & Branding",
+      "cap": 15,
+      "subcaps": [
+        {
+          "id": "intro",
+          "name": "Introduction",
+          "cap": 2
+        },
+        {
+          "id": "theme",
+          "name": "On topic to drone, robotics, autonomy theme",
+          "cap": 4
+        },
+        {
+          "id": "compelling",
+          "name": "Compelling",
+          "cap": 3
+        },
+        {
+          "id": "rivalry",
+          "name": "Explicitly connected to Army-Navy rivalry",
+          "cap": 1
+        },
+        {
+          "id": "brand_relevance",
+          "name": "Branding relevance",
+          "cap": 2
+        },
+        {
+          "id": "brand_quality",
+          "name": "Branding quality",
+          "cap": 1
+        },
+        {
+          "id": "brand_accuracy",
+          "name": "Branding accuracy",
+          "cap": 1
+        },
+        {
+          "id": "brand_usability",
+          "name": "Branding usability",
+          "cap": 1
+        },
+        {
+          "id": "misc",
+          "name": "Miscellaneous",
+          "cap": 15
+        }
+      ],
+      "exclusive": [
+        [
+          "A1",
+          "A2"
+        ],
+        [
+          "A3",
+          "A4"
+        ],
+        [
+          "A5",
+          "A6"
+        ],
+        [
+          "A8",
+          "A9"
+        ],
+        [
+          "A10",
+          "A11"
+        ],
+        [
+          "A12",
+          "A13"
+        ],
+        [
+          "A14",
+          "A15"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "A1",
+          "name": "Introduction — partial deduction",
+          "sub": "intro",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The introduction is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A2",
+          "name": "Introduction — full deduction",
+          "sub": "intro",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "The challenge and its vision are not introduced."
+        },
+        {
+          "code": "A3",
+          "name": "On topic to drone, robotics, autonomy theme — partial deduction",
+          "sub": "theme",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The on topic to drone, robotics, autonomy theme is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A4",
+          "name": "On topic to drone, robotics, autonomy theme — full deduction",
+          "sub": "theme",
+          "deduction": 4,
+          "mode": "once",
+          "desc": "The vision does not address the drone, robotics, and autonomy theme."
+        },
+        {
+          "code": "A5",
+          "name": "Compelling — partial deduction",
+          "sub": "compelling",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The compelling is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A6",
+          "name": "Compelling — full deduction",
+          "sub": "compelling",
+          "deduction": 3,
+          "mode": "once",
+          "desc": "The vision offers no compelling reason to pursue the proposed challenge."
+        },
+        {
+          "code": "A7",
+          "name": "Explicitly connected to Army-Navy rivalry — full deduction",
+          "sub": "rivalry",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The vision does not explicitly connect the challenge to the Army-Navy rivalry."
+        },
+        {
+          "code": "A8",
+          "name": "Branding relevance — partial deduction",
+          "sub": "brand_relevance",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The branding relevance is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A9",
+          "name": "Branding relevance — full deduction",
+          "sub": "brand_relevance",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "The branding has no meaningful relevance to the proposed challenge."
+        },
+        {
+          "code": "A10",
+          "name": "Branding quality — partial deduction",
+          "sub": "brand_quality",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The branding quality is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A11",
+          "name": "Branding quality — full deduction",
+          "sub": "brand_quality",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The branding is absent or its quality is inadequate."
+        },
+        {
+          "code": "A12",
+          "name": "Branding accuracy — partial deduction",
+          "sub": "brand_accuracy",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The branding accuracy is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A13",
+          "name": "Branding accuracy — full deduction",
+          "sub": "brand_accuracy",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The branding is absent or materially inaccurate."
+        },
+        {
+          "code": "A14",
+          "name": "Branding usability — partial deduction",
+          "sub": "brand_usability",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The branding usability is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "A15",
+          "name": "Branding usability — full deduction",
+          "sub": "brand_usability",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The branding is absent or unusable."
+        },
+        {
+          "code": "A16",
+          "name": "Vision not introduced first",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "The vision is not introduced first. Binary ordering requirement; no partial variant."
+        },
+        {
+          "code": "A17",
+          "name": "Part A catchall — miscellaneous issue",
+          "sub": "misc",
+          "mode": "custom",
+          "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+          "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies.",
+          "requiresDeduction": true,
+          "requiresComment": true
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Part B: Competition Events",
+      "cap": 20,
+      "subcaps": [
+        {
+          "id": "e1_objective",
+          "name": "Event 1: Objective",
+          "cap": 1
+        },
+        {
+          "id": "e1_tech",
+          "name": "Event 1: Tech involved",
+          "cap": 1
+        },
+        {
+          "id": "e1_scoring",
+          "name": "Event 1: Scoring",
+          "cap": 1
+        },
+        {
+          "id": "e1_visual",
+          "name": "Event 1: Visualization",
+          "cap": 1
+        },
+        {
+          "id": "e1_quality",
+          "name": "Event 1: Event quality",
+          "cap": 1
+        },
+        {
+          "id": "e2_objective",
+          "name": "Event 2: Objective",
+          "cap": 1
+        },
+        {
+          "id": "e2_tech",
+          "name": "Event 2: Tech involved",
+          "cap": 1
+        },
+        {
+          "id": "e2_scoring",
+          "name": "Event 2: Scoring",
+          "cap": 1
+        },
+        {
+          "id": "e2_visual",
+          "name": "Event 2: Visualization",
+          "cap": 1
+        },
+        {
+          "id": "e2_quality",
+          "name": "Event 2: Event quality",
+          "cap": 1
+        },
+        {
+          "id": "e3_objective",
+          "name": "Event 3: Objective",
+          "cap": 1
+        },
+        {
+          "id": "e3_tech",
+          "name": "Event 3: Tech involved",
+          "cap": 1
+        },
+        {
+          "id": "e3_scoring",
+          "name": "Event 3: Scoring",
+          "cap": 1
+        },
+        {
+          "id": "e3_visual",
+          "name": "Event 3: Visualization",
+          "cap": 1
+        },
+        {
+          "id": "e3_quality",
+          "name": "Event 3: Event quality",
+          "cap": 1
+        },
+        {
+          "id": "e4_objective",
+          "name": "Event 4: Objective",
+          "cap": 1
+        },
+        {
+          "id": "e4_tech",
+          "name": "Event 4: Tech involved",
+          "cap": 1
+        },
+        {
+          "id": "e4_scoring",
+          "name": "Event 4: Scoring",
+          "cap": 1
+        },
+        {
+          "id": "e4_visual",
+          "name": "Event 4: Visualization",
+          "cap": 1
+        },
+        {
+          "id": "e4_quality",
+          "name": "Event 4: Event quality",
+          "cap": 1
+        },
+        {
+          "id": "misc",
+          "name": "Miscellaneous",
+          "cap": 20
+        }
+      ],
+      "exclusive": [
+        [
+          "B1",
+          "B2"
+        ],
+        [
+          "B3",
+          "B4"
+        ],
+        [
+          "B5",
+          "B6"
+        ],
+        [
+          "B7",
+          "B8"
+        ],
+        [
+          "B9",
+          "B10"
+        ],
+        [
+          "B11",
+          "B12"
+        ],
+        [
+          "B13",
+          "B14"
+        ],
+        [
+          "B15",
+          "B16"
+        ],
+        [
+          "B17",
+          "B18"
+        ],
+        [
+          "B19",
+          "B20"
+        ],
+        [
+          "B21",
+          "B22"
+        ],
+        [
+          "B23",
+          "B24"
+        ],
+        [
+          "B25",
+          "B26"
+        ],
+        [
+          "B27",
+          "B28"
+        ],
+        [
+          "B29",
+          "B30"
+        ],
+        [
+          "B31",
+          "B32"
+        ],
+        [
+          "B33",
+          "B34"
+        ],
+        [
+          "B35",
+          "B36"
+        ],
+        [
+          "B37",
+          "B38"
+        ],
+        [
+          "B39",
+          "B40"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "B1",
+          "name": "Event 1: Objective — partial deduction",
+          "sub": "e1_objective",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The objective is stated but unclear or incomplete."
+        },
+        {
+          "code": "B2",
+          "name": "Event 1: Objective — full deduction",
+          "sub": "e1_objective",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event objective is absent or cannot be understood."
+        },
+        {
+          "code": "B3",
+          "name": "Event 1: Tech involved — partial deduction",
+          "sub": "e1_tech",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "Technologies are identified but their role is unclear or incomplete."
+        },
+        {
+          "code": "B4",
+          "name": "Event 1: Tech involved — full deduction",
+          "sub": "e1_tech",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The technologies involved are not identified or are materially incorrect."
+        },
+        {
+          "code": "B5",
+          "name": "Event 1: Scoring — partial deduction",
+          "sub": "e1_scoring",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event scoring method is present but incompletely explained."
+        },
+        {
+          "code": "B6",
+          "name": "Event 1: Scoring — full deduction",
+          "sub": "e1_scoring",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event scoring method is absent or unusable."
+        },
+        {
+          "code": "B7",
+          "name": "Event 1: Visualization — partial deduction",
+          "sub": "e1_visual",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The visualization communicates the event only partially or unclearly."
+        },
+        {
+          "code": "B8",
+          "name": "Event 1: Visualization — full deduction",
+          "sub": "e1_visual",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event visualization is absent or fails to communicate the event."
+        },
+        {
+          "code": "B9",
+          "name": "Event 1: Event quality — partial deduction",
+          "sub": "e1_quality",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event concept is developed but has identifiable weaknesses."
+        },
+        {
+          "code": "B10",
+          "name": "Event 1: Event quality — full deduction",
+          "sub": "e1_quality",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event concept is undeveloped or ineffective."
+        },
+        {
+          "code": "B11",
+          "name": "Event 2: Objective — partial deduction",
+          "sub": "e2_objective",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The objective is stated but unclear or incomplete."
+        },
+        {
+          "code": "B12",
+          "name": "Event 2: Objective — full deduction",
+          "sub": "e2_objective",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event objective is absent or cannot be understood."
+        },
+        {
+          "code": "B13",
+          "name": "Event 2: Tech involved — partial deduction",
+          "sub": "e2_tech",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "Technologies are identified but their role is unclear or incomplete."
+        },
+        {
+          "code": "B14",
+          "name": "Event 2: Tech involved — full deduction",
+          "sub": "e2_tech",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The technologies involved are not identified or are materially incorrect."
+        },
+        {
+          "code": "B15",
+          "name": "Event 2: Scoring — partial deduction",
+          "sub": "e2_scoring",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event scoring method is present but incompletely explained."
+        },
+        {
+          "code": "B16",
+          "name": "Event 2: Scoring — full deduction",
+          "sub": "e2_scoring",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event scoring method is absent or unusable."
+        },
+        {
+          "code": "B17",
+          "name": "Event 2: Visualization — partial deduction",
+          "sub": "e2_visual",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The visualization communicates the event only partially or unclearly."
+        },
+        {
+          "code": "B18",
+          "name": "Event 2: Visualization — full deduction",
+          "sub": "e2_visual",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event visualization is absent or fails to communicate the event."
+        },
+        {
+          "code": "B19",
+          "name": "Event 2: Event quality — partial deduction",
+          "sub": "e2_quality",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event concept is developed but has identifiable weaknesses."
+        },
+        {
+          "code": "B20",
+          "name": "Event 2: Event quality — full deduction",
+          "sub": "e2_quality",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event concept is undeveloped or ineffective."
+        },
+        {
+          "code": "B21",
+          "name": "Event 3: Objective — partial deduction",
+          "sub": "e3_objective",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The objective is stated but unclear or incomplete."
+        },
+        {
+          "code": "B22",
+          "name": "Event 3: Objective — full deduction",
+          "sub": "e3_objective",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event objective is absent or cannot be understood."
+        },
+        {
+          "code": "B23",
+          "name": "Event 3: Tech involved — partial deduction",
+          "sub": "e3_tech",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "Technologies are identified but their role is unclear or incomplete."
+        },
+        {
+          "code": "B24",
+          "name": "Event 3: Tech involved — full deduction",
+          "sub": "e3_tech",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The technologies involved are not identified or are materially incorrect."
+        },
+        {
+          "code": "B25",
+          "name": "Event 3: Scoring — partial deduction",
+          "sub": "e3_scoring",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event scoring method is present but incompletely explained."
+        },
+        {
+          "code": "B26",
+          "name": "Event 3: Scoring — full deduction",
+          "sub": "e3_scoring",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event scoring method is absent or unusable."
+        },
+        {
+          "code": "B27",
+          "name": "Event 3: Visualization — partial deduction",
+          "sub": "e3_visual",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The visualization communicates the event only partially or unclearly."
+        },
+        {
+          "code": "B28",
+          "name": "Event 3: Visualization — full deduction",
+          "sub": "e3_visual",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event visualization is absent or fails to communicate the event."
+        },
+        {
+          "code": "B29",
+          "name": "Event 3: Event quality — partial deduction",
+          "sub": "e3_quality",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event concept is developed but has identifiable weaknesses."
+        },
+        {
+          "code": "B30",
+          "name": "Event 3: Event quality — full deduction",
+          "sub": "e3_quality",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event concept is undeveloped or ineffective."
+        },
+        {
+          "code": "B31",
+          "name": "Event 4: Objective — partial deduction",
+          "sub": "e4_objective",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The objective is stated but unclear or incomplete."
+        },
+        {
+          "code": "B32",
+          "name": "Event 4: Objective — full deduction",
+          "sub": "e4_objective",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event objective is absent or cannot be understood."
+        },
+        {
+          "code": "B33",
+          "name": "Event 4: Tech involved — partial deduction",
+          "sub": "e4_tech",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "Technologies are identified but their role is unclear or incomplete."
+        },
+        {
+          "code": "B34",
+          "name": "Event 4: Tech involved — full deduction",
+          "sub": "e4_tech",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The technologies involved are not identified or are materially incorrect."
+        },
+        {
+          "code": "B35",
+          "name": "Event 4: Scoring — partial deduction",
+          "sub": "e4_scoring",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event scoring method is present but incompletely explained."
+        },
+        {
+          "code": "B36",
+          "name": "Event 4: Scoring — full deduction",
+          "sub": "e4_scoring",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event scoring method is absent or unusable."
+        },
+        {
+          "code": "B37",
+          "name": "Event 4: Visualization — partial deduction",
+          "sub": "e4_visual",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The visualization communicates the event only partially or unclearly."
+        },
+        {
+          "code": "B38",
+          "name": "Event 4: Visualization — full deduction",
+          "sub": "e4_visual",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event visualization is absent or fails to communicate the event."
+        },
+        {
+          "code": "B39",
+          "name": "Event 4: Event quality — partial deduction",
+          "sub": "e4_quality",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The event concept is developed but has identifiable weaknesses."
+        },
+        {
+          "code": "B40",
+          "name": "Event 4: Event quality — full deduction",
+          "sub": "e4_quality",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The event concept is undeveloped or ineffective."
+        },
+        {
+          "code": "B41",
+          "name": "Fewer than two events involve drones/robots",
+          "deduction": 3.75,
+          "mode": "once",
+          "desc": "Fewer than two events involve drones or robots. Binary threshold; no partial variant."
+        },
+        {
+          "code": "B42",
+          "name": "Events have significant overlap",
+          "deduction": 3,
+          "mode": "once",
+          "desc": "Events have significant overlap. Apply the existing significant-overlap threshold; no partial variant."
+        },
+        {
+          "code": "B43",
+          "name": "Part B catchall — miscellaneous issue",
+          "sub": "misc",
+          "mode": "custom",
+          "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+          "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies.",
+          "requiresDeduction": true,
+          "requiresComment": true
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Part C: Execution & Logistics",
+      "cap": 15,
+      "subcaps": [
+        {
+          "id": "mapping",
+          "name": "Explicit event-to-site mapping",
+          "cap": 1
+        },
+        {
+          "id": "sites",
+          "name": "Site justifications",
+          "cap": 2.5
+        },
+        {
+          "id": "sitevisual",
+          "name": "Visualizations tied to sites",
+          "cap": 1.5
+        },
+        {
+          "id": "audience",
+          "name": "Audience considerations",
+          "cap": 2.5
+        },
+        {
+          "id": "map",
+          "name": "Macro visualization/map",
+          "cap": 1.5
+        },
+        {
+          "id": "planning",
+          "name": "Planning considerations: best three, 2 points each",
+          "cap": 6
+        },
+        {
+          "id": "misc",
+          "name": "Miscellaneous",
+          "cap": 15
+        }
+      ],
+      "exclusive": [
+        [
+          "C1",
+          "C2"
+        ],
+        [
+          "C3",
+          "C4"
+        ],
+        [
+          "C5",
+          "C6"
+        ],
+        [
+          "C7",
+          "C8"
+        ],
+        [
+          "C9",
+          "C10"
+        ],
+        [
+          "C11",
+          "C12"
+        ],
+        [
+          "C13",
+          "C14"
+        ],
+        [
+          "C15",
+          "C16"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "C1",
+          "name": "Explicit event-to-site mapping — partial deduction",
+          "sub": "mapping",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The explicit event-to-site mapping is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "C2",
+          "name": "Explicit event-to-site mapping — full deduction",
+          "sub": "mapping",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "No usable event-to-site mapping is provided."
+        },
+        {
+          "code": "C3",
+          "name": "Site justifications — partial deduction",
+          "sub": "sites",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The site justifications is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "C4",
+          "name": "Site justifications — full deduction",
+          "sub": "sites",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "Site choices are not justified."
+        },
+        {
+          "code": "C5",
+          "name": "Visualizations tied to sites — partial deduction",
+          "sub": "sitevisual",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The visualizations tied to sites is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "C6",
+          "name": "Visualizations tied to sites — full deduction",
+          "sub": "sitevisual",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "Visualizations are not tied to the selected sites."
+        },
+        {
+          "code": "C7",
+          "name": "Audience considerations — partial deduction",
+          "sub": "audience",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The audience considerations is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "C8",
+          "name": "Audience considerations — full deduction",
+          "sub": "audience",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "Audience considerations are absent or inadequate."
+        },
+        {
+          "code": "C9",
+          "name": "Macro visualization/map — partial deduction",
+          "sub": "map",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The macro visualization/map is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "C10",
+          "name": "Macro visualization/map — full deduction",
+          "sub": "map",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "A usable macro visualization or map is absent."
+        },
+        {
+          "code": "C11",
+          "name": "Planning consideration 1 — partial deduction",
+          "sub": "planning",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The selected planning consideration is addressed but incompletely developed.",
+          "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+        },
+        {
+          "code": "C12",
+          "name": "Planning consideration 1 — full deduction",
+          "sub": "planning",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "No additional adequately addressed planning consideration fills this slot.",
+          "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+        },
+        {
+          "code": "C13",
+          "name": "Planning consideration 2 — partial deduction",
+          "sub": "planning",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The selected planning consideration is addressed but incompletely developed.",
+          "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+        },
+        {
+          "code": "C14",
+          "name": "Planning consideration 2 — full deduction",
+          "sub": "planning",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "No additional adequately addressed planning consideration fills this slot.",
+          "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+        },
+        {
+          "code": "C15",
+          "name": "Planning consideration 3 — partial deduction",
+          "sub": "planning",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The selected planning consideration is addressed but incompletely developed.",
+          "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+        },
+        {
+          "code": "C16",
+          "name": "Planning consideration 3 — full deduction",
+          "sub": "planning",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "No additional adequately addressed planning consideration fills this slot.",
+          "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+        },
+        {
+          "code": "C17",
+          "name": "Part C catchall — miscellaneous issue",
+          "sub": "misc",
+          "mode": "custom",
+          "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+          "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies.",
+          "requiresDeduction": true,
+          "requiresComment": true
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Part D: Fairness & Impacts",
+      "cap": 10,
+      "subcaps": [
+        {
+          "id": "matrix",
+          "name": "Fairness matrix/chart",
+          "cap": 2
+        },
+        {
+          "id": "relevance",
+          "name": "Addresses operational requirements/relevance",
+          "cap": 2
+        },
+        {
+          "id": "justification",
+          "name": "Justification",
+          "cap": 5
+        },
+        {
+          "id": "overall",
+          "name": "Overall scoring",
+          "cap": 1
+        },
+        {
+          "id": "misc",
+          "name": "Miscellaneous",
+          "cap": 10
+        }
+      ],
+      "exclusive": [
+        [
+          "D1",
+          "D2"
+        ],
+        [
+          "D3",
+          "D4"
+        ],
+        [
+          "D5",
+          "D6"
+        ],
+        [
+          "D7",
+          "D8"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "D1",
+          "name": "Fairness matrix/chart — partial deduction",
+          "sub": "matrix",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The fairness matrix/chart is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "D2",
+          "name": "Fairness matrix/chart — full deduction",
+          "sub": "matrix",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "The fairness matrix or chart is absent or unusable."
+        },
+        {
+          "code": "D3",
+          "name": "Addresses operational requirements/relevance — partial deduction",
+          "sub": "relevance",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The addresses operational requirements/relevance is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "D4",
+          "name": "Addresses operational requirements/relevance — full deduction",
+          "sub": "relevance",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "Operational requirements and relevance are not meaningfully addressed."
+        },
+        {
+          "code": "D5",
+          "name": "Justification — partial deduction",
+          "sub": "justification",
+          "deduction": 2.25,
+          "mode": "once",
+          "desc": "The justification is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "D6",
+          "name": "Justification — full deduction",
+          "sub": "justification",
+          "deduction": 5,
+          "mode": "once",
+          "desc": "The fairness justification is absent or fails to support the proposed competition."
+        },
+        {
+          "code": "D7",
+          "name": "Overall scoring — partial deduction",
+          "sub": "overall",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "An overall scoring method is present but incompletely or unclearly explained."
+        },
+        {
+          "code": "D8",
+          "name": "Overall scoring — full deduction",
+          "sub": "overall",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "No usable method combines the four event results to determine the overall winner."
+        },
+        {
+          "code": "D9",
+          "name": "Part D catchall — miscellaneous issue",
+          "sub": "misc",
+          "mode": "custom",
+          "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+          "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies.",
+          "requiresDeduction": true,
+          "requiresComment": true
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Part E: Professionalism",
+      "cap": 15,
+      "subcaps": [
+        {
+          "id": "verbal",
+          "name": "Verbal briefing",
+          "cap": 7
+        },
+        {
+          "id": "uniform_choice",
+          "name": "Uniform choice",
+          "cap": 1
+        },
+        {
+          "id": "uniform_appearance",
+          "name": "Uniform appearance",
+          "cap": 1
+        },
+        {
+          "id": "background",
+          "name": "Location/background appropriate",
+          "cap": 1
+        },
+        {
+          "id": "audio",
+          "name": "Level & appropriate volume audio",
+          "cap": 2
+        },
+        {
+          "id": "video",
+          "name": "Video quality & shot transitions",
+          "cap": 3
+        },
+        {
+          "id": "misc",
+          "name": "Miscellaneous",
+          "cap": 15
+        }
+      ],
+      "exclusive": [
+        [
+          "E1",
+          "E2"
+        ],
+        [
+          "E3",
+          "E4"
+        ],
+        [
+          "E5",
+          "E6"
+        ],
+        [
+          "E7",
+          "E8"
+        ],
+        [
+          "E9",
+          "E10"
+        ],
+        [
+          "E11",
+          "E12"
+        ],
+        [
+          "E17",
+          "E18"
+        ],
+        [
+          "E19",
+          "E20"
+        ],
+        [
+          "E21",
+          "E22"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "E1",
+          "name": "Verbal briefing — partial deduction",
+          "sub": "verbal",
+          "deduction": 3,
+          "mode": "once",
+          "desc": "Briefing delivery has material but limited weaknesses in cadence, verbiage, confidence/comfort with material, eye contact/orientation, filler habits, or usage of briefing tools."
+        },
+        {
+          "code": "E2",
+          "name": "Verbal briefing — full deduction",
+          "sub": "verbal",
+          "deduction": 7,
+          "mode": "once",
+          "desc": "The verbal briefing is absent or consistently ineffective."
+        },
+        {
+          "code": "E3",
+          "name": "Uniform choice — partial deduction",
+          "sub": "uniform_choice",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The uniform choice is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "E4",
+          "name": "Uniform choice — full deduction",
+          "sub": "uniform_choice",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "Uniform choice is inappropriate."
+        },
+        {
+          "code": "E5",
+          "name": "Uniform appearance — partial deduction",
+          "sub": "uniform_appearance",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The uniform appearance is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "E6",
+          "name": "Uniform appearance — full deduction",
+          "sub": "uniform_appearance",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "Uniform appearance is unprofessional."
+        },
+        {
+          "code": "E7",
+          "name": "Location/background appropriate — partial deduction",
+          "sub": "background",
+          "deduction": 0.5,
+          "mode": "once",
+          "desc": "The location/background appropriate is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "E8",
+          "name": "Location/background appropriate — full deduction",
+          "sub": "background",
+          "deduction": 1,
+          "mode": "once",
+          "desc": "The recording location or background is inappropriate."
+        },
+        {
+          "code": "E9",
+          "name": "Level & appropriate volume audio — partial deduction",
+          "sub": "audio",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The level & appropriate volume audio is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "E10",
+          "name": "Level & appropriate volume audio — full deduction",
+          "sub": "audio",
+          "deduction": 2,
+          "mode": "once",
+          "desc": "Audio levels or volume prevent effective understanding."
+        },
+        {
+          "code": "E11",
+          "name": "Video quality & shot transitions — partial deduction",
+          "sub": "video",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The video quality & shot transitions is present but incomplete, unclear, or inconsistently effective."
+        },
+        {
+          "code": "E12",
+          "name": "Video quality & shot transitions — full deduction",
+          "sub": "video",
+          "deduction": 3,
+          "mode": "once",
+          "desc": "Video quality and shot transitions substantially undermine the presentation."
+        },
+        {
+          "code": "E13",
+          "name": "ZIP filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The filename does not follow LastName1-LastName2-Proposal.zip. Assessed on individual partners; binary requirement, no partial variant."
+        },
+        {
+          "code": "E14",
+          "name": "MP4 filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The filename does not follow LastName1-LastName2-StratProp.mp4. Assessed on individual partners; binary requirement, no partial variant."
+        },
+        {
+          "code": "E15",
+          "name": "PDF filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The filename does not follow LastName1-LastName2-StratProp.pdf. Assessed on individual partners; binary requirement, no partial variant."
+        },
+        {
+          "code": "E16",
+          "name": "DOCX filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The filename does not follow LastName1-StratProp.docx. Assessed on individual partners; binary requirement, no partial variant."
+        },
+        {
+          "code": "E17",
+          "name": "Video length — partial deduction",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The video is more than 30 and at most 60 seconds outside the 4–5 minute interval. Deviation is measured from the nearest boundary; deviations of at most 30 seconds receive no deduction."
+        },
+        {
+          "code": "E18",
+          "name": "Video length — full deduction",
+          "deduction": 3.75,
+          "mode": "once",
+          "desc": "The video is more than 60 seconds outside the 4–5 minute interval."
+        },
+        {
+          "code": "E19",
+          "name": "Presenter 1 on camera — partial deduction",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "On-camera presentation falls more than 2 and at most 5 seconds short of 15 seconds. A shortfall of at most 2 seconds receives no deduction."
+        },
+        {
+          "code": "E20",
+          "name": "Presenter 1 on camera — full deduction",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "On-camera presentation falls more than 5 seconds short of 15 seconds."
+        },
+        {
+          "code": "E21",
+          "name": "Presenter 2 on camera — partial deduction",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "On-camera presentation falls more than 2 and at most 5 seconds short of 15 seconds. A shortfall of at most 2 seconds receives no deduction."
+        },
+        {
+          "code": "E22",
+          "name": "Presenter 2 on camera — full deduction",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "On-camera presentation falls more than 5 seconds short of 15 seconds."
+        },
+        {
+          "code": "E23",
+          "name": "Cover page & documentation errors",
+          "deduction": 0.75,
+          "mode": "per",
+          "desc": "A cover page or documentation error is present. Apply per distinct error; the draft provides no partial tier."
+        },
+        {
+          "code": "E24",
+          "name": "Part E catchall — miscellaneous issue",
+          "sub": "misc",
+          "mode": "custom",
+          "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+          "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies.",
+          "requiresDeduction": true,
+          "requiresComment": true
+        }
+      ]
+    }
+  ]
+}

@@ -19,7 +19,7 @@ import argparse
 import sys
 import textwrap
 
-from painter.cli import commands, exit_codes, quiz_drafts
+from painter.cli import commands, exit_codes, quiz_drafts, rubrics
 from painter.config import DEFAULT_WORKERS, MAX_WORKERS, default_browser_profile
 
 
@@ -110,6 +110,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_organize(subs)
     _add_grades(subs)
     _add_quiz(subs)
+    _add_rubric(subs)
     return parser
 
 
@@ -319,3 +320,16 @@ def _add_quiz_drafts(qsubs) -> None:
     p = _command(qsubs, "show", quiz_drafts.quiz_show, "a draft at a glance",
                  "Show a draft's settings and one line per question.")
     p.add_argument("path", metavar="DRAFT", help="a draft folder or its quiz.json")
+
+
+def _add_rubric(subs) -> None:
+    """Rubric files for grading with a rubric; offline, so the Canvas options are unused."""
+    rubric = subs.add_parser("rubric", help="check rubric files",
+                             description="Rubric files for grading with a rubric. Offline.")
+    rsubs = rubric.add_subparsers(title="what", metavar="<what>")
+    rubric.set_defaults(run=None)
+    p = _command(rsubs, "check", rubrics.rubric_check, "check rubric files",
+                 "Check each rubric file (Painter's format or the browser grader's): what "
+                 "stops grading with it, and what is only worth knowing. Exit status 1 if "
+                 "anything stops grading.")
+    p.add_argument("paths", nargs="+", metavar="FILE", help="a rubric .json file")

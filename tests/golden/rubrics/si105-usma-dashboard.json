@@ -1,0 +1,638 @@
+{
+  "schemaVersion": 1,
+  "rubricId": "SI105-USMA-dashboard-50",
+  "title": "SI 105 USMA Dashboard",
+  "totalPoints": 50,
+  "deductionRules": {
+    "minimum": 0.25,
+    "increment": 0.25
+  },
+  "notes": [
+    "Full and partial alternatives are mutually exclusive. Do not double-deduct a single underlying error.",
+    "Minor table/chart codes require a distinct issue not covered by another code.",
+    "G8 requires instructor-entered points and an explanatory comment. Miscellaneous penalties do not add points to the allocation."
+  ],
+  "codeMapping": {
+    "A1P": "A7",
+    "A2P": "A8",
+    "A3P": "A9",
+    "A4P": "A10",
+    "A5P": "A11",
+    "C1P": "C5",
+    "D1P": "D6",
+    "D2P": "D7",
+    "E2P": "E8",
+    "F2P": "F7"
+  },
+  "categories": [
+    {
+      "id": "A",
+      "name": "USCC_arms_room",
+      "cap": 10,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 10
+        }
+      ],
+      "exclusive": [
+        [
+          "A1",
+          "A7"
+        ],
+        [
+          "A2",
+          "A8"
+        ],
+        [
+          "A3",
+          "A9"
+        ],
+        [
+          "A4",
+          "A10"
+        ],
+        [
+          "A5",
+          "A11"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "A1",
+          "name": "1a — Inconsistent weapon systems",
+          "sub": "section",
+          "mode": "once",
+          "desc": "weapon_system still has substantial inconsistent values, such as m4, M-4, M4 with trailing spaces, or XM-7.",
+          "deduction": 3
+        },
+        {
+          "code": "A7",
+          "name": "1a — Inconsistent weapon systems: partial",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Only one or two inconsistent weapon-system variants were missed. Former code A1P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "A2",
+          "name": "1b — Weapon validation absent",
+          "sub": "section",
+          "mode": "once",
+          "desc": "No data validation on weapon_system.",
+          "deduction": 2
+        },
+        {
+          "code": "A8",
+          "name": "1b — Weapon validation: partial",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Validation exists but does not limit entries to exactly M4/M9/XM7 or covers only part of the column. Former code A2P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "A3",
+          "name": "1c — Company validation absent",
+          "sub": "section",
+          "mode": "once",
+          "desc": "No data validation on company_hand_receipt.",
+          "deduction": 2
+        },
+        {
+          "code": "A9",
+          "name": "1c — Company validation: partial",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Validation exists but allows invalid companies or covers only part of the column. Former code A3P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "A4",
+          "name": "1d — Duplicate highlighting incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Duplicate serial numbers are not highlighted, or highlighting is substantially incorrect.",
+          "deduction": 2
+        },
+        {
+          "code": "A10",
+          "name": "1d — Duplicate highlighting: partial",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Duplicate highlighting is mostly correct, but some occurrences are missed or highlighting is not light red. Former code A4P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "A5",
+          "name": "1d — Duplicate list missing or incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "No list of duplicate serial numbers beside the data, or the list is substantially incorrect.",
+          "deduction": 2
+        },
+        {
+          "code": "A11",
+          "name": "1d — Duplicate list: partial",
+          "sub": "section",
+          "mode": "once",
+          "desc": "A duplicate list is provided beside the data but has minor omissions or inaccuracies. Former code A5P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "A6",
+          "name": "Changes made outside existing worksheet",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Changes made on a copy or a new sheet instead of the existing worksheet.",
+          "deduction": 1
+        },
+        {
+          "code": "A12",
+          "name": "Data validation rules missing",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Missing data validation rules for both weapon type and company",
+          "deduction": 1.5
+        },
+        {
+          "code": "A13",
+          "name": "Weapon System column not cleaned",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Missing or incomplete data cleaning (M4/M9/XM7)",
+          "deduction": 2
+        },
+        {
+          "code": "A14",
+          "name": "Nomenclature column not cleaned",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Nomenclature options do not match weapon system type (M9 to Carbine)",
+          "deduction": 1
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Dynamic design & data handling",
+      "cap": 6,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 6
+        }
+      ],
+      "exclusive": [],
+      "codes": [
+        {
+          "code": "B1",
+          "name": "Dashboard does not update",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Values are typed in or pasted, so the dashboard will not update when the data changes.",
+          "deduction": 2.5
+        },
+        {
+          "code": "B2",
+          "name": "Green source tabs changed",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Green tabs were changed: sorted, edited, or given new columns or helper formulas.",
+          "deduction": 1.0
+        },
+        {
+          "code": "B3",
+          "name": "Calculations outside separate work areas",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Calculations are not in separate work areas, or they clutter the dashboard.",
+          "deduction": 1.0
+        },
+        {
+          "code": "B4",
+          "name": "Fixed ranges exclude new rows",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Formulas use fixed ranges, such as A2:A1187, that will not pick up added rows.",
+          "deduction": 1
+        },
+        {
+          "code": "B5",
+          "name": "Visible formula errors",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Formula errors show: #N/A, #DIV/0!, or #SPILL!.",
+          "deduction": 1
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Headcount table",
+      "cap": 4,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 4
+        }
+      ],
+      "exclusive": [
+        [
+          "C1",
+          "C5"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "C1",
+          "name": "Headcount substantially incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Counts are substantially wrong, for example counting course records instead of cadets.",
+          "deduction": 3
+        },
+        {
+          "code": "C5",
+          "name": "Headcount: minor count error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Counting method is generally correct, but a minor error affects one or a few counts. Former code C1P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "C2",
+          "name": "Company rows incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Companies are missing, there are extra or blank rows, or the order is illogical.",
+          "deduction": 1
+        },
+        {
+          "code": "C3",
+          "name": "Header missing or unclear",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Header missing or unclear.",
+          "deduction": 1
+        },
+        {
+          "code": "C4",
+          "name": "Other minor table error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Another minor table error not covered by C1–C3 or C5. Instructor identifies the specific issue; do not duplicate another deduction.",
+          "deduction": 1
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Average current grade table",
+      "cap": 8,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 8
+        }
+      ],
+      "exclusive": [
+        [
+          "D1",
+          "D6"
+        ],
+        [
+          "D2",
+          "D7"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "D1",
+          "name": "Grade calculation method incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Not figured as points earned divided by points possible for each cadet before averaging, for example averaging course percentages or summing raw points.",
+          "deduction": 4
+        },
+        {
+          "code": "D6",
+          "name": "Grade calculation: minor error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "The overall calculation approach is correct, but a minor calculation or reference error produces incorrect results. Former code D1P.",
+          "deduction": 2,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "D2",
+          "name": "Cohorts missing or misassigned",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Plebe, yearling, cow, or firstie missing, or matched to the wrong class year.",
+          "deduction": 2
+        },
+        {
+          "code": "D7",
+          "name": "Cohorts: minor error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Cohort coverage and class-year mapping are mostly correct, with a minor omission or assignment error. Former code D2P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "D3",
+          "name": "Percent formatting inconsistent",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Not a percent with a consistent number of decimals.",
+          "deduction": 1
+        },
+        {
+          "code": "D4",
+          "name": "Company rows missing or out of order",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Companies missing or out of order.",
+          "deduction": 1
+        },
+        {
+          "code": "D5",
+          "name": "Other minor table error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Another minor table error not covered by the other Category D codes. Instructor identifies the specific issue; do not duplicate another deduction.",
+          "deduction": 1
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Box-and-whisker chart",
+      "cap": 7,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 7
+        }
+      ],
+      "exclusive": [
+        [
+          "E2",
+          "E8"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "E1",
+          "name": "Wrong chart type",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Not a box-and-whisker chart.",
+          "deduction": 5
+        },
+        {
+          "code": "E2",
+          "name": "Incorrect source data",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Built from course records or company averages instead of the by-cadet list, or otherwise uses substantially incorrect source data.",
+          "deduction": 3
+        },
+        {
+          "code": "E8",
+          "name": "Source data: minor error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Uses the by-cadet list, but a minor source-data selection error affects the chart. Former code E2P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "E3",
+          "name": "Inner points not shown",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Inner points not shown, so individual cadets are not visible.",
+          "deduction": 2
+        },
+        {
+          "code": "E4",
+          "name": "Y-axis scale or format incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Not scaled to the data: left at 0–100% with wasted space, or not a percent.",
+          "deduction": 0.5
+        },
+        {
+          "code": "E5",
+          "name": "Company labels missing or wrong",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Company labels missing or wrong.",
+          "deduction": 1
+        },
+        {
+          "code": "E6",
+          "name": "Incorrect data shape",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Source data are arranged or assigned to series incorrectly, so company distributions are not represented correctly.",
+          "deduction": 2
+        },
+        {
+          "code": "E7",
+          "name": "Other minor chart error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Another minor chart error not covered by the other Category E codes. Instructor identifies the specific issue; do not duplicate another deduction.",
+          "deduction": 1
+        },
+        {
+          "code": "E9",
+          "name": "Incorrect data shape causes series mismatch",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Companies missing or out of order.",
+          "deduction": 1.5
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "name": "Stacked bar chart",
+      "cap": 6,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 6
+        }
+      ],
+      "exclusive": [
+        [
+          "F2",
+          "F7"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "F1",
+          "name": "Chart is not stacked",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Not stacked.",
+          "deduction": 3
+        },
+        {
+          "code": "F2",
+          "name": "Counts or activity types incorrect",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Counts are substantially wrong, or one of the four activity types is missing.",
+          "deduction": 2
+        },
+        {
+          "code": "F7",
+          "name": "Counts or categorization: minor error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Counts and activity categories are mostly correct, with a minor count or categorization error. Former code F2P.",
+          "deduction": 1,
+          "note": "Partial deduction; select instead of the corresponding full deduction."
+        },
+        {
+          "code": "F3",
+          "name": "Segment labels missing",
+          "sub": "section",
+          "mode": "once",
+          "desc": "No data labels on the segments.",
+          "deduction": 1
+        },
+        {
+          "code": "F4",
+          "name": "Colors or legend inadequate",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Colors are hard to tell apart, or the legend is missing.",
+          "deduction": 1
+        },
+        {
+          "code": "F5",
+          "name": "Chart not at bottom right",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Not in the bottom right.",
+          "deduction": 1
+        },
+        {
+          "code": "F6",
+          "name": "Other minor chart error",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Another minor chart error not covered by the other Category F codes. Instructor identifies the specific issue; do not duplicate another deduction.",
+          "deduction": 0.5
+        }
+      ]
+    },
+    {
+      "id": "G",
+      "name": "Layout, labeling & effectiveness",
+      "cap": 9,
+      "subcaps": [
+        {
+          "id": "section",
+          "name": "Section requirements",
+          "cap": 9
+        },
+        {
+          "id": "misc",
+          "name": "Miscellaneous",
+          "misc": true,
+          "cap": 9
+        }
+      ],
+      "exclusive": [],
+      "codes": [
+        {
+          "code": "G1",
+          "name": "Grade table lacks decision-support color",
+          "sub": "section",
+          "mode": "once",
+          "desc": "No color in the grade table, using conditional formatting, to flag cells of interest.",
+          "deduction": 0.25
+        },
+        {
+          "code": "G2",
+          "name": "Color choice ineffective",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Color does not help: a scale that washes out differences, red/green only, or no clear meaning.",
+          "deduction": 0.25
+        },
+        {
+          "code": "G3",
+          "name": "Dashboard not visible at 100% zoom",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Cannot see the whole dashboard at 100% zoom.",
+          "deduction": 0.5
+        },
+        {
+          "code": "G4",
+          "name": "Layout does not follow mockup",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Does not follow the mockup, or the visuals are not aligned.",
+          "deduction": 2.5
+        },
+        {
+          "code": "G5",
+          "name": "Missing or default titles",
+          "sub": "section",
+          "mode": "per",
+          "desc": "Titles missing or left as defaults, such as Chart Title, Row Labels, or Sum of…. Deduct once per affected title, up to two occurrences.",
+          "deduction": 1,
+          "maxCount": 2,
+          "maxPoints": 2
+        },
+        {
+          "code": "G6",
+          "name": "Inconsistent formatting or clutter",
+          "sub": "section",
+          "mode": "once",
+          "desc": "Inconsistent fonts, colors, or number formats; gridlines or clutter.",
+          "deduction": 1
+        },
+        {
+          "code": "G7",
+          "name": "Incorrect submission filename",
+          "sub": "section",
+          "mode": "once",
+          "desc": "File not named [Lastname]_USMA_Dashboard.xlsx.",
+          "deduction": 1
+        },
+        {
+          "code": "G8",
+          "name": "Miscellaneous issue",
+          "sub": "misc",
+          "mode": "custom",
+          "desc": "Another issue not covered by an existing code. Instructor must enter the deduction and a comment specifying the issue and justifying the amount. Do not duplicate another deduction; Category G cap applies.",
+          "note": "Required: instructor-entered deduction and explanatory comment. Maximum effective deduction: 9 points.",
+          "misc": true
+        }
+      ]
+    }
+  ]
+}

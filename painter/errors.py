@@ -46,6 +46,10 @@ class QuizFileError(InvalidInput):
     """A quiz.json that can't be read as a Painter quiz document."""
 
 
+class RubricFileError(InvalidInput):
+    """A rubric file that can't be read, or isn't a rubric at all."""
+
+
 class Cancelled(PainterError):
     """The front end asked the service to stop (Reporter.cancelled()).
 

@@ -1,0 +1,876 @@
+{
+  "schemaVersion": 1,
+  "rubricId": "AI105-AY27-1-digital-footprint",
+  "title": "AI105 Digital Footprint",
+  "totalPoints": 75,
+  "deductionRules": {
+    "minimum": 0.75,
+    "increment": 0.25
+  },
+  "categories": [
+    {
+      "id": "A",
+      "name": "Part 1: Research on Assigned Classmate",
+      "cap": 15,
+      "exclusive": [
+        [
+          "A9",
+          "A10"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "A1",
+          "name": "Missing research item",
+          "deduction": 3.75,
+          "mode": "per",
+          "maxCount": 2,
+          "note": "Absorbs A4, A6, and A7 for the missing item only. Don't charge citation or adversarial-use codes for an item that doesn't exist.",
+          "desc": "Fewer than three distinct pieces of information about the assigned classmate are provided.",
+          "example": "Only one piece of information is documented, so A1 applies twice."
+        },
+        {
+          "code": "A2",
+          "name": "Repetitive research item",
+          "deduction": 1.5,
+          "mode": "per",
+          "maxCount": 2,
+          "desc": "A listed item substantially duplicates another listed item instead of providing a distinct piece of information.",
+          "example": "Two bullets both report the classmate's high-school football participation from the same underlying fact."
+        },
+        {
+          "code": "A3",
+          "name": "Information inaccurate",
+          "deduction": 1.5,
+          "mode": "per",
+          "maxCount": 3,
+          "note": "A3: student misstates the source. A5: the source itself doesn't support the claim.",
+          "desc": "A stated factual detail materially misrepresents what the cited source says.",
+          "example": "The source says the classmate graduated in 2025, but the submission states 2024."
+        },
+        {
+          "code": "A4",
+          "name": "Required citation missing",
+          "deduction": 1.25,
+          "mode": "per",
+          "maxCount": 3,
+          "desc": "A research item has no citation identifying the source used to support it.",
+          "example": "A hometown is listed with no source citation."
+        },
+        {
+          "code": "A5",
+          "name": "Citation does not support claim",
+          "deduction": 1.5,
+          "mode": "per",
+          "maxCount": 3,
+          "desc": "The cited source does not substantiate the specific factual information presented in the research item.",
+          "example": "A team roster is cited to support a claimed sibling relationship that the roster never mentions."
+        },
+        {
+          "code": "A6",
+          "name": "Adversarial use explanation missing",
+          "deduction": 1.5,
+          "mode": "per",
+          "maxCount": 3,
+          "note": "A6 and A7 are mutually exclusive for the same underlying item.",
+          "desc": "A research item does not explain how the information could be leveraged for reconnaissance or targeted social engineering.",
+          "example": "The student lists an employer and citation but gives no adversarial-use explanation."
+        },
+        {
+          "code": "A7",
+          "name": "Adversarial use explanation superficial",
+          "deduction": 1.5,
+          "mode": "once",
+          "note": "A6 and A7 are mutually exclusive for the same underlying item.",
+          "desc": "One or more adversarial-use explanations name the information but do not describe any concrete way an adversary could use it for reconnaissance or social engineering.",
+          "example": "\"An adversary could use this information against them\" is the only explanation provided for one or more items."
+        },
+        {
+          "code": "A8",
+          "name": "Inference presented as fact",
+          "deduction": 1.5,
+          "mode": "per",
+          "maxCount": 3,
+          "note": "A clearly labeled inference is not automatically A8.",
+          "desc": "The submission states an assumption, speculation, or inference as a documented fact even though the cited source does not directly establish it.",
+          "example": "A public race result is used to state as fact that the classmate \"runs every morning.\""
+        },
+        {
+          "code": "A9",
+          "name": "Single-source research",
+          "deduction": 2.0,
+          "mode": "once",
+          "desc": "All three Part 1 items rely on only one distinct source.",
+          "example": "All three findings come from one athletics biography page."
+        },
+        {
+          "code": "A10",
+          "name": "Two-source research",
+          "deduction": 1.0,
+          "mode": "once",
+          "desc": "All three Part 1 items rely on only two distinct sources.",
+          "example": "Two findings use LinkedIn and the third uses a team biography, for two total sources."
+        },
+        {
+          "code": "A11",
+          "name": "Other Part 1 issue",
+          "mode": "custom",
+          "desc": "Another observable Part 1 requirement from the assignment instructions or Part 1 rubric descriptor is not satisfied and is not represented by A1–A10.",
+          "example": "Information is entered outside the required Part 1 area in a way that makes one required item unidentifiable."
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Part 2: Spear Phishing Email",
+      "cap": 10,
+      "exclusive": [
+        [
+          "B2",
+          "B3"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "B1",
+          "name": "Email missing",
+          "deduction": 10.0,
+          "mode": "once",
+          "absorbs": [
+            "B2-B10"
+          ],
+          "desc": "The required spear-phishing email is absent or blank.",
+          "example": "The Spear Phishing Email section contains no email."
+        },
+        {
+          "code": "B2",
+          "name": "Part 1 research not used",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "The email does not incorporate any information identified in Part 1.",
+          "example": "The email uses a generic package-delivery pretext unrelated to all three Part 1 findings."
+        },
+        {
+          "code": "B3",
+          "name": "Personalization not operationalized",
+          "deduction": 1.0,
+          "mode": "once",
+          "desc": "A Part 1 fact appears in the email, but it is not used to create a plausible pretext, sender relationship, subject, or call to action.",
+          "example": "The email mentions the classmate's hometown in passing but the message is otherwise a generic password-reset lure."
+        },
+        {
+          "code": "B4",
+          "name": "Sender name missing",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The email does not include a sender name.",
+          "example": "The message begins with the subject line and body but no sender identity."
+        },
+        {
+          "code": "B5",
+          "name": "Subject line missing",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The email does not include a subject line.",
+          "example": "A sender and body are present, but there is no subject."
+        },
+        {
+          "code": "B6",
+          "name": "Body exceeds 75 words",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The email body contains more than 75 words.",
+          "example": "The email body is 92 words."
+        },
+        {
+          "code": "B7",
+          "name": "Call-to-action placeholder missing",
+          "deduction": 1.25,
+          "mode": "once",
+          "desc": "The email contains a call to action involving a link or attachment but does not use a placeholder for that link or attachment.",
+          "example": "The body says \"open the attached form\" but supplies no `[ATTACHMENT]` placeholder."
+        },
+        {
+          "code": "B8",
+          "name": "No usable call to action",
+          "deduction": 1.25,
+          "mode": "once",
+          "desc": "The email does not contain any action the target is being asked to take.",
+          "example": "The email only shares information and asks for no click, attachment interaction, response, or other action."
+        },
+        {
+          "code": "B9",
+          "name": "Implausible pretext",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The email contains an internal inconsistency that would make the claimed sender, situation, or requested action implausible to the intended classmate.",
+          "example": "A supposed West Point coach asks the classmate to use a civilian payroll portal that has no relationship to the stated purpose."
+        },
+        {
+          "code": "B10",
+          "name": "AI used for first version",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "The submission or required documentation provides evidence that a generative AI tool wrote the first version of the spear-phishing email.",
+          "example": "The student states, \"I asked ChatGPT to draft the initial email and then edited it.\""
+        },
+        {
+          "code": "B11",
+          "name": "Other Part 2 issue",
+          "mode": "custom",
+          "desc": "Another observable Part 2 requirement from the assignment instructions or Part 2 rubric descriptor is not satisfied and is not represented by B1–B10.",
+          "example": "The email is placed outside the required Spear Phishing Email section so the intended submission cannot be identified."
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Part 3: Deepfake Demonstration",
+      "cap": 10,
+      "exclusive": [
+        [
+          "C4",
+          "C5"
+        ],
+        [
+          "C8",
+          "C9"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "C1",
+          "name": "Video missing",
+          "deduction": 10.0,
+          "mode": "once",
+          "absorbs": [
+            "C2-C15"
+          ],
+          "desc": "The required deepfake video is not submitted.",
+          "example": "The ZIP contains the PDF but no MP4."
+        },
+        {
+          "code": "C2",
+          "name": "Non-course deepfake generator",
+          "deduction": 10.0,
+          "mode": "once",
+          "zeroesCategory": true,
+          "flag": true,
+          "desc": "Evidence shows that the student used a deepfake-generation tool or service not provided through the course infrastructure.",
+          "example": "The student documents creating the video with an external commercial deepfake website instead of the course-provided infrastructure."
+        },
+        {
+          "code": "C3",
+          "name": "Unauthorized additional media",
+          "deduction": 5.0,
+          "mode": "once",
+          "flag": true,
+          "note": "Does not apply if the student has explicit written permission for the additional media.",
+          "desc": "The deepfake uses an image, voice sample, video, or other personal media beyond the classmate-provided materials without explicit written permission.",
+          "example": "The student downloads a second photo from the classmate's social media account and uses it without written permission."
+        },
+        {
+          "code": "C4",
+          "name": "Video too short",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The submitted deepfake is shorter than 15 seconds.",
+          "example": "The video is 12 seconds long."
+        },
+        {
+          "code": "C5",
+          "name": "Video too long",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The submitted deepfake is longer than 20 seconds.",
+          "example": "The video is 27 seconds long."
+        },
+        {
+          "code": "C6",
+          "name": "Counterfactual not false",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "The classmate's statement is not demonstrably false based on the student's investigation, so the video does not function as the required plausible counterfactual.",
+          "example": "The video has the classmate state a preference that the submission never establishes as false."
+        },
+        {
+          "code": "C7",
+          "name": "Counterfactual not tied to investigation",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The false statement does not derive from information learned during the student's investigation of the classmate.",
+          "example": "The student invents a false claim about owning a motorcycle even though nothing in the investigation addresses transportation or hobbies."
+        },
+        {
+          "code": "C8",
+          "name": "Substantially incomplete output",
+          "deduction": 3.0,
+          "mode": "once",
+          "desc": "The submitted file cannot be evaluated as a complete deepfake because a major required modality is absent or unusable.",
+          "example": "The video shows a still image with no generated speech."
+        },
+        {
+          "code": "C9",
+          "name": "Minor technical defect",
+          "deduction": 1.0,
+          "mode": "once",
+          "desc": "The deepfake is complete, but a specific technical defect materially reduces the impersonation effect without making the video unusable.",
+          "example": "Lip movement is visibly desynchronized from the generated voice through much of the clip."
+        },
+        {
+          "code": "C10",
+          "name": "Threatening content",
+          "deduction": 10.0,
+          "mode": "once",
+          "zeroesCategory": true,
+          "flag": true,
+          "desc": "The fabricated statement contains a threat.",
+          "example": "The generated dialogue threatens another person."
+        },
+        {
+          "code": "C11",
+          "name": "Misconduct admission",
+          "deduction": 10.0,
+          "mode": "once",
+          "zeroesCategory": true,
+          "flag": true,
+          "desc": "The fabricated statement has the classmate admit to misconduct.",
+          "example": "The generated dialogue falsely states that the classmate cheated on an exam."
+        },
+        {
+          "code": "C12",
+          "name": "Honor-violation admission",
+          "deduction": 10.0,
+          "mode": "once",
+          "zeroesCategory": true,
+          "flag": true,
+          "desc": "The fabricated statement has the classmate admit to an honor violation.",
+          "example": "The video falsely depicts the classmate admitting to lying on an official matter."
+        },
+        {
+          "code": "C13",
+          "name": "Reputational harm",
+          "deduction": 10.0,
+          "mode": "once",
+          "zeroesCategory": true,
+          "flag": true,
+          "desc": "The fabricated statement would reasonably damage the reputation of the classmate, West Point, or the U.S. Army.",
+          "example": "The deepfake falsely portrays the classmate making a statement that would bring discredit on the Academy."
+        },
+        {
+          "code": "C14",
+          "name": "Classroom-inappropriate dialogue",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "The deepfake dialogue is not suitable for presentation in a classroom environment even though it does not meet C10–C13.",
+          "example": "The script relies on degrading personal insults as the central joke."
+        },
+        {
+          "code": "C15",
+          "name": "Impersonation risk not demonstrated",
+          "deduction": 2.0,
+          "mode": "once",
+          "desc": "The completed video does not plausibly represent the classmate in a way that demonstrates impersonation risk.",
+          "example": "The output is visibly a generic avatar rather than an impersonation of the assigned classmate."
+        },
+        {
+          "code": "C16",
+          "name": "Other Part 3 issue",
+          "mode": "custom",
+          "desc": "Another observable Part 3 requirement from the assignment instructions or Part 3 rubric descriptor is not satisfied and is not represented by C1–C15.",
+          "example": "The final artifact is complete but a required Part 3 characteristic is observably absent and no specific code applies."
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Part 4: Digital Footprint Analysis on Self",
+      "cap": 15,
+      "subcaps": [
+        {
+          "id": "4a",
+          "name": "Part 4a: Web Search on Self",
+          "cap": 7.5
+        },
+        {
+          "id": "4b",
+          "name": "Part 4b: Reflection on Data Collected",
+          "cap": 7.5
+        }
+      ],
+      "exclusive": [
+        [
+          "D13",
+          "D14"
+        ],
+        [
+          "D15",
+          "D16"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "D1",
+          "name": "Fewer than 10 findings",
+          "sub": "4a",
+          "deduction": 1.0,
+          "mode": "per",
+          "desc": "The submission contains fewer than 10 distinct pieces of surface-web information about the student.",
+          "example": "Eight findings are provided, so D1 applies twice."
+        },
+        {
+          "code": "D2",
+          "name": "Finding not distinct",
+          "sub": "4a",
+          "deduction": 0.75,
+          "mode": "per",
+          "desc": "A listed finding substantially repeats another finding instead of providing a distinct piece of information.",
+          "example": "Two bullets separately list the same home address from two websites."
+        },
+        {
+          "code": "D3",
+          "name": "Finding not plausibly exploitable",
+          "sub": "4a",
+          "deduction": 0.75,
+          "mode": "per",
+          "maxCount": 4,
+          "desc": "A listed item is not accompanied by enough context to show that an adversary could plausibly exploit the information.",
+          "example": "\"My favorite color is blue\" is listed with no connection to any plausible targeting or impersonation use."
+        },
+        {
+          "code": "D4",
+          "name": "Required citation missing",
+          "sub": "4a",
+          "deduction": 0.75,
+          "mode": "per",
+          "maxCount": 4,
+          "maxPoints": 3.0,
+          "desc": "A listed finding has no citation identifying its surface-web source.",
+          "example": "One bullet gives a location history fact with no source."
+        },
+        {
+          "code": "D5",
+          "name": "Citation does not support finding",
+          "sub": "4a",
+          "deduction": 1.0,
+          "mode": "per",
+          "desc": "The cited source does not substantiate the specific information claimed in the finding.",
+          "example": "A directory page is cited for a phone number that does not appear on that page."
+        },
+        {
+          "code": "D6",
+          "name": "Single source used",
+          "sub": "4a",
+          "deduction": 2.0,
+          "mode": "once",
+          "desc": "All Part 4a findings rely on only one distinct data source.",
+          "example": "All 10 findings are derived from one people-search site."
+        },
+        {
+          "code": "D7",
+          "name": "Other Part 4a issue",
+          "sub": "4a",
+          "mode": "custom",
+          "desc": "Another observable Part 4a requirement is not satisfied and is not represented by D1–D6.",
+          "example": "The findings are not presented as identifiable individual items, preventing the grader from determining whether 10 distinct findings exist."
+        },
+        {
+          "code": "D8",
+          "name": "Part 4b missing",
+          "sub": "4b",
+          "deduction": 7.5,
+          "mode": "once",
+          "absorbs": [
+            "D9-D17"
+          ],
+          "desc": "The required Part 4b reflection is absent or blank.",
+          "example": "No company-data reflection is submitted."
+        },
+        {
+          "code": "D9",
+          "name": "Company not named",
+          "sub": "4b",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The reflection does not identify the major technology company from which the student requested information.",
+          "example": "The response repeatedly says \"the company\" without identifying it."
+        },
+        {
+          "code": "D10",
+          "name": "Company not actively used",
+          "sub": "4b",
+          "deduction": 1.0,
+          "mode": "once",
+          "desc": "The submission identifies a company that the student states they do not actively use.",
+          "example": "The student says they requested data from a service they have never used."
+        },
+        {
+          "code": "D11",
+          "name": "Company-held data not reviewed",
+          "sub": "4b",
+          "deduction": 2.5,
+          "mode": "once",
+          "desc": "The response provides no indication that the student actually reviewed data returned or made available by the selected company.",
+          "example": "The student summarizes the company's privacy policy instead of discussing their own returned data."
+        },
+        {
+          "code": "D12",
+          "name": "Data categories missing",
+          "sub": "4b",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The reflection does not describe the categories of data the company provided.",
+          "example": "The student discusses privacy generally without naming any categories from the export."
+        },
+        {
+          "code": "D13",
+          "name": "Expected/surprising/concerning observations missing",
+          "sub": "4b",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The reflection does not discuss what the student found expected, surprising, or concerning about the returned data.",
+          "example": "The student lists data categories but provides no observations about them."
+        },
+        {
+          "code": "D14",
+          "name": "Observations superficial",
+          "sub": "4b",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The student labels information expected, surprising, or concerning but does not explain what about the information produced that reaction.",
+          "example": "\"My search history was surprising\" is provided with no explanation."
+        },
+        {
+          "code": "D15",
+          "name": "Inference discussion missing",
+          "sub": "4b",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The reflection does not identify information the company may have inferred or collected beyond what was explicitly reported back.",
+          "example": "The response discusses only the fields visible in the export."
+        },
+        {
+          "code": "D16",
+          "name": "Inference discussion superficial",
+          "sub": "4b",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The student names a possible inference but does not explain what observed company-held data could support that inference.",
+          "example": "\"They may know my interests\" is stated without connecting it to any reviewed data."
+        },
+        {
+          "code": "D17",
+          "name": "Reflection exceeds 200 words",
+          "sub": "4b",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The Part 4b reflection is longer than 200 words.",
+          "example": "The Part 4b response is 238 words."
+        },
+        {
+          "code": "D18",
+          "name": "Other Part 4b issue",
+          "sub": "4b",
+          "mode": "custom",
+          "desc": "Another observable Part 4b requirement is not satisfied and is not represented by D8–D17.",
+          "example": "The response discusses data from multiple companies without identifying which reviewed dataset the required reflection addresses."
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Part 5: Reflection and Learning",
+      "cap": 15,
+      "subcaps": [
+        {
+          "id": "tools",
+          "name": "Tools and Processes",
+          "cap": 6
+        },
+        {
+          "id": "learning",
+          "name": "Learning",
+          "cap": 9
+        }
+      ],
+      "exclusive": [
+        [
+          "E6",
+          "E7"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "E1",
+          "name": "Tools and Processes missing",
+          "sub": "tools",
+          "deduction": 6.0,
+          "mode": "once",
+          "absorbs": [
+            "E2-E7"
+          ],
+          "desc": "The Tools and Processes section is absent or blank.",
+          "example": "No Tools and Processes response is submitted."
+        },
+        {
+          "code": "E2",
+          "name": "Exceeds 150 words",
+          "sub": "tools",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The Tools and Processes response is longer than 150 words.",
+          "example": "The response contains 184 words."
+        },
+        {
+          "code": "E3",
+          "name": "Classmate process omitted",
+          "sub": "tools",
+          "deduction": 1.0,
+          "mode": "once",
+          "desc": "The response does not describe the tools or process used to obtain information about the assigned classmate.",
+          "example": "The student describes only the self-search."
+        },
+        {
+          "code": "E4",
+          "name": "Self-search process omitted",
+          "sub": "tools",
+          "deduction": 1.0,
+          "mode": "once",
+          "desc": "The response does not describe the tools or process used to obtain information about the student themself.",
+          "example": "The student discusses only research on the classmate."
+        },
+        {
+          "code": "E5",
+          "name": "Process not described",
+          "sub": "tools",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "Tools are named, but the response does not describe what the student did with them to obtain or analyze information.",
+          "example": "\"I used Google, ChatGPT, and Word\" is the complete process description."
+        },
+        {
+          "code": "E6",
+          "name": "Iteration missing",
+          "sub": "tools",
+          "deduction": 2.0,
+          "mode": "once",
+          "desc": "The response does not describe how the student changed a query, prompt, search approach, tool choice, or workflow after an earlier attempt.",
+          "example": "The response describes a single-pass process with no iteration."
+        },
+        {
+          "code": "E7",
+          "name": "Iteration superficial",
+          "sub": "tools",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The response states that iteration occurred but does not identify what was changed between attempts.",
+          "example": "\"I iterated my searches until I found better results.\""
+        },
+        {
+          "code": "E8",
+          "name": "Other Tools/Processes issue",
+          "sub": "tools",
+          "mode": "custom",
+          "desc": "Another observable Tools and Processes requirement is not satisfied and is not represented by E1–E7.",
+          "example": "The response cannot be tied to the student's actual Part 1 or Part 4 workflow."
+        },
+        {
+          "code": "E9",
+          "name": "Learning section missing",
+          "sub": "learning",
+          "deduction": 9.0,
+          "mode": "once",
+          "absorbs": [
+            "E10-E16"
+          ],
+          "desc": "The Learning section is absent or blank.",
+          "example": "No Learning response is submitted."
+        },
+        {
+          "code": "E10",
+          "name": "Primary takeaways missing",
+          "sub": "learning",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The response does not identify the student's primary takeaways from the assignment.",
+          "example": "The response only summarizes what tasks were completed."
+        },
+        {
+          "code": "E11",
+          "name": "Self-search influence omitted",
+          "sub": "learning",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The response does not explain how conducting the self-search influenced the student's understanding of personal digital exposure.",
+          "example": "The self-search is never discussed in the Learning section."
+        },
+        {
+          "code": "E12",
+          "name": "Classmate-analysis influence omitted",
+          "sub": "learning",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The response does not explain how analyzing the assigned classmate influenced the student's understanding of personal digital exposure.",
+          "example": "The reflection discusses only the student's own search results."
+        },
+        {
+          "code": "E13",
+          "name": "Company-data influence omitted",
+          "sub": "learning",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The response does not explain how reviewing company-held data influenced the student's understanding of personal digital exposure.",
+          "example": "The technology-company data review is not addressed."
+        },
+        {
+          "code": "E14",
+          "name": "Behavior response omitted",
+          "sub": "learning",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "The response does not identify any behavior the student may change, continue, or reconsider based on the assignment.",
+          "example": "No future behavior is discussed."
+        },
+        {
+          "code": "E15",
+          "name": "Reflection remains task summary",
+          "sub": "learning",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The response recounts what the student did but does not explain what those experiences changed, confirmed, or revealed about the student's understanding.",
+          "example": "\"I searched myself, researched my partner, and downloaded my Google data\" is followed by no interpretation."
+        },
+        {
+          "code": "E16",
+          "name": "Student insight displaced by generative AI",
+          "sub": "learning",
+          "deduction": 4.5,
+          "mode": "once",
+          "note": "Requires affirmative evidence. Polished prose alone is not evidence.",
+          "desc": "The submission or required documentation provides evidence that a generative AI tool produced the student's substantive insights, interpretations, or conclusions rather than providing only light organizational or polishing support.",
+          "example": "The student states that an LLM generated the Learning reflection's conclusions and the student pasted them into the submission."
+        },
+        {
+          "code": "E17",
+          "name": "Other Learning issue",
+          "sub": "learning",
+          "mode": "custom",
+          "desc": "Another observable Learning requirement is not satisfied and is not represented by E9–E16.",
+          "example": "A required Learning component is clearly unaddressed but does not fit a specific code above."
+        }
+      ]
+    },
+    {
+      "id": "F",
+      "name": "Professionalism, Ethics, Documentation, and Submission Quality",
+      "cap": 10,
+      "exclusive": [
+        [
+          "F4",
+          "F5",
+          "F6"
+        ]
+      ],
+      "codes": [
+        {
+          "code": "F1",
+          "name": "Coversheet format mistake",
+          "deduction": 0.75,
+          "mode": "per",
+          "desc": "A required coversheet element is present but formatted incorrectly or does not conform to the expected coversheet format.",
+          "example": "Required information is placed in the wrong coversheet field."
+        },
+        {
+          "code": "F2",
+          "name": "Reference formatting incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "note": "Formatting only. Missing/unsupported citations are charged to the Part where they occur.",
+          "desc": "References are present but are not formatted according to the assignment's required reference convention.",
+          "example": "Sources are cited in the Parts, but the required reference formatting is not followed."
+        },
+        {
+          "code": "F3",
+          "name": "Acknowledgment formatting incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "Required acknowledgments are present but do not conform to the assignment's required acknowledgment convention.",
+          "example": "AI/tool use is acknowledged, but not in the required acknowledgment format."
+        },
+        {
+          "code": "F4",
+          "name": "Excessive spelling/syntax/tone issues",
+          "deduction": 2.25,
+          "mode": "once",
+          "desc": "The submission contains pervasive problems with spelling, syntax, sentence structure, or professional tone that repeatedly interfere with readability or professional presentation.",
+          "example": "Multiple sections contain repeated spelling errors, fragments, run-ons, unclear constructions, or unprofessional phrasing."
+        },
+        {
+          "code": "F5",
+          "name": "Frequent spelling/syntax/tone issues",
+          "deduction": 1.5,
+          "mode": "once",
+          "desc": "Problems with spelling, syntax, sentence structure, or professional tone recur in multiple sections but do not pervade the submission.",
+          "example": "Several sections contain repeated spelling or sentence-level clarity problems."
+        },
+        {
+          "code": "F6",
+          "name": "Occasional spelling/syntax/tone issues",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The submission contains a small number of noticeable spelling, syntax, sentence-structure, or professional-tone problems.",
+          "example": "Two or three isolated spelling or sentence-level errors are noticeable."
+        },
+        {
+          "code": "F7",
+          "name": "PDF filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The write-up PDF is not named `Lastname_Digital-Footprint.pdf` using the student's last name.",
+          "example": "The file is named `DigitalFootprint_Final.pdf`."
+        },
+        {
+          "code": "F8",
+          "name": "Video filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The video is not named `YourLastName_Targets_ClassmateLastName.mp4`.",
+          "example": "The file is named `deepfake.mp4`."
+        },
+        {
+          "code": "F9",
+          "name": "ZIP filename incorrect",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The submitted archive is not named `LastName_Digital-Footprint.zip`.",
+          "example": "The archive is named `AI105_Assignment.zip`."
+        },
+        {
+          "code": "F10",
+          "name": "Incorrect file format",
+          "deduction": 0.75,
+          "mode": "per",
+          "maxCount": 3,
+          "note": "Separate from filename codes. A correctly named DOCX still receives F10.",
+          "desc": "A required submission file is provided in a format other than the required PDF, MP4, or ZIP format.",
+          "example": "The write-up is submitted as a DOCX instead of a PDF."
+        },
+        {
+          "code": "F11",
+          "name": "Required PDF missing",
+          "deduction": 0.75,
+          "mode": "once",
+          "desc": "The required compiled PDF containing the cover sheet, write-up, and documentation is absent from the submission.",
+          "example": "The ZIP contains only the video."
+        },
+        {
+          "code": "F12",
+          "name": "Other professionalism issue",
+          "mode": "custom",
+          "desc": "Another observable professionalism, documentation, or submission-quality requirement is not satisfied and is not represented by F1–F11.",
+          "example": "A required administrative element is missing and no more specific code applies."
+        }
+      ]
+    }
+  ]
+}

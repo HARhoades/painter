@@ -6,7 +6,7 @@ record. It is also the old-flag -> new-command table in docs/manual.md.
 """
 from __future__ import annotations
 
-COMMANDS = {"list", "download", "roster", "organize", "grades", "quiz"}
+COMMANDS = {"list", "download", "roster", "organize", "grades", "quiz", "rubric"}
 
 WITH_VALUE = {
     "--base-url", "--course", "--assignment", "--out", "--student", "--section", "--tz",

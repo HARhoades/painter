@@ -179,7 +179,7 @@
    "stdout": [],
    "stderr": [
     "usage: painter [-h] [--base-url BASE_URL] [--course COURSE] [--tz ZONE] [--debug] <command> ...",
-    "painter: error: argument <command>: invalid choice: '7001' (choose from 'list', 'download', 'roster', 'organize', 'grades', 'quiz')"
+    "painter: error: argument <command>: invalid choice: '7001' (choose from 'list', 'download', 'roster', 'organize', 'grades', 'quiz', 'rubric')"
    ],
    "requests": [],
    "posted": []

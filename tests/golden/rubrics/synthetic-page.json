@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "rubricId": "synthetic-page-1",
+  "title": "Synthetic (every page feature)",
+  "totalPoints": 20,
+  "deductionRules": {"minimum": 0.5, "increment": 0.25},
+  "notes": ["Made for the parity tests: small caps so capping, zeroing and the floor happen often."],
+  "codeMapping": {"A2P": "A2"},
+  "categories": [
+    {
+      "id": "A", "name": "Alpha", "cap": 8,
+      "subcaps": [
+        {"id": "a1", "name": "Alpha one", "cap": 3},
+        {"id": "a2", "name": "Alpha two", "cap": 5},
+        {"id": "am", "name": "Alpha misc", "cap": 8, "misc": true}
+      ],
+      "exclusive": [["A3", "A4", "A5"]],
+      "codes": [
+        {"code": "A1", "name": "Big miss", "mode": "once", "deduction": 3, "sub": "a1", "absorbs": ["A2-A3"]},
+        {"code": "A2", "name": "Small miss", "mode": "per", "deduction": 1.25, "maxCount": 3, "sub": "a1"},
+        {"code": "A3", "name": "Low", "mode": "once", "deduction": 1, "sub": "a2"},
+        {"code": "A4", "name": "Mid", "mode": "once", "deduction": 2, "sub": "a2"},
+        {"code": "A5", "name": "High", "mode": "once", "deduction": 4, "sub": "a2"},
+        {"code": "A6", "name": "Repeat", "mode": "per", "deduction": 0.75, "maxCount": 5, "maxPoints": 2.5, "sub": "a2"},
+        {"code": "A7", "name": "Other alpha", "mode": "custom", "sub": "am"}
+      ]
+    },
+    {
+      "id": "B", "name": "Beta", "cap": 7,
+      "codes": [
+        {"code": "B1", "name": "Blank", "mode": "once", "deduction": 7, "absorbs": ["B2", "B3"]},
+        {"code": "B2", "name": "Wrong", "mode": "per", "deduction": 2},
+        {"code": "B3", "name": "Unsafe", "mode": "once", "deduction": 3, "zeroesCategory": true, "flag": true},
+        {"code": "B4", "name": "Other beta", "mode": "custom"}
+      ]
+    },
+    {
+      "id": "C", "name": "Gamma", "cap": 5,
+      "codes": [
+        {"code": "C1", "name": "Gamma issue", "mode": "per", "deduction": 1.5},
+        {"code": "C2", "name": "Review me", "mode": "once", "deduction": 0.5, "flag": true}
+      ]
+    },
+    {
+      "id": "D", "name": "Admin", "offTop": true,
+      "codes": [
+        {"code": "D1", "name": "Late", "mode": "per", "deduction": 2.5, "maxCount": 4},
+        {"code": "D2", "name": "Other admin", "mode": "custom"}
+      ]
+    }
+  ]
+}

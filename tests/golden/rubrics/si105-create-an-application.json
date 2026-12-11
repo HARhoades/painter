@@ -1,0 +1,227 @@
+{
+  "schemaVersion": 1,
+  "rubricId": "SI105-AY27-1-create-an-application-75-custom",
+  "title": "SI105 Create an Application",
+  "totalPoints": 75,
+  "deductionRules": {
+    "minimum": 0.01,
+    "increment": 0.01
+  },
+  "categories": [
+    {
+      "id": "A",
+      "name": "Application",
+      "cap": 40,
+      "codes": [
+        {
+          "code": "A1",
+          "name": "Application Quality",
+          "mode": "custom",
+          "desc": "Assess the usability, intuitiveness, visual polish, consistency, and thoughtful design of the interface, features, and options."
+        },
+        {
+          "code": "A2",
+          "name": "Application Completeness",
+          "mode": "custom",
+          "desc": "Assess whether the application is fully functional, implements its intended features, and fulfills its defined requirements and measures of success."
+        },
+        {
+          "code": "A3",
+          "name": "Python and Graphical Interface",
+          "mode": "custom",
+          "desc": "Assess whether the application is implemented in Python and provides a functional graphical user interface."
+        },
+        {
+          "code": "A4",
+          "name": "Data Persistence",
+          "mode": "custom",
+          "desc": "Assess whether the application loads data from one or more files at startup and saves its current data to those same files before closing."
+        },
+        {
+          "code": "A5",
+          "name": "Input Validation",
+          "mode": "custom",
+          "desc": "Assess whether the application performs reasonable checks for invalid input and responds appropriately without disrupting normal use."
+        },
+        {
+          "code": "A6",
+          "name": "Data Files and Executability",
+          "mode": "custom",
+          "desc": "Assess whether the submitted program and necessary data files are complete, use consistent filenames, and permit the application to run and be fully demonstrated."
+        },
+        {
+          "code": "A7",
+          "name": "Problem Definition",
+          "mode": "custom",
+          "desc": "Assess the completeness and clarity of Step 1 Define, including the goal, context, requirements, constraints, and measures of success."
+        },
+        {
+          "code": "A8",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Video Quality",
+      "cap": 10,
+      "codes": [
+        {
+          "code": "B1",
+          "name": "Time Constraints",
+          "mode": "custom",
+          "desc": "Assess compliance with the required video duration of 1–2 minutes."
+        },
+        {
+          "code": "B2",
+          "name": "Editing Issues",
+          "mode": "custom",
+          "desc": "Assess whether cuts, transitions, pacing, and sequencing support a coherent demonstration without unnecessary interruptions or dead time. Editing is not required if a continuous recording is effective."
+        },
+        {
+          "code": "B3",
+          "name": "Audio Issues",
+          "mode": "custom",
+          "desc": "Assess whether narration is intelligible, sufficiently audible, and free of distracting noise, clipping, or other audio problems."
+        },
+        {
+          "code": "B4",
+          "name": "Recording Issues",
+          "mode": "custom",
+          "desc": "Assess whether the application and relevant interactions are visible and legible throughout the recording, including screen framing, resolution, and capture continuity."
+        },
+        {
+          "code": "B5",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Video Content",
+      "cap": 15,
+      "codes": [
+        {
+          "code": "C1",
+          "name": "Feature Demonstration",
+          "mode": "custom",
+          "desc": "Assess whether the video demonstrates the application's most notable features through meaningful interactions rather than merely displaying the interface."
+        },
+        {
+          "code": "C2",
+          "name": "Narration",
+          "mode": "custom",
+          "desc": "Assess whether the narration clearly explains what the application does and the features being demonstrated. Evaluate the substance of the narration rather than its audio quality."
+        },
+        {
+          "code": "C3",
+          "name": "Data Persistence Demonstration",
+          "mode": "custom",
+          "desc": "Assess whether the video shows a data change followed by closing and reopening the application and verifying that the change persists."
+        },
+        {
+          "code": "C4",
+          "name": "Development Reflection — Similarity",
+          "mode": "custom",
+          "desc": "Assess whether the closing reflection identifies and meaningfully explains one key similarity between designing and building the application and designing and building the earlier game."
+        },
+        {
+          "code": "C5",
+          "name": "Development Reflection — Difference",
+          "mode": "custom",
+          "desc": "Assess whether the closing reflection identifies and meaningfully explains one key difference between designing and building the application and designing and building the earlier game."
+        },
+        {
+          "code": "C6",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Test Cases",
+      "cap": 10,
+      "codes": [
+        {
+          "code": "D1",
+          "name": "Test Case Completeness",
+          "mode": "custom",
+          "desc": "Assess whether the submitted test plan contains five executed test cases: one data persistence case, two valid-input cases covering important features other than persistence, and two cases covering different types of invalid input."
+        },
+        {
+          "code": "D2",
+          "name": "Test Case Quality — Data Persistence",
+          "mode": "custom",
+          "desc": "Assess whether the persistence case includes a meaningful data change, closing and reopening the application, and verification that the change was retained."
+        },
+        {
+          "code": "D3",
+          "name": "Test Case Quality — Valid Input",
+          "mode": "custom",
+          "desc": "Assess whether the valid-input cases use appropriate inputs and meaningfully exercise two important application features other than data persistence."
+        },
+        {
+          "code": "D4",
+          "name": "Test Case Quality — Invalid Input",
+          "mode": "custom",
+          "desc": "Assess whether the invalid-input cases address two genuinely different types of invalid input and establish appropriate expected handling."
+        },
+        {
+          "code": "D5",
+          "name": "Test Plan Format and Execution",
+          "mode": "custom",
+          "desc": "Assess whether the submitted plan follows the course's standard test plan format and clearly records reproducible test procedures, expected outcomes, actual outcomes, and the results of execution, as applicable to that format."
+        },
+        {
+          "code": "D6",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other deduction within this category."
+        }
+      ]
+    },
+    {
+      "id": "E",
+      "name": "Administrative",
+      "offTop": true,
+      "codes": [
+        {
+          "code": "E1",
+          "name": "Late Penalty",
+          "mode": "custom",
+          "desc": "Record the deduction under the applicable course late policy and explain its basis."
+        },
+        {
+          "code": "E2",
+          "name": "Documentation & Acknowledgment",
+          "mode": "custom",
+          "desc": "Assess whether the required documentation PDF includes the completed coversheet, documentation, acknowledgment, and required signatures."
+        },
+        {
+          "code": "E3",
+          "name": "Professionalism",
+          "mode": "custom",
+          "desc": "Assess the professional standard of the submission and accompanying materials, excluding deficiencies already assessed in A–D."
+        },
+        {
+          "code": "E4",
+          "name": "Requirement Adherence",
+          "mode": "custom",
+          "desc": "Assess compliance with submission requirements, including prescribed filenames, file formats, and ZIP packaging, excluding deficiencies already assessed in A–D."
+        },
+        {
+          "code": "E5",
+          "name": "Miscellaneous",
+          "mode": "custom",
+          "desc": "Explain any other administrative deduction not covered by an existing code."
+        }
+      ]
+    }
+  ]
+}

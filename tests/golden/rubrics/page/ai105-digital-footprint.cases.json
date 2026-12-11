@@ -1,0 +1,2249 @@
+[
+ {
+  "group": true,
+  "shared": {
+   "A11": {
+    "points": "1.25",
+    "note": "Too short"
+   },
+   "E13": true,
+   "A3": 1,
+   "D13": true
+  },
+  "individual": {
+   "B3": true,
+   "D1": 1
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6725,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 67.25/75\nA3 Information inaccurate: -1.50\nA11 Other Part 1 issue: Too short: -1.25\nD13 Expected/surprising/concerning observations missing: -1.50\nE13 Company-data influence omitted: -1.50\nIndividual adjustments:\nB3 Personalization not operationalized: -1.00\nD1 Fewer than 10 findings: -1.00\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nNo deficiencies noted.\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C1": true,
+   "F5": true
+  },
+  "individual": {
+   "B9": true,
+   "C1": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6200,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "C1 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 62/75\nC1 Video missing: -10.00\nF5 Frequent spelling/syntax/tone issues: -1.50\nIndividual adjustments:\nB9 Implausible pretext: -1.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D8": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6750,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 67.5/75\nD8 Part 4b missing: -7.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F10": 1,
+   "E8": {
+    "points": "2.75",
+    "note": "See p. 3: unclear"
+   },
+   "A3": 3
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "2.25",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6100,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 61/75\nA3 Information inaccurate (x3): -4.50\nE8 Other Tools/Processes issue: See p. 3: unclear: -2.75\nF10 Incorrect file format: -0.75\nAdjustments:\nResubmission: -3.75\nResubmission: -2.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D11": true,
+   "D5": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7150,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 71.5/75\nD5 Citation does not support finding: -1.00\nD11 Company-held data not reviewed: -2.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B10": true,
+   "C10": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6250,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C10"
+   ],
+   "comment": "Score: 62.5/75\nB10 AI used for first version: -2.50\nC10 Threatening content: -10.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A3": 1,
+   "F10": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7125,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 71.25/75\nA3 Information inaccurate: -1.50\nF10 Incorrect file format (x3): -2.25\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7125,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 71.25/75\nAdjustments:\nLate submission (2 days): -3.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C11": true,
+   "E14": true
+  },
+  "individual": {
+   "C11": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6350,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "C11 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C11"
+   ],
+   "comment": "Score: 63.5/75\nC11 Misconduct admission: -10.00\nE14 Behavior response omitted: -1.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E14": true,
+   "E8": {
+    "points": "2.5",
+    "note": "Missing part"
+   },
+   "B5": true,
+   "E10": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "4.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 5950,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 59.5/75\nB5 Subject line missing: -0.75\nE8 Other Tools/Processes issue: Missing part: -2.50\nE10 Primary takeaways missing: -1.50\nE14 Behavior response omitted: -1.50\nAdjustments:\nWrong file: -4.50\nWrong file: -4.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A9": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7300,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 73/75\nA9 Single-source research: -2.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E6": true,
+   "F9": true,
+   "D13": true,
+   "D9": true,
+   "C16": {
+    "points": "2.75",
+    "note": "Too short"
+   }
+  },
+  "individual": {
+   "B4": true,
+   "E6": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6650,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "E6 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 66.5/75\nC16 Other Part 3 issue: Too short: -2.75\nD9 Company not named: -0.75\nD13 Expected/surprising/concerning observations missing: -1.50\nE6 Iteration missing: -2.00\nF9 ZIP filename incorrect: -0.75\nIndividual adjustments:\nB4 Sender name missing: -0.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A6": 1,
+   "F9": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.25",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "2.25",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6925,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 69.25/75\nA6 Adversarial use explanation missing: -1.50\nF9 ZIP filename incorrect: -0.75\nAdjustments:\nResubmission: -1.25\nLate submission (2 days): -2.25"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C10": true,
+   "D5": 1
+  },
+  "individual": {
+   "C10": true
+  },
+  "items": [
+   {
+    "points": "5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "3.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 5575,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "C10 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C10"
+   ],
+   "comment": "Score: 55.75/75\nC10 Threatening content: -10.00\nD5 Citation does not support finding: -1.00\nIndividual adjustments:\nLate submission (2 days): -5.00\nWrong file: -3.25\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C11": true,
+   "C7": true
+  },
+  "individual": {
+   "C11": true
+  },
+  "items": [
+   {
+    "points": "3",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "2.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 5925,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "C11 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C11"
+   ],
+   "comment": "Score: 59.25/75\nC7 Counterfactual not tied to investigation: -1.50\nC11 Misconduct admission: -10.00\nPart 3: Deepfake Demonstration: category score set to 0.\nIndividual adjustments:\nLate submission (2 days): -3.00\nWrong file: -2.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E15": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.5",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7075,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 70.75/75\nE15 Reflection remains task summary: -0.75\nAdjustments:\nLate submission (2 days): -3.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "A4": 2
+  },
+  "individual": {
+   "C7": true,
+   "A8": 4,
+   "A4": 2
+  },
+  "items": [
+   {
+    "points": "1.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "2.25",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6125,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A4: 4 occurrences entered, limited to 3.",
+    "A8: 4 occurrences entered, limited to 3."
+   ],
+   "flags": [],
+   "comment": "Score: 61.25/75\nA4 Required citation missing (x2): -2.50\nIndividual adjustments:\nA4 Required citation missing: -1.25\nA8 Inference presented as fact (x3): -4.50\nC7 Counterfactual not tied to investigation: -1.50\nWrong file: -1.75\nLate submission (2 days): -2.25\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [
+   {
+    "points": "4.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7075,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 70.75/75\nAdjustments:\nWrong file: -4.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F10": 2,
+   "B8": true,
+   "E8": {
+    "points": "3.25",
+    "note": "See p. 3: unclear"
+   },
+   "E11": true,
+   "A2": 1
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "1.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6475,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 64.75/75\nA2 Repetitive research item: -1.50\nB8 No usable call to action: -1.25\nE8 Other Tools/Processes issue: See p. 3: unclear: -3.25\nE11 Self-search influence omitted: -1.50\nF10 Incorrect file format (x2): -1.50\nAdjustments:\nWrong file: -1.25\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D12": true,
+   "B10": true,
+   "A9": true,
+   "A5": 2
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6600,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 66/75\nA5 Citation does not support claim (x2): -3.00\nA9 Single-source research: -2.00\nB10 AI used for first version: -2.50\nD12 Data categories missing: -1.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C12": true,
+   "F9": true
+  },
+  "individual": {
+   "A3": 3,
+   "F9": true,
+   "C12": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 5975,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "F9 is already applied to the whole group, so the individual entry has no effect.",
+    "C12 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C12"
+   ],
+   "comment": "Score: 59.75/75\nC12 Honor-violation admission: -10.00\nF9 ZIP filename incorrect: -0.75\nIndividual adjustments:\nA3 Information inaccurate (x3): -4.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C5": true,
+   "B1": true,
+   "E7": true,
+   "F12": {
+    "points": "1",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6175,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 61.75/75\nB1 Email missing: -10.00\nC5 Video too long: -1.50\nE7 Iteration superficial: -0.75\nF12 Other professionalism issue: Missing part: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B11": {
+    "points": "1.75",
+    "note": ""
+   },
+   "E6": true,
+   "A11": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   },
+   "C11": true,
+   "D13": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 5825,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "B11: a note explaining the deduction is required."
+   ],
+   "warnings": [],
+   "flags": [
+    "C11"
+   ],
+   "comment": "Score: 58.25/75\nA11 Other Part 1 issue: See p. 3: unclear: -1.50\nB11 Other Part 2 issue: -1.75\nC11 Misconduct admission: -10.00\nD13 Expected/surprising/concerning observations missing: -1.50\nE6 Iteration missing: -2.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C1": true,
+   "F10": 2,
+   "B9": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6200,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 62/75\nB9 Implausible pretext: -1.50\nC1 Video missing: -10.00\nF10 Incorrect file format (x2): -1.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B8": true,
+   "F12": {
+    "points": "3",
+    "note": "Missing part"
+   },
+   "F1": 4,
+   "C4": true
+  },
+  "individual": {
+   "F4": true,
+   "D16": true,
+   "B8": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6325,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B8 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 63.25/75\nB8 No usable call to action: -1.25\nC4 Video too short: -1.50\nF1 Coversheet format mistake (x4): -3.00\nF12 Other professionalism issue: Missing part: -3.00\nIndividual adjustments:\nD16 Inference discussion superficial: -0.75\nF4 Excessive spelling/syntax/tone issues: -2.25\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C3": true,
+   "C14": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.75",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6275,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C3"
+   ],
+   "comment": "Score: 62.75/75\nC3 Unauthorized additional media: -5.00\nC14 Classroom-inappropriate dialogue: -2.50\nAdjustments:\nWrong file: -4.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D18": {
+    "points": "2.25",
+    "note": "See p. 3: unclear"
+   },
+   "D4": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7050,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 70.5/75\nD4 Required citation missing (x3): -2.25\nD18 Other Part 4b issue: See p. 3: unclear: -2.25"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A10": true,
+   "E17": {
+    "points": "1",
+    "note": "See p. 3: unclear"
+   },
+   "E10": true,
+   "A3": 1
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7000,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 70/75\nA3 Information inaccurate: -1.50\nA10 Two-source research: -1.00\nE10 Primary takeaways missing: -1.50\nE17 Other Learning issue: See p. 3: unclear: -1.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7425,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 74.25/75\nE7 Iteration superficial: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C2": true,
+   "C11": true,
+   "C13": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2",
+    "C11",
+    "C13"
+   ],
+   "comment": "Score: 65/75\nC2 Non-course deepfake generator: -10.00\nC11 Misconduct admission: -10.00\nC13 Reputational harm: -10.00\nPart 3: Deepfake Demonstration: category score set to 0.\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F9": true,
+   "F4": true,
+   "D6": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7000,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 70/75\nD6 Single source used: -2.00\nF4 Excessive spelling/syntax/tone issues: -2.25\nF9 ZIP filename incorrect: -0.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "F4": true,
+   "E8": {
+    "points": "3.25",
+    "note": "Missing part"
+   },
+   "D18": {
+    "points": "1.75",
+    "note": "See p. 3: unclear"
+   },
+   "A8": 4
+  },
+  "individual": {
+   "B6": true,
+   "E8": {
+    "points": "1",
+    "note": "Missing part"
+   },
+   "F4": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6250,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A8: 4 occurrences entered, limited to 3.",
+    "E8 is already applied to the whole group, so the individual entry has no effect.",
+    "F4 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 62.5/75\nA8 Inference presented as fact (x3): -4.50\nD18 Other Part 4b issue: See p. 3: unclear: -1.75\nE8 Other Tools/Processes issue: Missing part: -3.25\nF4 Excessive spelling/syntax/tone issues: -2.25\nIndividual adjustments:\nB6 Body exceeds 75 words: -0.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A6": 1,
+   "C7": true,
+   "D15": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6750,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 67.5/75\nA6 Adversarial use explanation missing: -1.50\nC7 Counterfactual not tied to investigation: -1.50\nD15 Inference discussion missing: -1.50\nAdjustments:\nWrong file: -3.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E1": true,
+   "F3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6825,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 68.25/75\nE1 Tools and Processes missing: -6.00\nF3 Acknowledgment formatting incorrect: -0.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "E7": true
+  },
+  "items": [
+   {
+    "points": "2.25",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "4.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6775,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 67.75/75\nIndividual adjustments:\nE7 Iteration superficial: -0.75\nWrong file: -2.25\nWrong file: -4.25\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A1": 3,
+   "E9": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 5500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A1: 3 occurrences entered, limited to 2."
+   ],
+   "flags": [],
+   "comment": "Score: 55/75\nA1 Missing research item (x2): -7.50\nE9 Learning section missing: -9.00\nAdjustments:\nWrong file: -3.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E5": true,
+   "D3": 3,
+   "A4": 4,
+   "C16": {
+    "points": "3.5",
+    "note": "Missing part"
+   },
+   "A11": {
+    "points": "1.25",
+    "note": "Missing part"
+   },
+   "E7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6200,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A4: 4 occurrences entered, limited to 3."
+   ],
+   "flags": [],
+   "comment": "Score: 62/75\nA4 Required citation missing (x3): -3.75\nA11 Other Part 1 issue: Missing part: -1.25\nC16 Other Part 3 issue: Missing part: -3.50\nD3 Finding not plausibly exploitable (x3): -2.25\nE5 Process not described: -1.50\nE7 Iteration superficial: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F12": {
+    "points": "",
+    "note": "Missing part"
+   },
+   "D9": true,
+   "D18": {
+    "points": "2.75",
+    "note": ""
+   },
+   "E13": true,
+   "E6": true,
+   "D11": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6550,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "D18: a note explaining the deduction is required.",
+    "F12: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 65.5/75\nD9 Company not named: -0.75\nD11 Company-held data not reviewed: -2.50\nD18 Other Part 4b issue: -2.75\nE6 Iteration missing: -2.00\nE13 Company-data influence omitted: -1.50\nF12 Other professionalism issue: Missing part: -0.00\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C11": true,
+   "E17": {
+    "points": "2.5",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6250,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C11"
+   ],
+   "comment": "Score: 62.5/75\nC11 Misconduct admission: -10.00\nE17 Other Learning issue: See p. 3: unclear: -2.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E10": true,
+   "D2": 4,
+   "A10": true,
+   "D8": true,
+   "C6": true
+  },
+  "individual": {
+   "E10": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 5950,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "E10 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 59.5/75\nA10 Two-source research: -1.00\nC6 Counterfactual not false: -2.50\nD2 Finding not distinct (x4): -3.00\nD8 Part 4b missing: -7.50\nE10 Primary takeaways missing: -1.50\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nNo deficiencies noted.\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C3": true,
+   "D14": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6925,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C3"
+   ],
+   "comment": "Score: 69.25/75\nC3 Unauthorized additional media: -5.00\nD14 Observations superficial: -0.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A8": 1,
+   "D16": true,
+   "D17": true,
+   "D13": true,
+   "F7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6975,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 69.75/75\nA8 Inference presented as fact: -1.50\nD13 Expected/surprising/concerning observations missing: -1.50\nD16 Inference discussion superficial: -0.75\nD17 Reflection exceeds 200 words: -0.75\nF7 PDF filename incorrect: -0.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D13": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7350,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 73.5/75\nD13 Expected/surprising/concerning observations missing: -1.50\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "F1": 4,
+   "E15": true,
+   "C3": true,
+   "D10": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6525,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C3"
+   ],
+   "comment": "Score: 65.25/75\nC3 Unauthorized additional media: -5.00\nD10 Company not actively used: -1.00\nE15 Reflection remains task summary: -0.75\nF1 Coversheet format mistake (x4): -3.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B5": true,
+   "F4": true,
+   "C10": true,
+   "F1": 2,
+   "A9": true,
+   "E9": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 4200,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C10"
+   ],
+   "comment": "Score: 42/75\nA9 Single-source research: -2.00\nB5 Subject line missing: -0.75\nC10 Threatening content: -10.00\nE9 Learning section missing: -9.00\nF1 Coversheet format mistake (x2): -1.50\nF4 Excessive spelling/syntax/tone issues: -2.25\nAdjustments:\nWrong file: -3.75\nLate submission (2 days): -3.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E1": true,
+   "F12": {
+    "points": "0.876",
+    "note": "Missing part"
+   },
+   "E16": true,
+   "B6": true
+  },
+  "individual": {
+   "C9": true
+  },
+  "items": [
+   {
+    "points": "3.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "4.25",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 5387,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "F12: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 53.87/75\nB6 Body exceeds 75 words: -0.75\nE1 Tools and Processes missing: -6.00\nE16 Student insight displaced by generative AI: -4.50\nF12 Other professionalism issue: Missing part: -0.88\nIndividual adjustments:\nC9 Minor technical defect: -1.00\nLate submission (2 days): -3.75\nResubmission: -4.25\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E9": true,
+   "C9": true,
+   "D9": true,
+   "D8": true,
+   "E3": true,
+   "F8": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 5575,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D9 ignored: absorbed by D8."
+   ],
+   "flags": [],
+   "comment": "Score: 55.75/75\nC9 Minor technical defect: -1.00\nD8 Part 4b missing: -7.50\nE3 Classmate process omitted: -1.00\nE9 Learning section missing: -9.00\nF8 Video filename incorrect: -0.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E11": true,
+   "C4": true,
+   "B2": true,
+   "B10": true,
+   "E4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "2.75",
+    "reason": "Late submission (2 days)"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6325,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 63.25/75\nB2 Part 1 research not used: -2.50\nB10 AI used for first version: -2.50\nC4 Video too short: -1.50\nE4 Self-search process omitted: -1.00\nE11 Self-search influence omitted: -1.50\nAdjustments:\nLate submission (2 days): -2.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E15": true
+  },
+  "individual": {
+   "B10": true,
+   "C16": {
+    "points": "2.75",
+    "note": "Too short"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6900,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 69/75\nE15 Reflection remains task summary: -0.75\nIndividual adjustments:\nB10 AI used for first version: -2.50\nC16 Other Part 3 issue: Too short: -2.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C7": true,
+   "A10": true,
+   "B6": true,
+   "E17": {
+    "points": "0.5",
+    "note": "Missing part"
+   },
+   "D18": {
+    "points": "0.75",
+    "note": "Missing part"
+   },
+   "B9": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6900,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "E17: deduction 0.50 is below the 0.75 minimum."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 69/75\nA10 Two-source research: -1.00\nB6 Body exceeds 75 words: -0.75\nB9 Implausible pretext: -1.50\nC7 Counterfactual not tied to investigation: -1.50\nD18 Other Part 4b issue: Missing part: -0.75\nE17 Other Learning issue: Missing part: -0.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B5": true,
+   "C12": true
+  },
+  "individual": {
+   "B5": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6425,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B5 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [
+    "C12"
+   ],
+   "comment": "Score: 64.25/75\nB5 Subject line missing: -0.75\nC12 Honor-violation admission: -10.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D16": true,
+   "E12": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.5",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 7225,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 72.25/75\nD16 Inference discussion superficial: -0.75\nE12 Classmate-analysis influence omitted: -1.50\nAdjustments:\nResubmission: -0.50\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "F2": true,
+   "D15": true,
+   "D10": true,
+   "F3": true
+  },
+  "individual": {
+   "A1": 1,
+   "F6": true,
+   "F2": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6650,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "F2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 66.5/75\nD10 Company not actively used: -1.00\nD15 Inference discussion missing: -1.50\nF2 Reference formatting incorrect: -0.75\nF3 Acknowledgment formatting incorrect: -0.75\nIndividual adjustments:\nA1 Missing research item: -3.75\nF6 Occasional spelling/syntax/tone issues: -0.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "B7": true,
+   "D8": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6625,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 66.25/75\nB7 Call-to-action placeholder missing: -1.25\nD8 Part 4b missing: -7.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D1": 4,
+   "B11": {
+    "points": "1.5",
+    "note": "Missing part"
+   },
+   "A10": true,
+   "E6": true,
+   "C1": true
+  },
+  "individual": {
+   "D1": 4
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 5300,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 53/75\nA10 Two-source research: -1.00\nB11 Other Part 2 issue: Missing part: -1.50\nC1 Video missing: -10.00\nD1 Fewer than 10 findings (x4): -4.00\nPart 4a: Web Search on Self deductions capped at 7.50.\nE6 Iteration missing: -2.00\nIndividual adjustments:\nD1 Fewer than 10 findings (x4): -4.00\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E15": true,
+   "E7": true,
+   "A2": 3,
+   "A8": 3
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6600,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A2: 3 occurrences entered, limited to 2."
+   ],
+   "flags": [],
+   "comment": "Score: 66/75\nA2 Repetitive research item (x2): -3.00\nA8 Inference presented as fact (x3): -4.50\nE7 Iteration superficial: -0.75\nE15 Reflection remains task summary: -0.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D16": true,
+   "E12": true,
+   "B8": true,
+   "A1": 2,
+   "F8": true,
+   "E14": true
+  },
+  "individual": {
+   "D12": true,
+   "D16": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6025,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "D16 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 60.25/75\nA1 Missing research item (x2): -7.50\nB8 No usable call to action: -1.25\nD16 Inference discussion superficial: -0.75\nE12 Classmate-analysis influence omitted: -1.50\nE14 Behavior response omitted: -1.50\nF8 Video filename incorrect: -0.75\nIndividual adjustments:\nD12 Data categories missing: -1.50\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B1": true,
+   "A1": 3,
+   "C6": true,
+   "D3": 3,
+   "D4": 1
+  },
+  "individual": {
+   "F4": true,
+   "A5": 3
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 4525,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A1: 3 occurrences entered, limited to 2."
+   ],
+   "flags": [],
+   "comment": "Score: 45.25/75\nA1 Missing research item (x2): -7.50\nB1 Email missing: -10.00\nC6 Counterfactual not false: -2.50\nD3 Finding not plausibly exploitable (x3): -2.25\nD4 Required citation missing: -0.75\nIndividual adjustments:\nA5 Citation does not support claim (x3): -4.50\nF4 Excessive spelling/syntax/tone issues: -2.25\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D2": 3,
+   "C7": true,
+   "B11": {
+    "points": "3",
+    "note": "See p. 3: unclear"
+   },
+   "B7": true,
+   "D9": true,
+   "C10": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 5775,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C10"
+   ],
+   "comment": "Score: 57.75/75\nB7 Call-to-action placeholder missing: -1.25\nB11 Other Part 2 issue: See p. 3: unclear: -3.00\nC7 Counterfactual not tied to investigation: -1.50\nC10 Threatening content: -10.00\nPart 3: Deepfake Demonstration: category score set to 0.\nD2 Finding not distinct (x3): -2.25\nD9 Company not named: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E15": true,
+   "A9": true,
+   "B4": true,
+   "C11": true,
+   "F3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6075,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C11"
+   ],
+   "comment": "Score: 60.75/75\nA9 Single-source research: -2.00\nB4 Sender name missing: -0.75\nC11 Misconduct admission: -10.00\nE15 Reflection remains task summary: -0.75\nF3 Acknowledgment formatting incorrect: -0.75\nNice work."
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "F6": true,
+   "A11": {
+    "points": "1.75",
+    "note": "Missing part"
+   }
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 7250,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 72.5/75\nIndividual adjustments:\nA11 Other Part 1 issue: Missing part: -1.75\nF6 Occasional spelling/syntax/tone issues: -0.75\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E2": true,
+   "C16": {
+    "points": "",
+    "note": "Too short"
+   },
+   "D9": true,
+   "A7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7200,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "C16: enter a point deduction."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 72/75\nA7 Adversarial use explanation superficial: -1.50\nC16 Other Part 3 issue: Too short: -0.00\nD9 Company not named: -0.75\nE2 Exceeds 150 words: -0.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "B2": true,
+   "A3": 2
+  },
+  "individual": {
+   "E15": true,
+   "F12": {
+    "points": "2.75",
+    "note": "See p. 3: unclear"
+   },
+   "B2": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6600,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "B2 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 66/75\nA3 Information inaccurate (x2): -3.00\nB2 Part 1 research not used: -2.50\nIndividual adjustments:\nE15 Reflection remains task summary: -0.75\nF12 Other professionalism issue: See p. 3: unclear: -2.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E7": true,
+   "D4": 2,
+   "A10": true,
+   "E6": true,
+   "A7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6825,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "E6 and E7 are mutually exclusive; select only one."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 68.25/75\nA7 Adversarial use explanation superficial: -1.50\nA10 Two-source research: -1.00\nD4 Required citation missing (x2): -1.50\nE6 Iteration missing: -2.00\nE7 Iteration superficial: -0.75"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "C3": true,
+   "B5": true,
+   "D2": 1,
+   "F6": true,
+   "B2": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Nice work."
+  ],
+  "expect": {
+   "total_c": 6525,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C3"
+   ],
+   "comment": "Score: 65.25/75\nB2 Part 1 research not used: -2.50\nB5 Subject line missing: -0.75\nC3 Unauthorized additional media: -5.00\nD2 Finding not distinct: -0.75\nF6 Occasional spelling/syntax/tone issues: -0.75\nNice work."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E17": {
+    "points": "3",
+    "note": "Missing part"
+   },
+   "B11": {
+    "points": "3",
+    "note": "Missing part"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "4.5",
+    "reason": "Resubmission"
+   },
+   {
+    "points": "1",
+    "reason": "Resubmission"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6350,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 63.5/75\nB11 Other Part 2 issue: Missing part: -3.00\nE17 Other Learning issue: Missing part: -3.00\nAdjustments:\nResubmission: -4.50\nResubmission: -1.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "E2": true,
+   "C5": true,
+   "E4": true
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "5",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "",
+    "reason": ""
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6675,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 66.75/75\nC5 Video too long: -1.50\nE2 Exceeds 150 words: -0.75\nE4 Self-search process omitted: -1.00\nAdjustments:\nWrong file: -5.00"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E16": true,
+   "C8": true
+  },
+  "individual": {
+   "D13": true,
+   "A6": 3
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6150,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 61.5/75\nC8 Substantially incomplete output: -3.00\nE16 Student insight displaced by generative AI: -4.50\nIndividual adjustments:\nA6 Adversarial use explanation missing (x3): -4.50\nD13 Expected/surprising/concerning observations missing: -1.50\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "C9": true,
+   "B9": true,
+   "F6": true
+  },
+  "individual": {
+   "F6": true,
+   "C9": true
+  },
+  "items": [
+   {
+    "points": "2.5",
+    "reason": "Wrong file"
+   },
+   {
+    "points": "2.25",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6700,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "F6 is already applied to the whole group, so the individual entry has no effect.",
+    "C9 is already applied to the whole group, so the individual entry has no effect."
+   ],
+   "flags": [],
+   "comment": "Score: 67/75\nB9 Implausible pretext: -1.50\nC9 Minor technical defect: -1.00\nF6 Occasional spelling/syntax/tone issues: -0.75\nIndividual adjustments:\nWrong file: -2.50\nWrong file: -2.25\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "D9": true,
+   "C4": true
+  },
+  "individual": {
+   "D3": 1,
+   "A5": 4
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6750,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [
+    "A5: 4 occurrences entered, limited to 3."
+   ],
+   "flags": [],
+   "comment": "Score: 67.5/75\nC4 Video too short: -1.50\nD9 Company not named: -0.75\nIndividual adjustments:\nA5 Citation does not support claim (x3): -4.50\nD3 Finding not plausibly exploitable: -0.75\nGroup note.\nOwn note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "A9": true,
+   "B3": true,
+   "E5": true,
+   "E3": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 6950,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 69.5/75\nA9 Single-source research: -2.00\nB3 Personalization not operationalized: -1.00\nE3 Classmate process omitted: -1.00\nE5 Process not described: -1.50"
+  }
+ },
+ {
+  "group": true,
+  "shared": {},
+  "individual": {
+   "D1": 2
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 7300,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 73/75\nIndividual adjustments:\nD1 Fewer than 10 findings (x2): -2.00\nGroup note."
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E6": true,
+   "A2": 1,
+   "C15": true
+  },
+  "individual": {
+   "E17": {
+    "points": "1.5",
+    "note": "Too short"
+   },
+   "E9": true
+  },
+  "items": [],
+  "notes": [
+   "Group note.",
+   ""
+  ],
+  "expect": {
+   "total_c": 6050,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 60.5/75\nA2 Repetitive research item: -1.50\nC15 Impersonation risk not demonstrated: -2.00\nE6 Iteration missing: -2.00\nLearning deductions capped at 9.00.\nIndividual adjustments:\nE9 Learning section missing: -9.00\nE17 Other Learning issue: Too short: -1.50\nGroup note."
+  }
+ },
+ {
+  "group": false,
+  "shared": {},
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7500,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 75/75\nNo deficiencies noted."
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D6": true,
+   "E17": {
+    "points": "0.876",
+    "note": "See p. 3: unclear"
+   },
+   "D13": true,
+   "E8": {
+    "points": "3.25",
+    "note": "Missing part"
+   },
+   "E5": true,
+   "B11": {
+    "points": "1.5",
+    "note": "See p. 3: unclear"
+   }
+  },
+  "individual": {},
+  "items": [
+   {
+    "points": "0.75",
+    "reason": "Late submission (2 days)"
+   },
+   {
+    "points": "5",
+    "reason": "Wrong file"
+   }
+  ],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 5862,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [
+    "E17: deduction must be in 0.25-point increments."
+   ],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 58.62/75\nB11 Other Part 2 issue: See p. 3: unclear: -1.50\nD6 Single source used: -2.00\nD13 Expected/surprising/concerning observations missing: -1.50\nE5 Process not described: -1.50\nE8 Other Tools/Processes issue: Missing part: -3.25\nE17 Other Learning issue: See p. 3: unclear: -0.88\nAdjustments:\nLate submission (2 days): -0.75\nWrong file: -5.00"
+  }
+ },
+ {
+  "group": false,
+  "shared": {
+   "D10": true,
+   "F7": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   ""
+  ],
+  "expect": {
+   "total_c": 7325,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [],
+   "comment": "Score: 73.25/75\nD10 Company not actively used: -1.00\nF7 PDF filename incorrect: -0.75"
+  }
+ },
+ {
+  "group": true,
+  "shared": {
+   "E11": true,
+   "D17": true,
+   "E7": true,
+   "B4": true,
+   "C2": true,
+   "C14": true
+  },
+  "individual": {},
+  "items": [],
+  "notes": [
+   "Group note.",
+   "Own note."
+  ],
+  "expect": {
+   "total_c": 6125,
+   "max_c": 7500,
+   "floored": false,
+   "errors": [],
+   "warnings": [],
+   "flags": [
+    "C2"
+   ],
+   "comment": "Score: 61.25/75\nB4 Sender name missing: -0.75\nC2 Non-course deepfake generator: -10.00\nC14 Classroom-inappropriate dialogue: -2.50\nPart 3: Deepfake Demonstration: category score set to 0.\nD17 Reflection exceeds 200 words: -0.75\nE7 Iteration superficial: -0.75\nE11 Self-search influence omitted: -1.50\nGroup note.\nOwn note."
+  }
+ }
+]
