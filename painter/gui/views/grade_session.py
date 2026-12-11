@@ -9,16 +9,16 @@ Ctrl+Enter done and next, Alt+Down/Up next and previous student.
 """
 from __future__ import annotations
 
-from statistics import median
 import time
 
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
-    QProgressBar, QScrollArea, QSplitter, QVBoxLayout, QWidget,
+    QApplication, QLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+    QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
+from painter.gui.grade_summary import StripFigures, SummaryStrip
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
 from painter.gui.views import View
 from painter.gui.views.grade_setup import ask, rebuild_text, tell
@@ -38,6 +38,8 @@ def scroller(inner: QWidget) -> QScrollArea:
     area.setWidget(inner)
     area.setFrameShape(QScrollArea.NoFrame)
     area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)    # rows wrap to the width
+    if inner.layout() is not None:          # scroll rather than squash when content grows
+        inner.layout().setSizeConstraint(QLayout.SetMinimumSize)
     return area
 
 
@@ -89,18 +91,10 @@ class GradeSessionView(View):
         self._keys()
         QGuiApplication.instance().applicationStateChanged.connect(self._app_state)
 
-    # ---- the section summary strip ----
-    def _summary_strip(self) -> Card:
-        self.strip = Card(padding=14)
-        self.strip_line = label("", "muted")
-        self.strip_toggle = button("", "link", self.toggle_summary)
-        self.strip.body.addLayout(hbox(label("Section summary", "h2"), self.strip_line, None,
-                                       self.strip_toggle, spacing=12))
-        self.strip_body = QWidget()
-        self.tiles = QHBoxLayout(self.strip_body)
-        self.tiles.setContentsMargins(0, 4, 0, 0)
-        self.tiles.setSpacing(10)
-        self.strip.body.addWidget(self.strip_body)
+    # ---- the section summary strip (gui/grade_summary.py) ----
+    def _summary_strip(self) -> SummaryStrip:
+        self.strip = SummaryStrip()
+        self.strip.toggle_requested.connect(self.toggle_summary)
         return self.strip
 
     def toggle_summary(self) -> None:
@@ -108,57 +102,18 @@ class GradeSessionView(View):
         self.session.save()
         self.refresh_summary()
 
-    def _tile(self, big: str, caption: str, tip: str = "") -> QFrame:
-        tile = QFrame()
-        tile.setObjectName("stattile")
-        col = QVBoxLayout(tile)
-        col.setContentsMargins(12, 8, 12, 8)
-        col.setSpacing(0)
-        col.addWidget(label(big, "stat"))
-        col.addWidget(label(caption, "muted", wrap=True))
-        tile.setToolTip(tip)
-        return tile
-
-    def summary_figures(self) -> list[tuple[str, str, str]]:
-        """(big text, caption, tooltip) for each tile: the done students."""
+    def summary_figures(self) -> StripFigures:
+        """The students marked done; the time of every student graded so far."""
         s = self.s
         done = [k for k in s.keys if is_done(s, k)]
         sm = summarize(s.rubric, [(s.name_of(k), result_for(s, k)) for k in done])
-        tiles = [(f"{len(done)} / {len(s.keys)}", "done", "")]
-        if sm.students:
-            tiles += [(f"{sm.mean_c / 100:.2f}".rstrip("0").rstrip("."),
-                       f"average of {fmt_grade(s.rubric.max_c)}", ""),
-                      (fmt_grade(sm.low_c), "low", ""), (fmt_grade(sm.high_c), "high", "")]
-        times = [s.state(k).active_seconds for k in s.keys if s.state(k).active_seconds]
-        if times:
-            tiles.append((span(sum(times)), f"grading; {span(median(times))} a student "
-                          "(median)", "Time with the window active, per student marked done "
-                          "or not"))
-        if sm.flagged:
-            tiles.append((str(len(sm.flagged)), "flagged for review",
-                          "\n".join(f"{who}: {', '.join(c)}" for who, c in sm.flagged)))
-        if sm.codes:
-            top = sm.codes[:4]
-            tiles.append(("  ".join(f"{c.code}×{c.students}" for c in top), "most common codes",
-                          "\n".join(f"{c.code} {c.name}: {c.students} student"
-                                    f"{'s' * (c.students != 1)}" for c in sm.codes)))
-        return tiles
+        seconds = [s.state(k).active_seconds for k in s.keys if s.state(k).active_seconds]
+        return StripFigures(len(done), len(s.keys), sm, seconds)
 
     def refresh_summary(self) -> None:
-        if self.s is None:
-            return
-        tiles = self.summary_figures()
-        opened = self.session.settings.grade_summary_open
-        self.strip_body.setVisible(opened)
-        self.strip_toggle.setText("Hide" if opened else "Show")
-        self.strip_line.setText("" if opened else " · ".join(
-            f"{big} {cap.split(';')[0]}" for big, cap, _ in tiles[:4]))
-        if not opened:
-            return
-        clear(self.tiles)
-        for big, caption, tip in tiles:
-            self.tiles.addWidget(self._tile(big, caption, tip))
-        self.tiles.addStretch(1)
+        if self.s is not None:
+            self.strip.update_figures(self.summary_figures(),
+                                      self.session.settings.grade_summary_open)
 
     # ---- panes ----
     def _students_pane(self) -> QWidget:
@@ -701,11 +656,3 @@ class GradeSessionView(View):
         self.win.go("grades_pick")
         pick = self.win.views["grades_pick"]
         pick.add([path])
-
-
-def span(seconds: float) -> str:
-    """45 s, 12 min, 1 h 05 min."""
-    if seconds < 60:
-        return f"{seconds:.0f} s"
-    minutes = round(seconds / 60)
-    return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"

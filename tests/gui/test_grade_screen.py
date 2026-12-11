@@ -313,6 +313,9 @@ def test_posting_keeps_a_record_and_offers_to_delete_the_session(window, setup, 
     assert "working session was deleted" in result.records.text.text()
 
 
+from painter.gui.grade_summary import lowest, overall_figures, points  # noqa: E402
+
+
 # ---- fixes after the first look ---------------------------------------------------------
 def test_home_has_a_button_for_every_task(window, qtbot):
     connect_window(window, qtbot)
@@ -356,15 +359,29 @@ def test_the_section_summary_is_a_strip_that_folds(window, setup):
     g.quick.setText("C1")
     g.apply_quick()
     g.done_next()
-    figures = [(big, cap) for big, cap, _ in g.summary_figures()]
-    assert figures[0] == ("1 / 2", "done") and ("18.5", "average of 20") in figures
-    assert ("C1×1", "most common codes") in figures
-    assert g.strip_body.isVisibleTo(g) and g.strip_toggle.text() == "Hide"
+    strip = g.strip
+    assert strip.done_text.text() == "· 1 of 2 done"
+    figures = [(big, cap) for big, cap, _ in overall_figures(g.summary_figures())]
+    assert ("18.5 / 20", "average · 92.5%") in figures
+    assert ("0", "std dev · 0.0%") in figures and ("18.5 – 18.5", "range · 92.5% – 92.5%") in figures
+    assert ("C1 ×1", "most common code") in figures
+    cats = {c.id: c for c in g.summary_figures().summary.categories}
+    assert points(cats["C"].mean_c) == "3.5" and cats["C"].cap_c == 500
+    assert strip.body_w.isVisibleTo(g) and strip.toggle_btn.text() == "Hide"
+    assert strip.cats.isVisibleTo(g)
     g.toggle_summary()
-    assert not g.strip_body.isVisibleTo(g) and window.session.settings.grade_summary_open is False
-    assert g.strip_line.text().startswith("1 / 2 done · 18.5 average of 20")
+    assert not strip.body_w.isVisibleTo(g) and window.session.settings.grade_summary_open is False
+    assert strip.line.text() == "· average 18.5 · SD 0 · range 18.5 – 18.5"
     g.toggle_summary()
-    assert g.strip_body.isVisibleTo(g)
+    assert strip.body_w.isVisibleTo(g)
+
+
+def test_the_lowest_category_is_tagged_only_when_one_fell_short():
+    from painter.rubric import CategoryAverage as CA
+    full = [CA("A", "Alpha", False, 800, 800), CA("B", "Beta", False, 700, 700)]
+    assert lowest(full) is None
+    assert lowest(full + [CA("C", "Gamma", False, 500, 350)]) == "C"
+    assert lowest([CA("A", "Alpha", False, 800, 400), CA("Z", "Late", True, 0, 300)]) is None
 
 
 def test_both_panes_share_one_scroll_bar_style(window, setup):

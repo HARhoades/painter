@@ -9,11 +9,11 @@ from painter.rubric.comment import (
 from painter.rubric.load import RubricCheck, load_rubric, rubric_hash, rubric_to_data
 from painter.rubric.model import ENGINE_VERSION, SCHEMA, Rubric, fmt, fmt_grade, to_c
 from painter.rubric.score import Result, merge_selections, score, score_member
-from painter.rubric.summary import Summary, summarize
+from painter.rubric.summary import CategoryAverage, Summary, summarize
 
 __all__ = [
     "ENGINE_VERSION", "GROUP_LABEL", "ParsedComment", "Result", "Rubric", "RubricCheck",
-    "SCHEMA", "SINGLE_LABEL", "Summary", "fmt", "fmt_grade", "format_comment",
+    "CategoryAverage", "SCHEMA", "SINGLE_LABEL", "Summary", "fmt", "fmt_grade", "format_comment",
     "load_rubric", "merge_selections", "parse_comment", "rubric_hash", "rubric_to_data",
     "score", "score_member", "summarize", "to_c",
 ]

@@ -330,6 +330,19 @@ def test_summary_counts_students_per_code_and_flags():
     assert summarize(r, []).mean_c is None
 
 
+def test_summary_gives_the_spread_and_each_category_s_average():
+    r = rubric("synthetic-page.json")
+    s = summarize(r, [("Doe", score_member(r, {"C1": 2, "C2": True})),
+                      ("Roe", score_member(r, {"C1": 1})),
+                      ("Poe", score_member(r, {}))])
+    assert round(s.sd_c) == 143 and s.max_c == 2000       # population SD of 16.5, 18.5, 20
+    cats = {c.id: c for c in s.categories}
+    assert [c.id for c in s.categories] == [c.id for c in r.categories]
+    assert cats["A"].mean_c == cats["A"].cap_c            # nobody lost points in A
+    assert round(cats["C"].mean_c) == round((150 + 350 + 500) / 3)   # 1.5, 3.5, 5 of 5
+    assert summarize(r, []).categories == [] and summarize(r, []).sd_c is None
+
+
 # ---- no I/O in painter/rubric ---------------------------------------------------------------
 FORBIDDEN_IMPORTS = {"pathlib", "os", "io", "shutil", "requests", "tempfile", "glob"}
 

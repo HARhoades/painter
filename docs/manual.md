@@ -949,10 +949,16 @@ Post grades. It works without connecting; the course comes from the file.
 5. Everything is saved as you go (in `grade-files/_sessions/`, which git
    ignores), with the time spent on each student while the window is active
    (it stops after 2 minutes without a key press or click). The **section
-   summary** across the top shows, for the students marked done, how many,
-   the average, low and high, the time spent, how many are flagged for
-   review, and the most common codes (hover a tile for the full list).
-   **Hide** folds it to one line; Painter remembers the choice.
+   summary** across the top counts the students marked done. On the left:
+   the average, standard deviation and range, each in points and as a
+   percentage of the rubric's total; the time spent (all students); how many
+   are flagged for review; and the most common code (hover for the full
+   lists). On the right, each category's average as a bar, in points; the
+   category with the smallest share of its points is tagged *lowest*, and an
+   off-the-top category shows the average taken off. Hover a category for its
+   subcategories (with five or more categories, also for its name). **Hide**
+   folds it to one line (average, SD, range, flagged); Painter remembers the
+   choice.
 6. **Export grades…** writes the done students' grades and comments into the
    grade file; everyone else is left exactly as they are, and nothing is
    written while a done student has a problem. If another program changed the
