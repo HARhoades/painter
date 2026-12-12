@@ -236,10 +236,11 @@ def test_change_folder_to_a_student_s_own_folder(window, setup, downloads):
     assert window.session.settings.submission_folders["7001"].endswith("Roe-Rick_502")
 
 
-@pytest.mark.parametrize("size", [(1280, 720), (1536, 864), (1920, 1080)])
+@pytest.mark.parametrize("size", [(1366, 768), (1536, 864), (1920, 1080)])
 def test_the_grade_screen_fits_the_window(window, setup, downloads, qtbot, size):
-    """At 1920x1080 scaled 150% and 125% too: nothing past the right edge, and no
-    pane's content wider than the pane (which cut it off)."""
+    """Side by side, from a 1366-wide laptop up (1920x1080 at 125% is 1536):
+    nothing past the right edge, and no pane's content wider than the pane (which
+    cut it off). Narrower windows use the stacked layout (tests below)."""
     from PySide6.QtWidgets import QScrollArea, QWidget
     window.show()
     window.resize(*size)

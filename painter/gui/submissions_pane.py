@@ -70,7 +70,7 @@ class SubmissionsPane(QWidget):
     def __init__(self):
         super().__init__()
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(6, 6, 6, 6)
+        lay.setContentsMargins(10, 10, 10, 10)
         lay.setSpacing(6)
         self.refresh_btn = button("Refresh", "link", self.refresh, "Look for files again")
         self.change_btn = button("Change folder…", "link", self.choose_folder)
@@ -86,6 +86,7 @@ class SubmissionsPane(QWidget):
         self.others.setVisible(False)
         lay.addWidget(self.others)
         self.split = QSplitter(Qt.Vertical)
+        self.split.setHandleWidth(14)
         self.tree = QTreeWidget()
         self.tree.setObjectName("filetree")
         self.tree.setHeaderHidden(True)
@@ -106,6 +107,7 @@ class SubmissionsPane(QWidget):
 
     def set_wide(self, wide: bool) -> None:
         """Full width under the other panes: the file list beside the viewer, not above it."""
+        self.viewer.set_wide(wide)
         orientation = Qt.Horizontal if wide else Qt.Vertical
         if self.split.orientation() != orientation:
             self.split.setOrientation(orientation)

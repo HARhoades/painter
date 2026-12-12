@@ -254,6 +254,20 @@ QScrollBar::handle:hover, QScrollBar::handle:pressed { background: ${secondary};
 QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: 0; background: none; }
 QScrollBar::add-page, QScrollBar::sub-page { background: none; }
 QAbstractScrollArea::corner { background: transparent; border: 0; }
+/* Dividers between panes: a thin line in the field border colour, centred in a
+   wider gap (SPLITTER_HANDLE pixels); sage while hovered, to show it can be dragged. */
+QSplitter::handle:horizontal { background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+    stop:0 transparent, stop:0.42 transparent, stop:0.43 ${field_border},
+    stop:0.57 ${field_border}, stop:0.58 transparent, stop:1 transparent); }
+QSplitter::handle:vertical { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+    stop:0 transparent, stop:0.42 transparent, stop:0.43 ${field_border},
+    stop:0.57 ${field_border}, stop:0.58 transparent, stop:1 transparent); }
+QSplitter::handle:horizontal:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+    stop:0 transparent, stop:0.42 transparent, stop:0.43 ${secondary},
+    stop:0.57 ${secondary}, stop:0.58 transparent, stop:1 transparent); }
+QSplitter::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+    stop:0 transparent, stop:0.42 transparent, stop:0.43 ${secondary},
+    stop:0.57 ${secondary}, stop:0.58 transparent, stop:1 transparent); }
 """)
 
 

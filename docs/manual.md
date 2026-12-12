@@ -963,10 +963,12 @@ Post grades. It works without connecting; the course comes from the file.
        window, or **Dock**, puts it back. Painter remembers whether the pane
        is hidden.
      - **Layout** (Settings › Rubrics › Grade screen layout): **Side by
-       side** puts the four panes in columns, best on a wide screen (about
-       1,600 pixels); **Stacked** puts students, rubric and score in a row
+       side** puts the four panes in columns, for windows about 1,366 pixels
+       wide or more (best from about 1,600); **Stacked** puts students, rubric and score in a row
        with the submissions full width underneath (file list beside the
-       viewer), for narrower screens such as a laptop with display scaling.
+       viewer, the file's name centred over it), for narrower screens such as
+       a laptop with display scaling (down to about 1,100 pixels). Drag the
+       lines between panes to resize them.
        Scroll down to the submissions if the window is short.
    - **Rubric:** a row per code: click anywhere on it (or its tick box) to
      choose it or take it off, or count occurrences with − and +; an

@@ -201,8 +201,10 @@ class FileViewer(QWidget):
         self.folder_btn = button("Open folder", "link", lambda: open_folder(self.path))
         # Two rows, so a narrow pane fits: the name (cut with …) and Open folder,
         # then Open in default app.
-        lay.addLayout(hbox(self.title, self.folder_btn, spacing=10))
-        lay.addLayout(hbox(self.external_btn, None))
+        self.name_row = hbox(self.title, self.folder_btn, spacing=10)
+        self.action_row = hbox(self.external_btn, None)
+        lay.addLayout(self.name_row)
+        lay.addLayout(self.action_row)
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
         self.message = label("", "muted", wrap=True)
@@ -220,6 +222,18 @@ class FileViewer(QWidget):
         self.pdf, self.media = None, None
         self.path: Path | None = None
         self.show_message("Choose a file to see it here.")
+
+    def set_wide(self, wide: bool) -> None:
+        """Full width (the stacked layout): the name centred over the file on a row of
+        its own, Open folder beside Open in default app. Narrow: the name, then Open
+        folder, on one row."""
+        self.title.setAlignment(Qt.AlignCenter if wide else Qt.AlignLeft | Qt.AlignVCenter)
+        self.name_row.removeWidget(self.folder_btn)
+        self.action_row.removeWidget(self.folder_btn)
+        if wide:
+            self.action_row.insertWidget(1, self.folder_btn)
+        else:
+            self.name_row.addWidget(self.folder_btn)
 
     # ---- what is shown -------------------------------------------------------------
     def show_message(self, text: str, path: Path | None = None) -> None:

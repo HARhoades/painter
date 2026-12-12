@@ -49,17 +49,21 @@ def scroller(inner: QWidget) -> QScrollArea:
     return area
 
 
+PANE_PADDING = 10             # inside each pane, off its edges
+SPLITTER_HANDLE = 14         # the gap between panes, with the divider line in it
+
+
 def column() -> tuple[QWidget, QVBoxLayout]:
     w = QWidget()
     lay = QVBoxLayout(w)
-    lay.setContentsMargins(6, 6, 6, 6)
+    lay.setContentsMargins(*[PANE_PADDING] * 4)
     lay.setSpacing(8)
     return w, lay
 
 
-# Narrow enough that the four panes fit a 1280-pixel-wide window (a 1920 screen at
-# 150% scaling) beside the sidebar; the content inside wraps to fit.
-PANE_MIN = (175, 190, 315, 250)
+# Side by side: the four panes fit a 1366-pixel-wide window beside the sidebar, the
+# content inside wrapping to fit. Narrower windows: the stacked layout.
+PANE_MIN = (180, 200, 330, 250)
 COLUMNS_MIN_HEIGHT = 640
 STACKED_TOP_MIN = 480          # stacked: the row of students, rubric and score
 STACKED_FILES_MIN = 360        # stacked: the submissions underneath
@@ -84,8 +88,10 @@ class GradeSessionView(GroupingMixin, View):
         self.page.addWidget(self._summary_strip())
         self.banner = Banner()
         self.page.addWidget(self.banner)
+        self.page.setContentsMargins(24, 28, 24, 28)     # a little more room for the panes
         split = QSplitter(Qt.Horizontal)
-        split.setObjectName("gradepanes")           # one scroll bar style (style.py)
+        split.setObjectName("gradepanes")
+        split.setHandleWidth(SPLITTER_HANDLE)
         split.addWidget(self._students_pane())
         self.files = SubmissionsPane()
         self.files.folder_chosen.connect(self._folder_chosen)
@@ -102,6 +108,7 @@ class GradeSessionView(GroupingMixin, View):
         # Rows: the panes above, and (stacked) the submissions full width below.
         self.outer = QSplitter(Qt.Vertical)
         self.outer.setObjectName("graderows")
+        self.outer.setHandleWidth(SPLITTER_HANDLE)
         self.outer.setChildrenCollapsible(False)
         self.outer.addWidget(split)
         self.page.addWidget(self.outer, 1)
@@ -261,7 +268,7 @@ class GradeSessionView(GroupingMixin, View):
         self.notes = label("", "muted", wrap=True)
         lay.addWidget(self.notes)
         self.cats_widget, self.cats_layout = column()
-        self.cats_layout.setContentsMargins(0, 0, 0, 0)
+        self.cats_layout.setContentsMargins(0, 0, 8, 0)     # clear of the scroll bar
         lay.addWidget(scroller(self.cats_widget), 1)
         return w
 
