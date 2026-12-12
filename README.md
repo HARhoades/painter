@@ -1,7 +1,7 @@
 # Painter
 
 Automates Canvas chores for instructors: bulk submission downloads, rosters,
-grade files and grade posting, and quiz export.
+grade files, grading with a rubric, grade posting, and quiz export.
 
 ## Use
 
@@ -15,12 +15,15 @@ painter download --base-url https://school.instructure.com --course 12345 --assi
 `download` fetches 4 files at a time by default (`--jobs 1` for one at a
 time, in order; the window has the same setting under Settings › Downloads).
 
-There's also a window for downloading submissions, posting grades and
+There's also a window for downloading submissions, making grade files,
+grading a section against a rubric (with each student's submitted files
+beside the rubric, groups, and a section summary), posting grades, and
 writing quiz drafts (offline, in a library folder you choose):
 `pip install -e .[gui]`, then `painter-gui` (see "The window" in the manual).
+Grading works offline too; it replaces the standalone browser grader.
 
 Commands: `list`, `download`, `roster`, `organize`, `grades new`, `grades post`,
-`quiz export`, `quiz uploads`. `painter --help` and `painter <command> --help`
+`rubric check`, `quiz export`, `quiz uploads`. `painter --help` and `painter <command> --help`
 list every option; [docs/manual.md](docs/manual.md) is the full manual, with
 file formats, output layout, exit codes, and a table from the old `--flag`
 options to the new commands. `python -m painter` and `python
@@ -43,8 +46,10 @@ painter/
               rubricfile.py, grading_store.py (grading sessions and records)
   services/   one module per workflow: submissions, roster_export, organize,
               grade_files, grading, quiz_plan, quiz_export, quiz_uploads,
-              quiz_authoring, grading_session / grading_records / grading_rebuild
-              (grading with a rubric)
+              quiz_authoring; grading with a rubric: grading_session (open, score,
+              export, time), grading_actions (code rules), grading_groups,
+              grading_records, grading_rebuild, submission_files (a student's
+              downloaded files), saved_grading (Settings › Saved grading)
   events.py   Reporter, typed events (Stage, ItemDone, Waiting, ActionNeeded),
               QueueReporter for a GUI, watch() for the Canvas client
   errors.py   PainterError and subclasses (AuthFailed, NotFound, InvalidInput, Cancelled, ...)
@@ -52,14 +57,19 @@ painter/
   cli/        main.py (subcommands), commands.py (options -> requests),
               console.py (printing reporter, Ctrl+C), exit_codes.py (one table)
   gui/        the window (PySide6): app.py (main window), session.py, worker.py
-              (TaskRunner), style.py (palette, stylesheet), views/ (one per screen),
-              widgets.py, student_picker.py, quiz_*.py and rich_text.py (the quiz
-              editor's forms); fonts/ (OFL)
+              (TaskRunner), style.py (palette, stylesheet), views/ (one per screen;
+              grade_setup, grade_session and grade_grouping for grading),
+              widgets.py, student_picker.py, grade_widgets.py and grade_summary.py
+              (rubric rows, the summary strip), submissions_pane.py and
+              file_viewers.py (submitted files), *_prefs.py (Settings cards),
+              quiz_*.py and rich_text.py (the quiz editor's forms); fonts/ (OFL)
   credentials.py  saved tokens in the OS credential store (keyring)
   crash.py    crash reports, shared by the CLI and the window
 canvas_fetch_submissions.py   the old script name; runs the same commands
 docs/manual.md                the manual
-tests/                        pytest suite; a fake Canvas, no network
+tests/                        pytest suite; a fake Canvas, no network; golden/ holds
+                              fixed references, including the retired browser
+                              grader's own results for rubrics and grade files
 ```
 
 Only `cli/` prints, prompts, exits or reads command-line options, and only

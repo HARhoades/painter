@@ -1,5 +1,6 @@
 """Write painter/<name>.txt: each input with updates.json applied by Painter's own
-grade-file editing (grade_edits.edited_text), for page_parity.js to read.
+grade-file editing (grade_edits.edited_text). The retired browser grader read
+these back (page/*.reads-painter.json).
 Inputs Painter refuses are skipped. tests/test_grade_file_contract.py checks
 that these files still match what Painter writes.
 

@@ -1028,6 +1028,27 @@ Post grades. It works without connecting; the course comes from the file.
    `grade-files/_records/`: Canvas IDs, codes, adjustments, notes, scores and
    time, but no names), and offers to delete the working session; the record
    is enough to rebuild it.
+8. **Settings › Saved grading** shows how many working sessions and
+   grading records are kept, their size, how many sessions are already posted
+   (a record for the same assignment and section was posted after the
+   session's last change), and the oldest record, with **Open folder** for
+   each.
+   - **Delete posted sessions…** removes the sessions already posted; their
+     records stay, so each can be rebuilt.
+   - **Delete all sessions…** removes every working session. It says how many
+     have grading that was never posted: exported grades stay in the grade
+     files, but codes, notes and anything not exported are lost.
+   - **Delete** *records older than a year / 6 months / 30 days / all
+     records* removes grading records posted before then, and the rubric
+     copies no remaining record uses. Without its record, a session can
+     only be rebuilt from the grade file's comments.
+
+Grading with a rubric replaces the standalone browser grader (the HTML page),
+which is retired: its rubric files open in Painter as they are, its grade
+files read and post the same way, and its comments are written word for
+word (the same checks that compared the two still run against its recorded
+results). Its "Back up" files aren't read; rebuild from the grade file
+instead.
 
 **Post grades.**
 1. Tick files under "Saved grade files" (the grade-files folder, this

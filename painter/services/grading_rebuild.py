@@ -1,5 +1,4 @@
-"""Rebuilding a grading session (rubric grading G2), and bringing work over
-from the browser grader.
+"""Rebuilding a grading session (rubric grading G2).
 
 rebuild_session() fills a new session from what is already known: first the
 latest grading record (exact: groups, notes and time included), then each
@@ -16,12 +15,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
-from pathlib import Path
 
-from painter.errors import InvalidInput
-from painter.rubric import GROUP_LABEL, fmt_grade, load_rubric, parse_comment, rubric_hash
+from painter.rubric import GROUP_LABEL, fmt_grade, parse_comment
 from painter.services.grade_edits import normalize_comments
-from painter.services.grade_files import GradeEntry, GradeFileError, read_blocks_text
+from painter.services.grade_files import GradeEntry
 from painter.services.grading_records import latest_record
 from painter.services.grading_session import (
     Group, Session, StudentState, comment_for, result_for,
@@ -170,84 +167,4 @@ def rebuild_session(s: Session) -> RebuildReport:
         else:
             report.from_file.append(e.key)
     report.likely_groups = _likely_groups(s, report.from_file)
-    return report
-
-
-# ---- the browser grader's backup --------------------------------------------------------------
-@dataclass
-class ImportReport:
-    imported: list[str] = field(default_factory=list)
-    skipped: list[str] = field(default_factory=list)     # backup keys not in the grade file
-    groups: int = 0
-
-
-def _backup(path: Path) -> dict:
-    try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, ValueError) as exc:
-        raise InvalidInput(f"{path} can't be read ({exc})") from None
-    if not isinstance(data, dict) or data.get("kind") != "grader-backup":
-        raise InvalidInput(f"{path} isn't a backup made with the browser grader's Back up.")
-    return data
-
-
-def _backup_keys(s: Session, data: dict) -> dict[str, str]:
-    """The page's student keys ("id:…", or "ix:<n>" for its n-th student) ->
-    this session's keys. Refuses a backup made for another assignment or section."""
-    try:
-        blocks = read_blocks_text(Path(data.get("rosterName") or "backup"),
-                                  data.get("rosterText") or "")
-    except GradeFileError as exc:
-        raise InvalidInput(f"The backup's grade file can't be read: {exc}") from None
-    a = next((b for b in blocks if b["_kind"] == "ASSIGNMENT"), {})
-    sec = next((b for b in blocks if b["_kind"] == "SECTION"), {})
-    if str(a.get("id") or "") != str(s.assignment_id) or \
-            str(sec.get("id") or "") != str(s.section_id if s.section_id is not None else ""):
-        raise InvalidInput("The backup is for another assignment or section than "
-                           f"{s.grade_file.name}.")
-    keys = {}
-    for i, b in enumerate(x for x in blocks if x["_kind"] == "STUDENT"):
-        e = GradeEntry(b["_line"], (b.get("name") or "").strip(), (b.get("id") or "").strip(),
-                       "", "")
-        keys[f"ix:{i}"] = e.key
-        if e.id:
-            keys[f"id:{e.id}"] = e.key
-    return keys
-
-
-def _negated(items) -> list[dict]:
-    """The page's adjustments only took points off, written as positive numbers."""
-    out = []
-    for it in items or []:
-        p = str((it or {}).get("points") if (it or {}).get("points") is not None else "").strip()
-        out.append({"points": f"-{p}" if p and not p.startswith("-") else p,
-                    "reason": (it or {}).get("reason") or ""})
-    return out
-
-
-def import_page_backup(s: Session, path: Path) -> ImportReport:
-    """Bring a browser grader backup (Back up) into a new session for the same
-    grade file and rubric. The caller saves the session."""
-    data = _backup(path)
-    check = load_rubric(data.get("rubricRaw") or "")
-    if not check.ok or rubric_hash(check.rubric) != s.rubric_hash:
-        raise InvalidInput("The backup was made with a different rubric from "
-                           f"{s.rubric.title or s.rubric.id}; open the session with that rubric.")
-    keys, report = _backup_keys(s, data), ImportReport()
-    for page_key, rec in (data.get("students") or {}).items():
-        key = keys.get(page_key)
-        if key not in s.keys:
-            report.skipped.append(page_key)
-            continue
-        adj = rec.get("adj") or {}
-        s.students[key] = StudentState(dict(rec.get("sel") or {}), dict(adj.get("sel") or {}),
-                                       _negated(adj.get("items")), rec.get("note") or "",
-                                       adj.get("note") or "", bool(rec.get("done")))
-        report.imported.append(key)
-    for gid, g in (data.get("groups") or {}).items():
-        members = [keys[m] for m in g.get("members") or [] if keys.get(m) in s.keys]
-        if members:
-            s.groups[gid] = Group(gid, g.get("name") or gid, members, dict(g.get("sel") or {}),
-                                  g.get("note") or "", bool(g.get("done")))
-            report.groups += 1
     return report

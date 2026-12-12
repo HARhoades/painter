@@ -1,9 +1,11 @@
 """The grade-file contract (rubric grading phase G0).
 
-Painter and the standalone browser grader exchange grade files until the page
-is retired. tests/golden/grade_files holds the inputs, what the page read and
-wrote for each (page/, from page_parity.js) and what Painter writes for each
-(painter/, from make_painter_exports.py). These tests hold both sides to it:
+Painter and the standalone browser grader exchanged grade files until the page
+was retired (G6). tests/golden/grade_files holds the inputs, what the page read
+and wrote for each (page/, committed when the page still ran: the fixed
+reference now) and what Painter writes for each (painter/, from
+make_painter_exports.py). These tests hold Painter to it, so grade files
+written by either still read the same:
 
 - both read the same students, grades and comments from every file Painter accepts;
 - every file the page exports reads back as written and plans cleanly;
@@ -136,7 +138,8 @@ def test_page_exports_of_refused_files_stay_refused(fake_canvas, name):
 @pytest.mark.parametrize("name", ACCEPTED)
 def test_painter_exports_are_current(name):
     """painter/*.txt is what Painter writes today; rerun make_painter_exports.py
-    and page_parity.js if this fails after a deliberate change."""
+    if this fails after a deliberate change (the page is retired, so the
+    page/*.reads-painter.json goldens can't be regenerated: keep the format)."""
     text = exporter().painter_export(name, UPDATES[name])
     assert text.encode("utf-8") == (GOLD / "painter" / name).read_bytes()
 

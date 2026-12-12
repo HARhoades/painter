@@ -1,6 +1,6 @@
 """Scoring a student against a rubric. No I/O.
 
-A port of the browser grader's grading-core.js (its results and messages
+A port of the retired browser grader's grading-core.js (its results and messages
 are kept, tests/golden/rubrics), plus shared limits, codes straight in a
 category beside its subcategories, per-code limits on instructor-entered
 points, and adjustments that add points as well as take them off.

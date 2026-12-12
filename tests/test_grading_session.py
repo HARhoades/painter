@@ -4,15 +4,13 @@ The roadmap's "done when": grade, close, reopen restores everything; export
 writes only done students; a file changed elsewhere is never overwritten;
 post, delete the session, rebuild restores everyone, groups and time
 included; without the record, rebuild from the file restores every exported
-student; a browser grader backup gives the page's comments; time stops
-after 2 idle minutes.
+student; time stops after 2 idle minutes.
 """
 from __future__ import annotations
 
 from datetime import datetime
 import json
 from pathlib import Path
-import shutil
 
 import pytest
 
@@ -20,7 +18,7 @@ from painter.errors import InvalidInput
 from painter.rubric import fmt_grade
 from painter.services.grade_edits import FileChanged
 from painter.services.grade_files import parse_grade_file
-from painter.services.grading_rebuild import import_page_backup, rebuild_session
+from painter.services.grading_rebuild import rebuild_session
 from painter.services.grading_records import write_record
 from painter.services.grading_session import (
     Group, SessionRequest, TimeKeeper, comment_for, delete_session, export_grades, is_done,
@@ -388,63 +386,3 @@ def test_a_record_from_another_rubric_version_falls_back_to_the_file(setup, tmp_
     report = rebuild_session(t)
     assert report.warnings and "another version of the rubric" in report.warnings[0]
     assert report.from_file == ["id:501", "id:502", "id:503"]
-
-
-# ---- the browser grader's backup ----------------------------------------------------------------
-def page_backup(tmp_path, cases, gf: Path) -> Path:
-    """A backup as the page's Back up writes it: one student per case, each
-    group case a group of one (as the page scores a group of one)."""
-    students, groups = {}, {}
-    for i, case in enumerate(cases):
-        key = f"id:{501 + i}"
-        rec = {"sel": {}, "note": "", "done": True,
-               "adj": {"sel": {}, "items": case["items"], "note": ""}}
-        if case["group"]:
-            groups[f"g{i}"] = {"name": f"Group {i}", "members": [key], "sel": case["shared"],
-                               "note": case["notes"][0], "done": True}
-            rec["adj"].update(sel=case["individual"], note=case["notes"][1])
-        else:
-            rec.update(sel=case["shared"], note=case["notes"][0])
-        students[key] = rec
-    data = {"kind": "grader-backup", "version": 1, "rubricRaw": RUBRIC.read_text(encoding="utf-8"),
-            "rosterText": gf.read_text(encoding="utf-8"), "rosterName": gf.name,
-            "students": students, "groups": groups, "cur": 0}
-    path = tmp_path / "backup.json"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    return path
-
-
-def test_a_page_backup_gives_the_page_s_comments(tmp_path):
-    cases = [c for c in json.loads((GOLD / "page" / "synthetic-page.cases.json")
-                                   .read_text(encoding="utf-8")) if not c["expect"]["errors"]][:40]
-    roster = [(f"Student {i}", 501 + i) for i in range(len(cases))]
-    gf = grade_file(tmp_path, students=roster)
-    s = open_session(SessionRequest(gf, RUBRIC, root=tmp_path / "g")).session
-    report = import_page_backup(s, page_backup(tmp_path, cases, gf))
-    assert len(report.imported) == 40 and not report.skipped
-    assert report.groups == sum(c["group"] for c in cases)
-    for i, case in enumerate(cases):
-        key = f"id:{501 + i}"
-        assert comment_for(s, key) == case["expect"]["comment"], i
-        assert result_for(s, key).total_c == case["expect"]["total_c"]
-        assert is_done(s, key)
-
-
-def test_a_backup_for_another_assignment_or_rubric_is_refused(tmp_path):
-    case = {"group": False, "shared": {"C1": 1}, "individual": {}, "items": [],
-            "notes": [""]}
-    gf = grade_file(tmp_path)
-    s = open_session(SessionRequest(gf, RUBRIC, root=tmp_path / "g")).session
-    backup = page_backup(tmp_path, [case], gf)
-    data = json.loads(backup.read_text(encoding="utf-8"))
-    data["rosterText"] = data["rosterText"].replace("id=7001", "id=7002")
-    backup.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(InvalidInput, match="another assignment or section"):
-        import_page_backup(s, backup)
-    other = json.loads(RUBRIC.read_text(encoding="utf-8"))
-    other["title"] = "Changed"
-    data = json.loads(page_backup(tmp_path, [case], gf).read_text(encoding="utf-8"))
-    data["rubricRaw"] = json.dumps(other)
-    backup.write_text(json.dumps(data), encoding="utf-8")
-    with pytest.raises(InvalidInput, match="different rubric"):
-        import_page_backup(s, backup)

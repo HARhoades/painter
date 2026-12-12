@@ -2,8 +2,9 @@
 
 tests/golden/rubrics/page/*.cases.json hold generated cases and what the
 page's own grading-core.js made of each: the total, errors, warnings,
-review flags and the comment, word for word (page_parity.js, one-time; the
-results are committed). Painter must match all of it.
+review flags and the comment, word for word. The page is retired (G6) and its
+scripts are gone; these committed results are the fixed reference, and
+Painter must match all of it.
 
 The page only took points off in its adjustments; Painter's adjustments are
 signed, so the page's "2" is Painter's "-2" here.

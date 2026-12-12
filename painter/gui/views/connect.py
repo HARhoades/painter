@@ -13,6 +13,7 @@ from painter.gui.download_prefs import DownloadPrefs
 from painter.gui.grade_prefs import GradeFilePrefs
 from painter.gui.quiz_prefs import QuizPrefs
 from painter.gui.rubric_prefs import RubricPrefs
+from painter.gui.saved_grading_prefs import SavedGradingPrefs
 from painter.gui.session import ENV, check_connection
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, heading, hbox, label, show_problem
@@ -51,6 +52,8 @@ class ConnectView(View):
         self.page.addWidget(self.quiz_prefs)
         self.rubric_prefs = RubricPrefs(self.session)
         self.page.addWidget(self.rubric_prefs)
+        self.saved_grading = SavedGradingPrefs(self.session)
+        self.page.addWidget(self.saved_grading)
 
         self.banner = Banner()
         self.page.addWidget(self.banner)
@@ -287,6 +290,7 @@ class ConnectView(View):
         self.download_prefs.load()
         self.quiz_prefs.load()
         self.rubric_prefs.load()
+        self.saved_grading.load()
         if s.canvas is not None and self._checked:
             return                                   # back in Settings: leave it as it was
         if not self.url.text():
