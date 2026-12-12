@@ -67,6 +67,9 @@ painter/
   crash.py    crash reports, shared by the CLI and the window
 canvas_fetch_submissions.py   the old script name; runs the same commands
 docs/manual.md                the manual
+docs/plans/                   plans and decisions: start with its README
+                              (status, the rubric grading roadmap, rubric
+                              authoring next)
 tests/                        pytest suite; a fake Canvas, no network; golden/ holds
                               fixed references, including the retired browser
                               grader's own results for rubrics and grade files
