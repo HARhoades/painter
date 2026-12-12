@@ -397,4 +397,5 @@ def test_both_panes_share_one_scroll_bar_style(window, setup):
     split = g.findChild(QSplitter, "gradepanes")
     assert split is not None
     from painter.gui.style import build_qss
-    assert "QSplitter#gradepanes QScrollBar::handle" in build_qss()
+    qss = build_qss()
+    assert "\nQScrollBar::handle { " in qss and "border-radius: 4px" in qss   # everywhere

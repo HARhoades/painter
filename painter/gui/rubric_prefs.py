@@ -1,9 +1,21 @@
-"""Settings › Rubrics: the rubric folder (beside the quiz library, not in it)."""
+"""Settings › Rubrics: the rubric folder (beside the quiz library, not in it), and
+how the Grade screen arranges its panes."""
 from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtWidgets import QButtonGroup, QRadioButton
+
 from painter.gui.widgets import Card, FolderPicker, button, hbox, label
+
+LAYOUTS = (
+    ("columns", "Side by side",
+     "Students, submissions, rubric and score in four columns. Best on a wide screen "
+     "(about 1,600 pixels or more)."),
+    ("stacked", "Stacked",
+     "Students, rubric and score in a row, with the submissions full width underneath. "
+     "For narrower screens, such as a laptop with display scaling."),
+)
 
 HINT = ("Where your rubric files are kept (.json, Painter's format or the browser "
         "grader's). Rubrics hold no student data, so the folder can be on OneDrive or in "
@@ -30,6 +42,17 @@ class RubricPrefs(Card):
         self.suggest = button("", "link", self._use_suggestion)
         self.body.addLayout(hbox(self.suggest, None))
         self.body.addWidget(label(HINT, "muted", wrap=True))
+        self.body.addWidget(label("<b>Grade screen layout</b>"))
+        self.layouts = QButtonGroup(self)
+        self.layout_buttons: dict[str, QRadioButton] = {}
+        for value, name, text in LAYOUTS:
+            rb = QRadioButton(name)
+            rb.setAccessibleName(f"Grade screen layout: {name}")
+            self.layouts.addButton(rb)
+            self.layout_buttons[value] = rb
+            rb.toggled.connect(lambda on, v=value: on and self._save_layout(v))
+            self.body.addWidget(rb)
+            self.body.addWidget(label(text, "muted", wrap=True))
 
     def load(self) -> None:
         self.folder.blockSignals(True)
@@ -37,6 +60,11 @@ class RubricPrefs(Card):
         self.folder.set_path(self.session.settings.rubric_library)
         self.folder.edit.blockSignals(False)
         self.folder.blockSignals(False)
+        rb = self.layout_buttons.get(self.session.settings.grade_layout,
+                                     self.layout_buttons["columns"])
+        rb.blockSignals(True)
+        rb.setChecked(True)
+        rb.blockSignals(False)
         self._show_suggestion()
 
     def _show_suggestion(self):
@@ -54,3 +82,7 @@ class RubricPrefs(Card):
         self.session.settings.rubric_library = str(Path(text)) if text else ""
         self.session.save()
         self._show_suggestion()
+
+    def _save_layout(self, value: str) -> None:
+        self.session.settings.grade_layout = value
+        self.session.save()

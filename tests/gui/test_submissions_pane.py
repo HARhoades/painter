@@ -259,3 +259,56 @@ def test_the_grade_screen_fits_the_window(window, setup, downloads, qtbot, size)
     codes = g.cats_widget.parentWidget().parentWidget()
     assert codes.horizontalScrollBar().maximum() == 0
     assert g.strip.body_w.height() >= g.strip.body_w.minimumSizeHint().height()
+
+
+# ---- the stacked layout (Settings › Rubrics › Grade screen layout) ----------------------
+def test_settings_chooses_the_grade_screen_layout(window):
+    prefs = window.views["connect"].rubric_prefs
+    prefs.load()
+    assert prefs.layout_buttons["columns"].isChecked()
+    prefs.layout_buttons["stacked"].setChecked(True)
+    assert window.session.settings.grade_layout == "stacked"
+
+
+def test_stacked_puts_the_submissions_full_width_underneath(window, setup, downloads):
+    window.session.settings.grade_layout = "stacked"
+    g = start(window, setup)
+    assert g.outer.widget(1) is g.files and g.split.count() == 3
+    assert g.files.split.orientation() == Qt.Horizontal          # file list beside the viewer
+    assert g.files.width() > g.split.widget(1).width()            # wider than the rubric pane
+    g.files.popout_btn.click()
+    assert g.files.window() is g.files_window
+    g.files_window.close()
+    assert g.outer.widget(1) is g.files                            # docks back underneath
+    window.session.settings.grade_layout = "columns"
+    window.go("grade_setup")
+    g = start(window, setup)
+    assert g.split.widget(1) is g.files and g.split.count() == 4 and g.outer.count() == 1
+    assert g.files.split.orientation() == Qt.Vertical
+
+
+def test_a_layout_changed_in_settings_applies_when_back_on_the_grade_screen(window, setup,
+                                                                          downloads):
+    g = start(window, setup)
+    window.go("connect")
+    window.views["connect"].rubric_prefs.layout_buttons["stacked"].setChecked(True)
+    window.go("grade_session")
+    assert g.outer.widget(1) is g.files
+
+
+@pytest.mark.parametrize("size", [(1100, 700), (1280, 720)])
+def test_stacked_fits_narrower_windows(window, setup, downloads, qtbot, size):
+    from PySide6.QtWidgets import QScrollArea, QWidget
+    window.session.settings.grade_layout = "stacked"
+    window.show()
+    window.resize(*size)
+    g = start(window, setup)
+    qtbot.wait(100)
+    page = g.findChild(QWidget, "page")
+    assert page.minimumSizeHint().width() <= page.parentWidget().width()
+    for i in range(g.split.count()):
+        pane = g.split.widget(i)
+        content = pane.widget() if isinstance(pane, QScrollArea) else pane
+        room = pane.viewport().width() if isinstance(pane, QScrollArea) else pane.width()
+        assert content.minimumSizeHint().width() <= room, (i, size)
+    assert g.files.height() >= 360

@@ -243,17 +243,17 @@ QPlainTextEdit#filetext { background: #FFFFFF; border: 1px solid ${line}; border
 QLabel#lowavg { color: ${highlight}; font-weight: 700; }
 QLabel#stat { font-family: "${heading_font}"; font-size: 22px; font-weight: 700; }
 QFrame#stattile { background: ${background}; border: 1px solid ${line}; border-radius: 10px; }
-/* One scroll bar style for every pane of the Grade screen. */
-QSplitter#gradepanes QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 0; }
-QSplitter#gradepanes QScrollBar:horizontal { background: transparent; height: 12px; margin: 0 2px; }
-QSplitter#gradepanes QScrollBar::handle { background: ${line}; border-radius: 5px; margin: 1px 2px; }
-QSplitter#gradepanes QScrollBar::handle:vertical { min-height: 32px; }
-QSplitter#gradepanes QScrollBar::handle:horizontal { min-width: 32px; }
-QSplitter#gradepanes QScrollBar::handle:hover { background: ${secondary}; }
-QSplitter#gradepanes QScrollBar::add-line, QSplitter#gradepanes QScrollBar::sub-line {
-    width: 0; height: 0; border: 0; background: none; }
-QSplitter#gradepanes QScrollBar::add-page, QSplitter#gradepanes QScrollBar::sub-page {
-    background: none; }
+/* One scroll bar style everywhere (pages, panes, lists, drop-downs): slim, no
+   arrows, a rounded pill on a clear rounded track. */
+QScrollBar:vertical { background: transparent; width: 12px; margin: 2px 0; border-radius: 6px; }
+QScrollBar:horizontal { background: transparent; height: 12px; margin: 0 2px; border-radius: 6px; }
+QScrollBar::handle { background: ${line}; border-radius: 4px; }
+QScrollBar::handle:vertical { min-height: 32px; margin: 0 2px; }
+QScrollBar::handle:horizontal { min-width: 32px; margin: 2px 0; }
+QScrollBar::handle:hover, QScrollBar::handle:pressed { background: ${secondary}; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; border: 0; background: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: none; }
+QAbstractScrollArea::corner { background: transparent; border: 0; }
 """)
 
 

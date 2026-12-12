@@ -60,6 +60,9 @@ def column() -> tuple[QWidget, QVBoxLayout]:
 # Narrow enough that the four panes fit a 1280-pixel-wide window (a 1920 screen at
 # 150% scaling) beside the sidebar; the content inside wraps to fit.
 PANE_MIN = (175, 190, 315, 250)
+COLUMNS_MIN_HEIGHT = 640
+STACKED_TOP_MIN = 480          # stacked: the row of students, rubric and score
+STACKED_FILES_MIN = 360        # stacked: the submissions underneath
 
 
 class GradeSessionView(GroupingMixin, View):
@@ -96,8 +99,13 @@ class GradeSessionView(GroupingMixin, View):
             split.setCollapsible(i, False)
         split.setSizes([190, 500, 480, 370])
         self.split = split
-        split.setMinimumHeight(640)
-        self.page.addWidget(split, 1)
+        # Rows: the panes above, and (stacked) the submissions full width below.
+        self.outer = QSplitter(Qt.Vertical)
+        self.outer.setObjectName("graderows")
+        self.outer.setChildrenCollapsible(False)
+        self.outer.addWidget(split)
+        self.page.addWidget(self.outer, 1)
+        self.layout_now = "columns"
         self.s = None
         self.key: str | None = None
         self.scope = GROUP
@@ -130,8 +138,7 @@ class GradeSessionView(GroupingMixin, View):
         if self.files_window is None:
             return
         window, self.files_window = self.files_window, None
-        self.split.insertWidget(1, self.files)
-        self.split.setCollapsible(1, False)
+        self._place_files()
         self.files.popout_btn.setText("Pop out")
         window.closed.disconnect(self.dock_files)
         window.deleteLater()
@@ -145,6 +152,30 @@ class GradeSessionView(GroupingMixin, View):
         st.grade_files_open = not st.grade_files_open
         self.session.save()
         self._show_files_pane()
+
+    def arrange(self) -> None:
+        """Side by side or stacked, as set in Settings › Rubrics; the submissions pane
+        goes back to its place unless it's popped out."""
+        self.layout_now = self.session.settings.grade_layout
+        stacked = self.layout_now == "stacked"
+        self.split.setMinimumHeight(STACKED_TOP_MIN if stacked else COLUMNS_MIN_HEIGHT)
+        if self.files_window is None:
+            self._place_files()
+        if stacked:
+            self.outer.setSizes([STACKED_TOP_MIN + 80, STACKED_FILES_MIN + 160])
+
+    def _place_files(self) -> None:
+        stacked = self.layout_now == "stacked"
+        if stacked:
+            self.outer.insertWidget(1, self.files)
+            self.files.setMinimumWidth(0)
+            self.files.setMinimumHeight(STACKED_FILES_MIN)
+        else:
+            self.split.insertWidget(1, self.files)
+            self.split.setCollapsible(1, False)
+            self.files.setMinimumWidth(PANE_MIN[1])
+            self.files.setMinimumHeight(0)
+        self.files.set_wide(stacked)
 
     def _show_files_pane(self) -> None:
         opened = self.session.settings.grade_files_open
@@ -319,6 +350,8 @@ class GradeSessionView(GroupingMixin, View):
             else:
                 self.banner.set("info")
         if self.s is not None:
+            if self.layout_now != self.session.settings.grade_layout:
+                self.arrange()                       # changed in Settings meanwhile
             self._start_timer()
             QApplication.instance().installEventFilter(self)
 
@@ -334,6 +367,7 @@ class GradeSessionView(GroupingMixin, View):
             s.rubric.title, s.grade_file.name) if x))
         self.head_sub.setVisible(True)
         self._build_rubric()
+        self.arrange()
         self.key = s.current if s.current in s.keys else (s.keys[0] if s.keys else None)
         self.scope = GROUP
         self._show_files_pane()

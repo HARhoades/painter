@@ -104,6 +104,13 @@ class SubmissionsPane(QWidget):
         self.student: tuple[int | None, str] = (None, "")
         self._extracted: dict[tuple[str, str], Path] = {}
 
+    def set_wide(self, wide: bool) -> None:
+        """Full width under the other panes: the file list beside the viewer, not above it."""
+        orientation = Qt.Horizontal if wide else Qt.Vertical
+        if self.split.orientation() != orientation:
+            self.split.setOrientation(orientation)
+            self.split.setSizes([380, 700] if wide else [150, 500])
+
     # ---- the folder ---------------------------------------------------------------
     def set_root(self, root: Path | None, assignment_id: int, host: str = "") -> None:
         self.root, self.assignment_id, self.host = root, assignment_id, host

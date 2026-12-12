@@ -959,10 +959,15 @@ Post grades. It works without connecting; the course comes from the file.
        programs, web pages and unknown types never are: **Open folder** shows
        them where they were downloaded. Painter never runs a student's file.
      - **Hide submissions** (above the summary) hides the pane; **Pop out**
-       moves it to a window of its own, for a second screen or a narrow
-       window (the four panes need about 1,600 pixels); closing that window,
-       or **Dock**, puts it back. Painter remembers whether the pane is
-       hidden.
+       moves it to a window of its own, for a second screen; closing that
+       window, or **Dock**, puts it back. Painter remembers whether the pane
+       is hidden.
+     - **Layout** (Settings › Rubrics › Grade screen layout): **Side by
+       side** puts the four panes in columns, best on a wide screen (about
+       1,600 pixels); **Stacked** puts students, rubric and score in a row
+       with the submissions full width underneath (file list beside the
+       viewer), for narrower screens such as a laptop with display scaling.
+       Scroll down to the submissions if the window is short.
    - **Rubric:** a row per code: click anywhere on it (or its tick box) to
      choose it or take it off, or count occurrences with − and +; an
      instructor-entered code then asks for the points and a note. "?" shows the description and an example. Rows say what applies:
