@@ -104,7 +104,7 @@ class SummaryStrip(Card):
         self.body.addLayout(hbox(label("Section summary", "h2"), self.done_text, self.line,
                                  None, self.toggle_btn, spacing=12))
         self.body_w = QWidget()
-        row = QHBoxLayout(self.body_w)
+        row = self.row = QHBoxLayout(self.body_w)
         row.setContentsMargins(0, 6, 0, 0)
         row.setSpacing(12)
         self.overall = panel()
@@ -193,6 +193,12 @@ class Elided(QLabel):
         self.setObjectName(name)
         self.setToolTip(text)
         self.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Fixed)
+
+    def set_full(self, text: str) -> None:
+        self.full = text
+        self.setToolTip(text)
+        self.setText(self.fontMetrics().elidedText(text, Qt.ElideRight, max(self.width(), 1)))
+        self.updateGeometry()
 
     def sizeHint(self) -> QSize:                       # noqa: N802 - Qt name
         w = self.fontMetrics().horizontalAdvance(self.full) + 4

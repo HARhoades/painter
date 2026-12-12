@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from painter.gui.grade_summary import Elided
 from painter.gui.widgets import button, hbox, label
 from painter.services.submission_files import kind_of, may_open_externally
 from painter.storage.tabular import preview_rows
@@ -195,11 +196,13 @@ class FileViewer(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
-        self.title = label("", "h2")
-        self.title.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.title = Elided("", "h2", 2000)         # a long file name ends in … (full on hover)
         self.external_btn = button("Open in default app", "secondary", self._open_external)
         self.folder_btn = button("Open folder", "link", lambda: open_folder(self.path))
-        lay.addLayout(hbox(self.title, None, self.external_btn, self.folder_btn, spacing=10))
+        # Two rows, so a narrow pane fits: the name (cut with …) and Open folder,
+        # then Open in default app.
+        lay.addLayout(hbox(self.title, self.folder_btn, spacing=10))
+        lay.addLayout(hbox(self.external_btn, None))
         self.stack = QStackedWidget()
         lay.addWidget(self.stack, 1)
         self.message = label("", "muted", wrap=True)
@@ -222,7 +225,7 @@ class FileViewer(QWidget):
     def show_message(self, text: str, path: Path | None = None) -> None:
         self._stop_media()
         self.path = path
-        self.title.setText(path.name if path else "")
+        self.title.set_full(path.name if path else "")
         self.message.setText(text)
         self.stack.setCurrentWidget(self.message)
         self._actions()
@@ -231,7 +234,7 @@ class FileViewer(QWidget):
         """Show path; returns what was used (pdf, image, media, text, table, message)."""
         self._stop_media()
         self.path = Path(path)
-        self.title.setText(name or self.path.name)
+        self.title.set_full(name or self.path.name)
         self._actions()
         kind = kind_of(self.path)
         try:

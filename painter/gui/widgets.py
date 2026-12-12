@@ -38,11 +38,18 @@ def button(text: str, role: str = "", slot=None, tip: str = "") -> QPushButton:
     return b
 
 
+WRAP_MIN_WIDTH = 48
+
+
 def label(text: str = "", name: str = "", wrap: bool = False) -> QLabel:
     lab = QLabel(text)
     if name:
         lab.setObjectName(name)
     lab.setWordWrap(wrap)
+    if wrap:
+        # A wrapping label reports its whole line as its minimum width, which
+        # forces panes (and the window) wider than the screen. Let it wrap instead.
+        lab.setMinimumWidth(WRAP_MIN_WIDTH)
     lab.setTextInteractionFlags(Qt.TextSelectableByMouse)
     return lab
 
@@ -412,7 +419,9 @@ def scroll_page(widget: QWidget) -> tuple[QScrollArea, QVBoxLayout]:
     area = QScrollArea(widget)
     area.setWidgetResizable(True)
     area.setFrameShape(QFrame.NoFrame)
-    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    # As needed, never off: content wider than the window scrolls instead of
+    # being cut off at the right edge.
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
     inner = QWidget()
     inner.setObjectName("page")
     lay = QVBoxLayout(inner)

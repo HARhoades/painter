@@ -219,7 +219,9 @@ QFrame#coderow { background: ${surface}; border: 1px solid ${line}; border-radiu
 QFrame#coderow[state="on"] { background: ${primary_tint}; border: 2px solid ${primary}; }
 QFrame#coderow[state="covered"] { background: ${well}; }
 QFrame#coderow[state="inherited"] { background: ${secondary_tint}; border: 1px dashed ${secondary}; }
-QLabel#code { font-family: "${heading_font}"; font-weight: 700; min-width: 38px; }
+QLabel#code { font-family: "${heading_font}"; font-weight: 700; min-width: 30px; }
+/* Compact −, + and ? in a code card, so a card fits a narrow rubric pane. */
+QFrame#coderow QPushButton[role="icon"] { min-width: 22px; max-width: 26px; padding: 0 2px; }
 QPushButton#cathead { text-align: left; padding: 8px 10px; border: 0; border-radius: 8px;
     background: ${well}; font-weight: 700; }
 QLabel#subhead { font-weight: 600; color: ${muted}; padding-top: 6px; }

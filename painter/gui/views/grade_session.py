@@ -41,7 +41,9 @@ def scroller(inner: QWidget) -> QScrollArea:
     area.setWidgetResizable(True)
     area.setWidget(inner)
     area.setFrameShape(QScrollArea.NoFrame)
-    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)    # rows wrap to the width
+    # Rows wrap to the width; a pane dragged narrower than its content scrolls
+    # sideways rather than cutting the content off.
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
     if inner.layout() is not None:          # scroll rather than squash when content grows
         inner.layout().setSizeConstraint(QLayout.SetMinimumSize)
     return area
@@ -53,6 +55,11 @@ def column() -> tuple[QWidget, QVBoxLayout]:
     lay.setContentsMargins(6, 6, 6, 6)
     lay.setSpacing(8)
     return w, lay
+
+
+# Narrow enough that the four panes fit a 1280-pixel-wide window (a 1920 screen at
+# 150% scaling) beside the sidebar; the content inside wraps to fit.
+PANE_MIN = (175, 190, 315, 250)
 
 
 class GradeSessionView(GroupingMixin, View):
@@ -84,7 +91,7 @@ class GradeSessionView(GroupingMixin, View):
         split.addWidget(self.files)
         split.addWidget(self._rubric_pane())
         split.addWidget(self._score_pane())
-        for i, least in enumerate((150, 250, 350, 330)):   # students, files, rubric, score
+        for i, least in enumerate(PANE_MIN):              # students, files, rubric, score
             split.widget(i).setMinimumWidth(least)
             split.setCollapsible(i, False)
         split.setSizes([190, 500, 480, 370])
@@ -267,7 +274,8 @@ class GradeSessionView(GroupingMixin, View):
         self.done_btn = button("Mark done and go to next", "primary", self.done_next)
         self.undone_btn = button("Not done", "secondary", self.not_done)
         self.clear_btn = button("Clear codes", "link", self.clear_codes)
-        lay.addLayout(hbox(self.done_btn, self.undone_btn, None, self.clear_btn))
+        lay.addLayout(hbox(self.done_btn, self.undone_btn, None))
+        lay.addLayout(hbox(None, self.clear_btn))           # its own row: the pane stays narrow
         lay.addWidget(label("/ code entry · Ctrl+Enter done and next · Alt+↓ / Alt+↑ next / "
                             "previous student", "muted", wrap=True))
         lay.addWidget(self._word_count())

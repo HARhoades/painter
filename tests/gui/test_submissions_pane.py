@@ -82,7 +82,7 @@ def test_the_selected_student_s_files_are_listed_and_the_first_shown(window, set
     assert pane.isVisibleTo(g) and g.files_btn.text() == "Hide submissions"
     assert tree_names(pane) == ["blob.bin", "chart.png", "data.csv", "game.py", "macro.docm",
                                 "report.pdf"]                 # ~$ lock file hidden
-    assert pane.viewer.title.text() == "blob.bin"          # the first file, whatever it is
+    assert pane.viewer.title.full == "blob.bin"          # the first file, whatever it is
     assert pane.viewer.stack.currentWidget() is pane.viewer.message     # binary: not shown
 
 
@@ -124,7 +124,7 @@ def test_switching_student_lists_theirs_and_opens_a_copy_from_an_archive(window,
     pane = g.files
     assert pane.student == (503, "De La Cruz, Ana")
     assert tree_names(pane) == ["work.zip", "src/main.py"]
-    assert pane.viewer.title.text() == "src/main.py"       # first file inside the archive
+    assert pane.viewer.title.full == "src/main.py"       # first file inside the archive
     assert pane.viewer.text.toPlainText() == "x = 1\n"
     assert pane.viewer.path != downloads and "painter-zip-" in str(pane.viewer.path)
 
@@ -217,7 +217,7 @@ def test_grading_from_another_assignment_s_downloads(window, setup, tmp_path, mo
     assert pane.others.itemText(1) == "Build a Game (7005)"
     pane.others.activated.emit(1)
     assert tree_names(pane) == ["game", "game", "main.py", "report.pdf"]
-    assert pane.viewer.title.text() == "main.py"
+    assert pane.viewer.title.full == "main.py"
     v = pick(pane, "report.pdf")
     assert v.stack.currentWidget() is v.pdf[0] and v.pdf[1].pageCount() == 1
     assert window.session.settings.submission_folders == {"7001": str(course / "Build-a-Game_7005")}
@@ -234,3 +234,28 @@ def test_change_folder_to_a_student_s_own_folder(window, setup, downloads):
     g.files.change_btn.click()
     assert "report.pdf" in tree_names(g.files)
     assert window.session.settings.submission_folders["7001"].endswith("Roe-Rick_502")
+
+
+@pytest.mark.parametrize("size", [(1280, 720), (1536, 864), (1920, 1080)])
+def test_the_grade_screen_fits_the_window(window, setup, downloads, qtbot, size):
+    """At 1920x1080 scaled 150% and 125% too: nothing past the right edge, and no
+    pane's content wider than the pane (which cut it off)."""
+    from PySide6.QtWidgets import QScrollArea, QWidget
+    window.show()
+    window.resize(*size)
+    g = start(window, setup)
+    g.quick.setText("B2 C1")
+    g.apply_quick()
+    g.done_next()
+    g.go_to("id:502")
+    qtbot.wait(100)
+    page = g.findChild(QWidget, "page")
+    assert page.minimumSizeHint().width() <= page.parentWidget().width()
+    for i in range(g.split.count()):
+        pane = g.split.widget(i)
+        content = pane.widget() if isinstance(pane, QScrollArea) else pane
+        room = pane.viewport().width() if isinstance(pane, QScrollArea) else pane.width()
+        assert content.minimumSizeHint().width() <= room, (i, size)
+    codes = g.cats_widget.parentWidget().parentWidget()
+    assert codes.horizontalScrollBar().maximum() == 0
+    assert g.strip.body_w.height() >= g.strip.body_w.minimumSizeHint().height()

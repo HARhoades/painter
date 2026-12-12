@@ -85,7 +85,7 @@ class CodeRow(QFrame):
         self.points = label("")
         self.more = button("?", "icon", self._toggle_info, f"Details for {code.code}")
         items = [control, self.code_label, self.name] + ([self.flag] if self.flag else [])
-        lay = hbox(*items, self.tag, self.points, self.more, spacing=8)
+        lay = hbox(*items, self.tag, self.points, self.more, spacing=6)
         lay.setStretch(2, 1)                      # the name takes the room, and wraps
         return lay
 
@@ -195,14 +195,15 @@ class AdjustmentsBox(QFrame):
         self.setObjectName("card")
         col = QVBoxLayout(self)
         col.setContentsMargins(12, 8, 12, 8)
-        self.title = label("", "h2")
+        self.title = label("", "h2", wrap=True)     # its own row: wraps between words
         self.add_btn = button("Add adjustment", "secondary", self._add)
-        col.addLayout(hbox(self.title, None, self.add_btn))
+        col.addWidget(self.title)
         col.addWidget(label("Comes off (or is added to) the total after the rubric, such as "
                             "a late penalty or a bump. Each goes in the comment with its reason.",
                             "muted", wrap=True))
         self.grid = QGridLayout()
         col.addLayout(self.grid)
+        col.addLayout(hbox(self.add_btn, None))
         self.items: list[dict] = []
 
     def show_items(self, who: str, items: list[dict]) -> None:
