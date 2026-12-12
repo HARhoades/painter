@@ -15,11 +15,12 @@ import time
 from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
+    QAbstractItemView, QApplication, QLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
     QScrollArea, QSplitter, QVBoxLayout, QWidget,
 )
 
 from painter.gui.grade_summary import StripFigures, SummaryStrip
+from painter.gui.views.grade_grouping import GroupingMixin
 from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
 from painter.gui.views import View
@@ -54,7 +55,7 @@ def column() -> tuple[QWidget, QVBoxLayout]:
     return w, lay
 
 
-class GradeSessionView(View):
+class GradeSessionView(GroupingMixin, View):
     name = "grade_session"
     section = "grading"
     title = "Grade with a rubric"
@@ -194,6 +195,7 @@ class GradeSessionView(View):
         self.list.setObjectName("gradestudents")
         self.list.currentRowChanged.connect(self._row_changed)
         lay.addWidget(self.list, 1)
+        self._grouping_controls(lay)
         return w
 
     def _rubric_pane(self) -> QWidget:
@@ -301,9 +303,11 @@ class GradeSessionView(View):
     def enter(self, session=None, report=None, **kw):
         if session is not None:
             self.load(session)
+            self.banner.clear_actions()
             if report is not None:
                 self.banner.set("info", "Rebuilt from what was already there",
                                 rebuild_text(session, report))
+                self.offer_regroup(report.likely_groups)
             else:
                 self.banner.set("info")
         if self.s is not None:
@@ -312,6 +316,9 @@ class GradeSessionView(View):
 
     def load(self, s) -> None:
         self.s = s
+        self.picking, self.likely_groups = False, []
+        self.list.setSelectionMode(QAbstractItemView.SingleSelection)
+        self._show_picking()
         self.head_title.setText(s.assignment_title or f"Assignment {s.assignment_id}")
         self.head_title.setAccessibleName(self.head_title.text())
         self.head_sub.setText(", ".join(x for x in (
@@ -464,7 +471,7 @@ class GradeSessionView(View):
 
     # ---- students ----
     def _row_changed(self, row: int) -> None:
-        if self.s is None or row < 0 or row >= len(self.s.keys):
+        if self.s is None or self.picking or row < 0 or row >= len(self.s.keys):
             return
         key = self.s.keys[row]
         if key != self.key:
@@ -650,10 +657,7 @@ class GradeSessionView(View):
         if g is None:
             return
         self.group_title.setText(g.name)
-        for m in g.members:
-            b = button(f"{self.s.name_of(m)}   {fmt_grade(result_for(self.s, m).total_c)}", "link",
-                       lambda _=False, k=m: self.go_to(k))
-            self.group_members.addWidget(b)
+        self._group_box_controls(g)
 
     def _bars(self, res) -> None:
         clear(self.bars)

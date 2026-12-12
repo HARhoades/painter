@@ -974,10 +974,26 @@ Post grades. It works without connecting; the course comes from the file.
    - **Score:** the total, a bar per category, problems to fix, review flags
      and warnings (such as a total above the rubric's), the comment exactly
      as it will be written (Copy), and the note at its end.
-   - A student who is in a group (after a rebuild, or a backup brought over
-     from the browser grader) shows "Whole group" and "Only <name>": codes
-     ticked for the whole group apply to every member; the other choice adds
-     codes and adjustments for that student alone.
+   - **Groups.** **Group students…** under the list turns on tick boxes
+     (clicking a row ticks it); **Make group** groups the ticked students as
+     "Group 1", "Group 2", … If one of them is already in a group, the others
+     join that group instead. If more than one of them already has codes or a
+     note, Painter asks whose grading the group starts from (or blank); point
+     adjustments always stay with each student. A group member shows "Whole
+     group" and "Only <name>": codes ticked for the whole group apply to every
+     member; the other choice adds codes and adjustments for that student
+     alone, under "Individual adjustments" in their comment. Marking one
+     member done marks the group done.
+   - The score pane's group card has **Rename**, **Ungroup**, and each member
+     with **Remove**. A student taken out of a group keeps the group's codes
+     (added to their own) and both notes, and is graded on their own from then
+     on; they need marking done again. A group left with one student is
+     ungrouped.
+   - A grade file doesn't say who was grouped. After a rebuild from the file,
+     students with exactly the same codes are listed as likely groups, and
+     **Regroup** on the banner groups them again; it groups a set only if
+     every member's comment stays exactly as it is in the file. A rebuild from
+     a grading record restores the groups as they were.
 4. **Mark done and go to next** (Ctrl+Enter) refuses while the student has a
    problem, including a comment line the grade file would misread. Alt+↓ and
    Alt+↑ move between students; `/` jumps to quick entry.

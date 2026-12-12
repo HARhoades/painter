@@ -306,6 +306,7 @@ class Banner(QFrame):
             w = self.actions.itemAt(i).widget()
             if w:
                 self.actions.takeAt(i)
+                w.hide()                    # gone at once, as in clear()
                 w.deleteLater()
 
 
