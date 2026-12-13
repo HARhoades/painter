@@ -1,17 +1,22 @@
-"""The main window: top bar, task sidebar, one screen at a time."""
+"""The main window: top bar, task sidebar (full or folded to icons), one screen
+at a time, and Settings in a window of its own over the task in progress."""
 from __future__ import annotations
 
+from dataclasses import asdict
+import copy
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QApplication, QButtonGroup, QMainWindow, QMessageBox, QStackedWidget, QVBoxLayout, QWidget,
+    QApplication, QButtonGroup, QDialog, QHBoxLayout, QMainWindow, QMessageBox, QPushButton,
+    QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
 from painter.gui.grade_jobs import GradePostJobs
 from painter.gui.session import Session
-from painter.gui.style import build_qss, load_fonts
-from painter.gui.widgets import Banner, Logo, button, hbox, label
+from painter.gui.style import ICONS, build_qss, load_fonts
+from painter.gui.widgets import Banner, Logo, button, hbox, label, restyle
 from painter.gui.worker import TaskRunner
 
 LATER = ["Roster CSV", "Organize by section", "Quiz export", "Quiz uploads"]
@@ -20,6 +25,25 @@ TASKS = (("download", "Download submissions", "download_setup", "Downloading…"
          ("grading", "Grade with a rubric", "grade_setup", "Grading…"),
          ("grades", "Post grades", "grades_pick", "Working on grades…"),
          ("quizzes", "Quiz drafts", "quizzes_library", "Working on quizzes…"))
+SIDEBAR_WIDE, SIDEBAR_NARROW = 240, 64     # narrow: 40-pixel square buttons, 12 each side
+NAV_ICON = 40
+QWIDGETSIZE_MAX = (1 << 24) - 1
+
+
+class SettingsDialog(QDialog):
+    """The Settings screen, lent to a window of its own while a task is open, so
+    the task stays exactly where it was. The window gives it back when it closes."""
+
+    def __init__(self, win: "MainWindow", view: QWidget):
+        super().__init__(win)
+        self.setObjectName("settingsdialog")
+        self.setWindowTitle("Painter · Settings")
+        self.setWindowModality(Qt.WindowModal)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(view)
+        view.show()
+        self.resize(min(920, max(640, win.width() - 120)), max(520, win.height() - 100))
 
 
 class MainWindow(QMainWindow):
@@ -36,6 +60,7 @@ class MainWindow(QMainWindow):
         self.grade_jobs.changed.connect(self._grade_job_changed)
         self.grade_jobs.done.connect(self._grade_job_done)
         self._close_when_done = False
+        self.settings_dialog: SettingsDialog | None = None
         self.setWindowTitle("Painter")
         self.resize(1240, 860)
 
@@ -166,32 +191,86 @@ class MainWindow(QMainWindow):
         self.go("grades_result", job=job)
 
     def _sidebar(self) -> QWidget:
-        side = QWidget()
+        side = self.side = QWidget()
         side.setObjectName("sidebar")
-        side.setFixedWidth(240)
         lay = QVBoxLayout(side)
         lay.setContentsMargins(12, 18, 12, 18)
         lay.setSpacing(4)
-        lay.addWidget(label("TASKS", "navhead"))
-        self.nav = {}
+        self.nav_head = label("TASKS", "navhead")
+        self.fold_btn = QToolButton()
+        self.fold_btn.setObjectName("navfold")
+        self.fold_btn.setIconSize(QSize(20, 20))
+        self.fold_btn.setCursor(Qt.PointingHandCursor)
+        self.fold_btn.clicked.connect(self.toggle_sidebar)
+        head = QHBoxLayout()
+        head.setContentsMargins(0, 0, 0, 6)
+        head.addWidget(self.nav_head)
+        head.addStretch(1)
+        head.addWidget(self.fold_btn)
+        lay.addLayout(head)
+        self.nav, self.nav_text = {}, {}
         group = QButtonGroup(self)
         group.setExclusive(True)
         for key, text, view, _busy in TASKS:
             b = button(text, "", lambda _=False, v=view: self._nav(v))
             b.setObjectName("nav")
             b.setCheckable(True)
+            b.setIcon(QIcon(str(ICONS / f"task-{key}.svg")))
+            b.setIconSize(QSize(20, 20))
             group.addButton(b)
             self.nav[key] = b
+            self.nav_text[key] = (text, "")
             lay.addWidget(b)
         self.nav_group = group
-        lay.addSpacing(14)
-        lay.addWidget(label("LATER · COMMAND LINE FOR NOW", "navhead"))
+        self.later_box = QWidget()
+        later = QVBoxLayout(self.later_box)
+        later.setContentsMargins(0, 14, 0, 0)
+        later.setSpacing(4)
+        later.addWidget(label("LATER · COMMAND LINE FOR NOW", "navhead"))
         for t in LATER:
             lab = label(t, "later")
             lab.setToolTip("Not in the window yet; use the painter command. See docs/manual.md.")
-            lay.addWidget(lab)
+            later.addWidget(lab)
+        lay.addWidget(self.later_box)
         lay.addStretch(1)
+        self._fold(bool(self.session.settings.sidebar_collapsed))
         return side
+
+    # ---- the task pane, full width or folded to a column of icons ----
+    def toggle_sidebar(self) -> None:
+        self.session.settings.sidebar_collapsed = not self.session.settings.sidebar_collapsed
+        self.session.save()
+        self._fold(self.session.settings.sidebar_collapsed)
+
+    def _fold(self, folded: bool) -> None:
+        """Folded: square icon buttons, each task's name on hover, and the button that
+        opens the pane again at the top. Full: the names, and the button that folds
+        it in the top right corner."""
+        self.folded = folded
+        self.side.setFixedWidth(SIDEBAR_NARROW if folded else SIDEBAR_WIDE)
+        self.nav_head.setVisible(not folded)
+        self.later_box.setVisible(not folded)
+        self.fold_btn.setIcon(QIcon(str(ICONS / ("panel-expand.svg" if folded
+                                                 else "panel-collapse.svg"))))
+        self.fold_btn.setFixedSize(NAV_ICON if folded else 32, 32)
+        tip = "Show the task names" if folded else "Fold the task pane to icons"
+        self.fold_btn.setToolTip(tip)
+        self.fold_btn.setAccessibleName(tip)
+        for key, b in self.nav.items():
+            restyle(b, compact=folded)       # first: its min-height would undo the size
+            if folded:
+                b.setFixedSize(NAV_ICON, NAV_ICON)
+            else:
+                b.setMinimumSize(0, 0)
+                b.setMaximumSize(QWIDGETSIZE_MAX, QWIDGETSIZE_MAX)
+            self._show_nav(key)
+
+    def _show_nav(self, key: str) -> None:
+        """A task button's text and tooltip, as the pane is now (folded: on hover)."""
+        b, (text, tip) = self.nav[key], self.nav_text[key]
+        b.setText("" if self.folded else text)
+        b.setToolTip((f"{text}\n{tip}" if tip else text) if self.folded else tip)
+        b.setAccessibleName(text)
 
     def _course_label(self, course):
         s = self.session
@@ -204,8 +283,10 @@ class MainWindow(QMainWindow):
         for key, b in self.nav.items():
             b.setEnabled(not on or key == cur)
             base, busy = next((t[1], t[3]) for t in TASKS if t[0] == key)
-            b.setText(busy if on and key == cur else f"{base} (later)" if on else base)
-            b.setToolTip("Available after the current task finishes" if on and key != cur else "")
+            self.nav_text[key] = (
+                busy if on and key == cur else f"{base} (later)" if on else base,
+                "Available after the current task finishes" if on and key != cur else "")
+            self._show_nav(key)
         self.course_btn.setEnabled(not on)
         self.settings_btn.setEnabled(not on)
 
@@ -251,18 +332,57 @@ class MainWindow(QMainWindow):
         self.settings_btn.setChecked(on)
         back = on and self.session.canvas is not None
         self.settings_btn.setText("✕  Close settings" if back else "⚙  Settings")
-        self.settings_btn.setToolTip("Back to your courses" if back else
+        self.settings_btn.setToolTip("Close settings" if self.settings_dialog else
+                                     "Back to your courses" if back else
                                      "You're in Settings" if on else "Open settings")
 
     def open_settings(self):
-        if self.runner.running:
+        """Before connecting, Settings is the screen itself. After, it opens in a
+        window over whatever is open, which stays as it is underneath."""
+        if self.settings_dialog is not None:
+            self.settings_dialog.close()         # the button closes the window too
+        elif self.runner.running:
             pass
         elif self.current is self.views["connect"]:
             if self.session.canvas is not None:
                 self.go("home")                  # the button closes Settings
         else:
-            self.go("connect")
+            self._open_settings_window()
+            return
         self._settings_state(self.current is self.views["connect"])
+
+    def _who(self) -> tuple:
+        s = self.session
+        return (s.canvas.base if s.canvas else None, s.user_id)
+
+    def _open_settings_window(self) -> None:
+        view = self.views["connect"]
+        self._before = (copy.deepcopy(asdict(self.session.settings)), self._who())
+        self.stack.removeWidget(view)
+        self.settings_dialog = SettingsDialog(self, view)
+        view.dialog = self.settings_dialog
+        view.enter()
+        if self.current is not None:
+            self.current.settings_opened()
+        self.settings_dialog.finished.connect(self._settings_window_closed)
+        self._settings_state(True)
+        self.settings_dialog.open()
+
+    def _settings_window_closed(self, _result: int = 0) -> None:
+        """Give the Settings screen back to the stack; the task carries on, told what
+        changed. Signed in as someone else meanwhile: back to the course list."""
+        view, dlg = self.views["connect"], self.settings_dialog
+        view.dialog, self.settings_dialog = None, None
+        self.stack.addWidget(view)
+        dlg.deleteLater()
+        self._settings_state(False)
+        before, who = self._before
+        after = asdict(self.session.settings)
+        changed = {k for k, v in after.items() if before.get(k) != v}
+        if who != self._who() and self.current is not None and self.current.needs_canvas:
+            self.go("home")
+        elif self.current is not None:
+            self.current.settings_closed(changed)
 
     # ---- closing during a run ----
     def closeEvent(self, ev):

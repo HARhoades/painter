@@ -127,6 +127,10 @@ class QuizzesLibraryView(View):
         QDesktopServices.openUrl(QUrl.fromLocalFile(self.root))
 
     # ---- drafts ----
+    def settings_closed(self, changed: set[str]) -> None:
+        if "quiz_library" in changed:
+            self.refresh()
+
     def enter(self, message: tuple | None = None, **kw):
         self.refresh()
         if message:

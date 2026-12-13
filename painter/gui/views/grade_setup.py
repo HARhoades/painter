@@ -260,6 +260,13 @@ class GradeSetupView(View):
         self.rubric_file = Path(item.data(Qt.UserRole)) if item else None
 
     # ---- going ----
+    def settings_closed(self, changed: set[str]) -> None:
+        """The lists follow a folder changed in Settings."""
+        if "course_folders" in changed:
+            self.scan_files()
+        if "rubric_library" in changed:
+            self.scan_rubrics()
+
     def enter(self, **kw):
         self.banner.set("info")
         self.scan_files()

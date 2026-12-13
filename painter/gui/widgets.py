@@ -444,6 +444,26 @@ def clear(layout: QLayout) -> None:
             clear(item.layout())
 
 
+def show_now(container: QWidget) -> None:
+    """Show the widgets just added under container now, rather than on a later
+    turn of the event loop (Qt's way for a widget added to a visible layout).
+    Widgets hidden on purpose (explicitly, as clear() does) stay hidden."""
+    for w in container.findChildren(QWidget):
+        if not w.testAttribute(Qt.WA_WState_ExplicitShowHide):
+            w.show()
+
+
+def lay_out_parents_now(widget: QWidget) -> None:
+    """Re-run the layouts of widget's visible parents now, as Qt itself does
+    when a widget is shown, instead of when a posted layout request comes."""
+    parent = widget.parentWidget()
+    while parent is not None and parent.isVisible() and parent.layout() is not None:
+        parent.layout().activate()
+        if parent.isWindow():
+            break
+        parent = parent.parentWidget()
+
+
 def words_match(query: str, *fields) -> bool:
     """Every word typed appears somewhere in the fields (any order, any case)."""
     hay = " ".join(str(f) for f in fields if f is not None).lower()

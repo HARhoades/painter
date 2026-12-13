@@ -106,9 +106,10 @@ def default_browser_profile(env=None, platform: str | None = None) -> Path:
 SETTINGS_FILE = "settings.json"
 
 
-# The Grade screen: four columns side by side, or students, rubric and score in a
-# row with the submissions full width underneath (for narrower screens).
-GRADE_LAYOUTS = ("columns", "stacked")
+# The Grade screen: four columns side by side; students, rubric and score in a row
+# with the submissions full width underneath (for narrower screens); or a grid,
+# students and rubric in a row with the submissions and score underneath.
+GRADE_LAYOUTS = ("columns", "stacked", "grid")
 
 @dataclass
 class Settings:
@@ -132,7 +133,8 @@ class Settings:
     last_grading: dict = field(default_factory=dict)    # {"grade_file", "rubric"} graded last
     grade_summary_open: bool = True                     # the Grade screen's summary strip
     grade_files_open: bool = True                       # the Grade screen's submissions pane
-    grade_layout: str = "columns"                       # "columns" or "stacked" (GRADE_LAYOUTS)
+    grade_layout: str = "columns"                       # "columns", "stacked" or "grid" (GRADE_LAYOUTS)
+    sidebar_collapsed: bool = False                     # the task pane folded to icons
     submission_roots: dict = field(default_factory=dict)  # course id -> folder downloaded to
     submission_folders: dict = field(default_factory=dict)  # assignment id -> folder graded from
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
@@ -169,6 +171,8 @@ def load_settings(path: Path | None = None) -> Settings:
         s.grade_files_open = True
     if s.grade_layout not in GRADE_LAYOUTS:
         s.grade_layout = "columns"
+    if not isinstance(s.sidebar_collapsed, bool):
+        s.sidebar_collapsed = False
     if not isinstance(s.submission_roots, dict):
         s.submission_roots = {}
     if not isinstance(s.submission_folders, dict):

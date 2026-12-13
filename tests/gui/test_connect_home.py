@@ -151,11 +151,12 @@ def test_settings_button_shows_where_you_are(window, qtbot):
     assert b.isChecked() and "Settings" in b.text()      # first run: on Settings
     connect_window(window, qtbot)
     assert not b.isChecked() and b.text().endswith("Settings")
-    window.open_settings()
-    assert window.current is window.views["connect"]
+    window.open_settings()                               # connected: a window over Home
+    assert window.settings_dialog is not None and window.current is window.views["home"]
     assert b.isChecked() and b.text().endswith("Close settings")
-    window.open_settings()                               # pressed again: back to courses
-    assert window.current is window.views["home"] and not b.isChecked()
+    window.open_settings()                               # pressed again: closed
+    assert window.settings_dialog is None and window.current is window.views["home"]
+    assert not b.isChecked()
 
 
 def test_saved_connection_reconnects_on_start(painter_qapp, courses, tmp_path, qtbot):

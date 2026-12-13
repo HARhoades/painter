@@ -383,6 +383,38 @@ def test_the_section_summary_is_a_strip_that_folds(window, setup):
     assert strip.body_w.isVisibleTo(g)
 
 
+def test_typing_and_ticking_never_move_the_panes(window, setup, qtbot):
+    """The summary strip above the panes is rebuilt on each key press and click.
+    It used to shrink and regrow a row at a time as it was rebuilt, moving the
+    panes up and back down: a playing video (a native window) visibly jumped."""
+    from PySide6.QtCore import QEvent, QObject
+    from PySide6.QtWidgets import QApplication
+
+    class Moves(QObject):
+        ys: list = []
+
+        def eventFilter(self, obj, ev):          # noqa: N802 - Qt name
+            if ev.type() == QEvent.Move:
+                self.ys.append(ev.pos().y())
+            return False
+
+    window.resize(1500, 950)
+    window.show()
+    g = start(window, setup)
+    g.quick.setText("C1")
+    g.apply_quick()
+    g.done_next()                                   # the strip has figures and a table
+    g.go_to("id:502")
+    QApplication.processEvents()
+    moves = Moves()
+    g.outer.installEventFilter(moves)
+    before = g.strip.shown
+    qtbot.keyClicks(g.note, "Nice work")
+    g.clear_codes()                                 # a done student: the figures change
+    QApplication.processEvents()
+    assert g.strip.shown != before and moves.ys == []
+
+
 def test_the_lowest_category_is_tagged_only_when_one_fell_short():
     from painter.rubric import CategoryAverage as CA
     full = [CA("A", "Alpha", False, 800, 800), CA("B", "Beta", False, 700, 700)]

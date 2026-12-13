@@ -4,15 +4,19 @@ PDF (QtPdf), images, audio and video (QtMultimedia), text and code (read-only,
 first 5 MB, binary files refused) and CSV (first 5,000 rows). Office files and
 anything the pane can't show go to another program only through
 open_externally(), which refuses every type not on the allowlist
-(services/submission_files.OPEN_EXTERNALLY). Nothing here runs a file.
+(services/submission_files.OPEN_EXTERNALLY). Nothing here runs a file;
+open_terminal() starts a terminal in the file's folder and types nothing in it.
 """
 from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 
-from PySide6.QtCore import QUrl, Qt, Signal
-from PySide6.QtGui import QDesktopServices, QFontDatabase, QImageReader, QPixmap
+from PySide6.QtCore import QEvent, QSize, QUrl, Qt, Signal
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QIcon, QImageReader, QPixmap
 from PySide6.QtWidgets import (
     QLabel, QPlainTextEdit, QScrollArea, QSlider, QStackedWidget, QTableWidget,
     QTableWidgetItem, QVBoxLayout, QWidget,
@@ -42,9 +46,49 @@ def open_externally(path: Path) -> bool:
     return bool(OPENER(QUrl.fromLocalFile(str(path))))
 
 
+def _folder_of(path: Path) -> Path:
+    return Path(path) if Path(path).is_dir() else Path(path).parent
+
+
 def open_folder(path: Path) -> bool:
-    folder = Path(path) if Path(path).is_dir() else Path(path).parent
-    return bool(OPENER(QUrl.fromLocalFile(str(folder))))
+    return bool(OPENER(QUrl.fromLocalFile(str(_folder_of(path)))))
+
+
+LINUX_TERMINALS = ("x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal", "xterm")
+
+
+def terminal_command(platform: str = sys.platform, which=shutil.which) -> list[str] | None:
+    """The command that opens a terminal in its working directory, or None.
+    The folder is passed only as the working directory, never on the command
+    line, so a folder name (a student's, say) is never read as arguments:
+    Windows Terminal's "-d ." means "here", PowerShell starts where it's run."""
+    if platform == "win32":
+        return ["wt.exe", "-d", "."] if which("wt.exe") else ["powershell.exe", "-NoExit"]
+    if platform == "darwin":
+        return ["open", "-a", "Terminal", "."]
+    return next(([t] for t in LINUX_TERMINALS if which(t)), None)
+
+
+def _launch(cmd: list[str], cwd: str) -> None:
+    flags = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)     # Windows: a window of its own
+    subprocess.Popen(cmd, cwd=cwd, creationflags=flags, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+LAUNCH = _launch                            # replaced in tests
+
+
+def open_terminal(path: Path) -> bool:
+    """A terminal in the folder of path (or path, if it's a folder). False if
+    there's no terminal to start or it couldn't be started."""
+    folder, cmd = _folder_of(path), terminal_command()
+    if cmd is None or not folder.is_dir():
+        return False
+    try:
+        LAUNCH(cmd, str(folder))
+    except OSError:
+        return False
+    return True
 
 
 def read_text(path: Path) -> tuple[str | None, bool]:
@@ -117,8 +161,16 @@ class ImageView(QWidget):
             self._show()
 
 
+SKIP_MS = 10_000                    # the back and forward buttons: 10 seconds
+TIME_FROM = 260                     # pixels wide: room for the time beside the bar
+ICON_DIR = Path(__file__).resolve().parent / "icons"
+
+
 class MediaView(QWidget):
-    """Audio and video. A file the codecs can't play reports `failed`."""
+    """Audio and video. A file the codecs can't play reports `failed`. Under the
+    picture, one row: back 10 s, play/pause and forward 10 s (small marigold
+    buttons, the bar's height), the progress bar, and the time when there's room
+    (always on the bar's tooltip)."""
     failed = Signal(str)
 
     def __init__(self):
@@ -128,15 +180,31 @@ class MediaView(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         self.video = QVideoWidget()
+        self.video.setToolTip("Click to play or pause")
+        self.video.setCursor(Qt.PointingHandCursor)
+        # The picture is drawn in a child window; a click lands on it or, passed
+        # through, on the video widget itself. Either way it plays or pauses.
+        for w in (self.video, *self.video.findChildren(QWidget)):
+            w.installEventFilter(self)
         lay.addWidget(self.video, 1)
         self.player, self.audio = QMediaPlayer(self), QAudioOutput(self)
         self.player.setAudioOutput(self.audio)
         self.player.setVideoOutput(self.video)
-        self.play_btn = button("Play", "secondary", self.toggle_play)
         self.slider = QSlider(Qt.Horizontal)
+        self.slider.setObjectName("mediabar")         # marigold as it fills (style.py)
+        self.slider.setAccessibleName("Position in the recording")
         self.slider.sliderMoved.connect(self.player.setPosition)
         self.time = label("", "muted")
-        lay.addLayout(hbox(self.play_btn, self.slider, self.time, spacing=10))
+        self.time.setMinimumWidth(1)                  # hidden, not squeezing, when narrow
+        self.back_btn = button("−10", "media", lambda: self.skip(-SKIP_MS), "Back 10 seconds")
+        self.play_btn = button("", "media", self.toggle_play)
+        self.play_btn.setIconSize(QSize(12, 12))
+        self.fwd_btn = button("+10", "media", lambda: self.skip(SKIP_MS), "Forward 10 seconds")
+        self.back_btn.setAccessibleName("Back 10 seconds")
+        self.fwd_btn.setAccessibleName("Forward 10 seconds")
+        self._show_playing(False)
+        lay.addLayout(hbox(self.back_btn, self.play_btn, self.fwd_btn, self.slider, self.time,
+                           spacing=6))
         self.player.durationChanged.connect(lambda d: self.slider.setRange(0, d))
         self.player.positionChanged.connect(self._moved)
         self.player.errorOccurred.connect(lambda _e, text: self.failed.emit(text or "error"))
@@ -150,6 +218,16 @@ class MediaView(QWidget):
         self.player.stop()
         self.player.setSource(QUrl())
 
+    def eventFilter(self, obj, ev):                     # noqa: N802 - Qt name
+        if ev.type() == QEvent.MouseButtonRelease and ev.button() == Qt.LeftButton \
+                and obj.rect().contains(ev.position().toPoint()):
+            self.toggle_play()
+            return True
+        if ev.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick) \
+                and ev.button() == Qt.LeftButton:
+            return True                                  # the release decides
+        return False
+
     def toggle_play(self) -> None:
         from PySide6.QtMultimedia import QMediaPlayer
         if self.player.playbackState() == QMediaPlayer.PlayingState:
@@ -157,15 +235,33 @@ class MediaView(QWidget):
         else:
             self.player.play()
 
+    def skip(self, ms: int) -> None:
+        """Back or forward by ms, kept within the recording."""
+        end = self.player.duration()
+        pos = max(0, self.player.position() + ms)
+        self.player.setPosition(min(pos, end) if end > 0 else pos)
+
     def _state(self, state) -> None:
         from PySide6.QtMultimedia import QMediaPlayer
-        self.play_btn.setText("Pause" if state == QMediaPlayer.PlayingState else "Play")
+        self._show_playing(state == QMediaPlayer.PlayingState)
+
+    def _show_playing(self, playing: bool) -> None:
+        self.play_btn.setIcon(QIcon(str(ICON_DIR / ("media-pause.svg" if playing
+                                                    else "media-play.svg"))))
+        what = "Pause" if playing else "Play"
+        self.play_btn.setToolTip(what)
+        self.play_btn.setAccessibleName(what)
+
+    def resizeEvent(self, ev):                          # noqa: N802 - Qt name
+        super().resizeEvent(ev)
+        self.time.setVisible(ev.size().width() >= TIME_FROM)
 
     def _moved(self, ms: int) -> None:
         self.slider.setValue(ms)
         self.time.setText(f"{ms // 60000}:{ms // 1000 % 60:02d} / "
                           f"{self.player.duration() // 60000}:"
                           f"{self.player.duration() // 1000 % 60:02d}")
+        self.slider.setToolTip(self.time.text())
 
 
 def make_pdf_view() -> tuple[QWidget, object] | None:
@@ -197,11 +293,14 @@ class FileViewer(QWidget):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(6)
         self.title = Elided("", "h2", 2000)         # a long file name ends in … (full on hover)
+        self.title.setMinimumWidth(32)             # room for both links in the narrowest pane
         self.external_btn = button("Open in default app", "secondary", self._open_external)
         self.folder_btn = button("Open folder", "link", lambda: open_folder(self.path))
-        # Two rows, so a narrow pane fits: the name (cut with …) and Open folder,
-        # then Open in default app.
-        self.name_row = hbox(self.title, self.folder_btn, spacing=10)
+        self.terminal_btn = button("Open terminal", "link", self._open_terminal,
+                                   "Open a terminal in this file's folder")
+        # Two rows, so a narrow pane fits: the name (cut with …), Open folder and
+        # Open terminal, then Open in default app.
+        self.name_row = hbox(self.title, self.folder_btn, self.terminal_btn, spacing=10)
         self.action_row = hbox(self.external_btn, None)
         lay.addLayout(self.name_row)
         lay.addLayout(self.action_row)
@@ -225,15 +324,18 @@ class FileViewer(QWidget):
 
     def set_wide(self, wide: bool) -> None:
         """Full width (the stacked layout): the name centred over the file on a row of
-        its own, Open folder beside Open in default app. Narrow: the name, then Open
-        folder, on one row."""
+        its own, Open folder and Open terminal beside Open in default app. Narrow: the
+        name, then Open folder and Open terminal, on one row."""
         self.title.setAlignment(Qt.AlignCenter if wide else Qt.AlignLeft | Qt.AlignVCenter)
-        self.name_row.removeWidget(self.folder_btn)
-        self.action_row.removeWidget(self.folder_btn)
+        for b in (self.folder_btn, self.terminal_btn):
+            self.name_row.removeWidget(b)
+            self.action_row.removeWidget(b)
         if wide:
             self.action_row.insertWidget(1, self.folder_btn)
+            self.action_row.insertWidget(2, self.terminal_btn)
         else:
             self.name_row.addWidget(self.folder_btn)
+            self.name_row.addWidget(self.terminal_btn)
 
     # ---- what is shown -------------------------------------------------------------
     def show_message(self, text: str, path: Path | None = None) -> None:
@@ -341,6 +443,11 @@ class FileViewer(QWidget):
         has = self.path is not None
         self.external_btn.setVisible(has and may_open_externally(self.path))
         self.folder_btn.setVisible(has)
+        self.terminal_btn.setVisible(has)
+
+    def _open_terminal(self) -> None:
+        if self.path is not None and not open_terminal(self.path):
+            self.terminal_btn.setToolTip("Painter couldn't start a terminal on this computer")
 
     def _open_external(self) -> None:
         if self.path is not None:

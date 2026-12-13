@@ -184,6 +184,124 @@ def test_video_plays_in_the_pane_or_says_why_not(tmp_path, qtbot, opened):
     viewer.show_message("x")                                 # stops the player
 
 
+def test_clicking_the_video_plays_or_pauses_it(qtbot):
+    if not fv.has_multimedia():
+        pytest.skip("QtMultimedia isn't installed")
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QWidget
+    media = fv.MediaView()
+    qtbot.addWidget(media)
+    media.resize(400, 300)
+    media.show()
+    clicks = []
+    media.toggle_play = lambda: clicks.append(1)
+    middle = QPoint(media.video.width() // 2, media.video.height() // 2)
+    qtbot.mouseClick(media.video, Qt.LeftButton, pos=middle)
+    assert len(clicks) == 1
+    inner = [c for c in media.video.findChildren(QWidget) if c.isVisible()]
+    for child in inner:                                       # the picture's own window
+        qtbot.mouseClick(child, Qt.LeftButton, pos=QPoint(5, 5))
+    assert len(clicks) == 1 + len(inner)
+    qtbot.mouseClick(media.video, Qt.RightButton, pos=middle)   # only a left click
+    assert len(clicks) == 1 + len(inner)
+    assert "play or pause" in media.video.toolTip()
+
+
+def test_back_and_forward_10_seconds_stay_within_the_recording(qtbot):
+    if not fv.has_multimedia():
+        pytest.skip("QtMultimedia isn't installed")
+
+    class Player:                                    # stands in for QMediaPlayer
+        def __init__(self, at, end):
+            self.at, self.end = at, end
+
+        def position(self):
+            return self.at
+
+        def duration(self):
+            return self.end
+
+        def setPosition(self, ms):                   # noqa: N802 - Qt name
+            self.at = ms
+
+    media = fv.MediaView()
+    qtbot.addWidget(media)
+    real, media.player = media.player, Player(25_000, 60_000)
+    media.fwd_btn.click()
+    assert media.player.at == 35_000
+    media.back_btn.click()
+    media.back_btn.click()
+    assert media.player.at == 15_000
+    media.player.at = 4_000
+    media.back_btn.click()
+    assert media.player.at == 0                      # not before the start
+    media.player.at = 55_000
+    media.fwd_btn.click()
+    assert media.player.at == 60_000                 # not past the end
+    media.player = real
+    assert media.back_btn.toolTip() == "Back 10 seconds"
+    assert media.fwd_btn.toolTip() == "Forward 10 seconds"
+    assert media.slider.objectName() == "mediabar"
+
+
+def test_the_player_controls_fit_the_narrowest_pane(qtbot):
+    if not fv.has_multimedia():
+        pytest.skip("QtMultimedia isn't installed")
+    from painter.gui.views.grade_session import PANE_MIN
+    media = fv.MediaView()
+    qtbot.addWidget(media)
+    assert media.minimumSizeHint().width() <= PANE_MIN[1] - 20     # the pane's 10 px padding
+    row = media.layout().itemAt(1).layout()                          # one row, buttons first
+    assert [row.itemAt(i).widget() for i in range(row.count())] == [
+        media.back_btn, media.play_btn, media.fwd_btn, media.slider, media.time]
+    assert media.back_btn.sizeHint().height() <= 24                  # the bar's height, about
+    media.show()
+    media.resize(180, 200)
+    qtbot.wait(20)
+    assert not media.time.isVisible()                                # narrow: on the tooltip
+    media.resize(420, 200)
+    qtbot.wait(20)
+    assert media.time.isVisible()
+    assert media.play_btn.toolTip() == "Play"
+    media._show_playing(True)
+    assert media.play_btn.toolTip() == media.play_btn.accessibleName() == "Pause"
+    from painter.gui.style import build_qss
+    assert "QSlider#mediabar::sub-page:horizontal" in build_qss()
+    assert "#F4BE4F" in build_qss().split("QSlider#mediabar::sub-page:horizontal", 1)[1][:90]
+
+
+def test_open_terminal_starts_one_in_the_file_s_folder(tmp_path, qtbot, opened, monkeypatch):
+    started = []
+    monkeypatch.setattr(fv, "LAUNCH", lambda cmd, cwd: started.append((cmd, cwd)))
+    monkeypatch.setattr(fv, "terminal_command", lambda: ["term"])
+    viewer = fv.FileViewer()
+    qtbot.addWidget(viewer)
+    page = tmp_path / "Roe; rm -rf" / "notes.txt"             # odd names never reach the command
+    page.parent.mkdir()
+    page.write_text("hi", encoding="utf-8")
+    assert not viewer.terminal_btn.isVisibleTo(viewer)       # nothing shown yet
+    viewer.show_file(page)
+    assert viewer.terminal_btn.isVisibleTo(viewer)
+    assert viewer.terminal_btn.property("role") == viewer.folder_btn.property("role") == "link"
+    viewer.terminal_btn.click()
+    assert started == [(["term"], str(page.parent))]
+    row = [viewer.name_row.itemAt(i).widget() for i in range(viewer.name_row.count())]
+    assert row.index(viewer.terminal_btn) == row.index(viewer.folder_btn) + 1
+    viewer.set_wide(True)                                     # stacked: on the action row
+    row = [viewer.action_row.itemAt(i).widget() for i in range(viewer.action_row.count())]
+    assert row.index(viewer.terminal_btn) == row.index(viewer.folder_btn) + 1
+
+
+def test_the_terminal_for_each_system():
+    has = lambda *names: (lambda n: n in names)                # noqa: E731
+    assert fv.terminal_command("win32", has("wt.exe")) == ["wt.exe", "-d", "."]
+    assert fv.terminal_command("win32", has()) == ["powershell.exe", "-NoExit"]
+    assert fv.terminal_command("darwin", has()) == ["open", "-a", "Terminal", "."]
+    assert fv.terminal_command("linux", has("xterm")) == ["xterm"]
+    assert fv.terminal_command("linux", has()) is None
+    assert fv.open_terminal(Path("/no/such/folder/x.txt")) is False
+
+
 def test_the_pane_pops_out_to_its_own_window_and_docks_back(window, setup, downloads):
     g = start(window, setup)
     g.files.popout_btn.click()
@@ -313,3 +431,69 @@ def test_stacked_fits_narrower_windows(window, setup, downloads, qtbot, size):
         room = pane.viewport().width() if isinstance(pane, QScrollArea) else pane.width()
         assert content.minimumSizeHint().width() <= room, (i, size)
     assert g.files.height() >= 360
+
+
+# ---- the grid layout: students and rubric above, submissions and score below ---------
+def test_grid_puts_students_and_rubric_above_and_submissions_and_score_below(
+        window, setup, downloads):
+    prefs = window.views["connect"].rubric_prefs
+    prefs.load()
+    prefs.layout_buttons["grid"].setChecked(True)
+    assert window.session.settings.grade_layout == "grid"
+    g = start(window, setup)
+    assert g.outer.count() == 2 and g.outer.widget(1) is g.bottom
+    assert g.split.count() == 2 and g.split.indexOf(g.score_w) == -1     # students, rubric
+    assert g.bottom.widget(0) is g.files and g.bottom.widget(1) is g.score_w
+    assert g.files.wide_by_width                                         # list placed by width
+    g.files.popout_btn.click()
+    assert g.files.window() is g.files_window and g.bottom.count() == 1   # the score stays
+    g.files_window.close()
+    assert g.bottom.widget(0) is g.files                                  # docks back below
+    g.toggle_files()
+    assert not g.files.isVisibleTo(g) and g.score_w.isVisibleTo(g)
+    g.toggle_files()
+
+
+def test_switching_between_the_three_layouts(window, setup, downloads):
+    window.session.settings.grade_layout = "grid"
+    g = start(window, setup)
+    for name in ("stacked", "columns", "grid", "columns"):
+        window.session.settings.grade_layout = name
+        g.arrange()
+        rows = [g.outer.widget(i) for i in range(g.outer.count())]
+        top = [g.split.widget(i) for i in range(g.split.count())]
+        if name == "columns":
+            assert rows == [g.split] and top[1] is g.files and top[-1] is g.score_w
+            assert len(top) == 4 and g.bottom.parent() is None
+        elif name == "stacked":
+            assert rows == [g.split, g.files] and top[-1] is g.score_w and len(top) == 3
+        else:
+            assert rows == [g.split, g.bottom] and len(top) == 2
+            assert [g.bottom.widget(i) for i in range(2)] == [g.files, g.score_w]
+
+
+@pytest.mark.parametrize("size", [(1100, 700), (1280, 720), (1366, 768)])
+def test_grid_fits_narrower_windows(window, setup, downloads, qtbot, size):
+    from PySide6.QtWidgets import QScrollArea, QWidget
+    window.session.settings.grade_layout = "grid"
+    window.show()
+    window.resize(*size)
+    g = start(window, setup)
+    qtbot.wait(100)
+    page = g.findChild(QWidget, "page")
+    assert page.minimumSizeHint().width() <= page.parentWidget().width()
+    for row in (g.split, g.bottom):
+        for i in range(row.count()):
+            pane = row.widget(i)
+            content = pane.widget() if isinstance(pane, QScrollArea) else pane
+            room = pane.viewport().width() if isinstance(pane, QScrollArea) else pane.width()
+            assert content.minimumSizeHint().width() <= room, (i, size)
+    assert g.bottom.height() >= 400 and g.files.width() > g.score_w.width()
+    from painter.gui.submissions_pane import WIDE_FROM
+    beside = g.files.split.orientation() == Qt.Horizontal
+    assert beside == (g.files.width() >= WIDE_FROM)                     # list beside, room allowing
+    if size[0] == 1100:
+        assert not beside and g.files.viewer.name_row.indexOf(g.files.viewer.terminal_btn) >= 0
+    g.bottom.setSizes([900, 300])                                       # dragged wider
+    qtbot.wait(50)
+    assert (g.files.split.orientation() == Qt.Horizontal) == (g.files.width() >= WIDE_FROM)

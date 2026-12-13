@@ -62,11 +62,14 @@ def column() -> tuple[QWidget, QVBoxLayout]:
 
 
 # Side by side: the four panes fit a 1366-pixel-wide window beside the sidebar, the
-# content inside wrapping to fit. Narrower windows: the stacked layout.
+# content inside wrapping to fit. Narrower windows: the stacked or grid layout.
 PANE_MIN = (180, 200, 330, 250)
 COLUMNS_MIN_HEIGHT = 640
 STACKED_TOP_MIN = 480          # stacked: the row of students, rubric and score
 STACKED_FILES_MIN = 360        # stacked: the submissions underneath
+GRID_TOP_MIN = 360             # grid: the row of students and rubric
+GRID_BOTTOM_MIN = 400          # grid: the row of submissions and score
+TOP_MIN = {"columns": COLUMNS_MIN_HEIGHT, "stacked": STACKED_TOP_MIN, "grid": GRID_TOP_MIN}
 
 
 class GradeSessionView(GroupingMixin, View):
@@ -99,7 +102,8 @@ class GradeSessionView(GroupingMixin, View):
         self.files_window: FilesWindow | None = None
         split.addWidget(self.files)
         split.addWidget(self._rubric_pane())
-        split.addWidget(self._score_pane())
+        self.score_w = self._score_pane()
+        split.addWidget(self.score_w)
         for i, least in enumerate(PANE_MIN):              # students, files, rubric, score
             split.widget(i).setMinimumWidth(least)
             split.setCollapsible(i, False)
@@ -112,6 +116,12 @@ class GradeSessionView(GroupingMixin, View):
         self.outer.setChildrenCollapsible(False)
         self.outer.addWidget(split)
         self.page.addWidget(self.outer, 1)
+        # Grid: a second row, the submissions beside the score; in the rows only then.
+        self.bottom = QSplitter(Qt.Horizontal)
+        self.bottom.setObjectName("gradepanes")
+        self.bottom.setHandleWidth(SPLITTER_HANDLE)
+        self.bottom.setChildrenCollapsible(False)
+        self.bottom.setMinimumHeight(GRID_BOTTOM_MIN)
         self.layout_now = "columns"
         self.s = None
         self.key: str | None = None
@@ -161,28 +171,54 @@ class GradeSessionView(GroupingMixin, View):
         self._show_files_pane()
 
     def arrange(self) -> None:
-        """Side by side or stacked, as set in Settings › Rubrics; the submissions pane
-        goes back to its place unless it's popped out."""
-        self.layout_now = self.session.settings.grade_layout
-        stacked = self.layout_now == "stacked"
-        self.split.setMinimumHeight(STACKED_TOP_MIN if stacked else COLUMNS_MIN_HEIGHT)
+        """The layout set in Settings › Rubrics: side by side (four columns), stacked
+        (students, rubric, score; the submissions full width underneath) or grid
+        (students and rubric; the submissions and score underneath). The submissions
+        pane goes back to its place unless it's popped out."""
+        before, self.layout_now = self.layout_now, self.session.settings.grade_layout
+        grid = self.layout_now == "grid"
+        self.split.setMinimumHeight(TOP_MIN.get(self.layout_now, COLUMNS_MIN_HEIGHT))
+        if grid:
+            self.outer.insertWidget(1, self.bottom)
+            self.bottom.addWidget(self.score_w)
+            self.bottom.setCollapsible(self.bottom.indexOf(self.score_w), False)
+        else:
+            self.split.addWidget(self.score_w)            # the last column again
         if self.files_window is None:
             self._place_files()
-        if stacked:
+        if not grid and self.bottom.parent() is not None:
+            self.bottom.setParent(None)                   # empty now; out of the rows
+        if self.layout_now != before or self.layout_now == "stacked":
+            self._default_sizes()
+
+    def _default_sizes(self) -> None:
+        if self.layout_now == "stacked":
             self.outer.setSizes([STACKED_TOP_MIN + 80, STACKED_FILES_MIN + 160])
+        elif self.layout_now == "grid":
+            self.split.setSizes([200, 900])
+            self.bottom.setSizes([640, 400])
+            self.outer.setSizes([GRID_TOP_MIN + 120, GRID_BOTTOM_MIN + 120])
+        else:
+            self.split.setSizes([190, 500, 480, 370])
 
     def _place_files(self) -> None:
-        stacked = self.layout_now == "stacked"
-        if stacked:
+        where = self.layout_now
+        if where == "stacked":
             self.outer.insertWidget(1, self.files)
             self.files.setMinimumWidth(0)
             self.files.setMinimumHeight(STACKED_FILES_MIN)
+        elif where == "grid":
+            self.bottom.insertWidget(0, self.files)
+            self.bottom.setCollapsible(0, False)
+            self.files.setMinimumWidth(PANE_MIN[1])
+            self.files.setMinimumHeight(0)
         else:
             self.split.insertWidget(1, self.files)
             self.split.setCollapsible(1, False)
             self.files.setMinimumWidth(PANE_MIN[1])
             self.files.setMinimumHeight(0)
-        self.files.set_wide(stacked)
+        # Stacked: full width, the list beside the file; grid: as the pane's width allows.
+        self.files.set_wide(True if where == "stacked" else None if where == "grid" else False)
 
     def _show_files_pane(self) -> None:
         opened = self.session.settings.grade_files_open
@@ -392,6 +428,20 @@ class GradeSessionView(GroupingMixin, View):
     def unsaved_ok(self, closing: bool = False) -> bool:
         self.stop()
         return True
+
+    def settings_opened(self) -> None:
+        """Settings over the Grade screen: the clock stops and the work is saved."""
+        if self.timekeeper is not None:
+            self.timekeeper.window_active(False)
+        self.save_now()
+
+    def settings_closed(self, changed: set[str]) -> None:
+        if self.s is None:
+            return
+        if self.timekeeper is not None:
+            self.timekeeper.window_active(True)
+        if self.layout_now != self.session.settings.grade_layout:
+            self.arrange()                           # changed in Settings
 
     def stop(self) -> None:
         """Leaving the screen: stop the clock and save now."""

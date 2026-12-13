@@ -31,6 +31,13 @@ class View(QWidget):
         """False to keep the user here (e.g. a run is going)."""
         return True
 
+    def settings_opened(self) -> None:
+        """Settings is opening in a window over this screen, which stays as it is."""
+
+    def settings_closed(self, changed: set[str]) -> None:
+        """The Settings window closed; changed: the names of the Settings fields
+        (painter.config.Settings) that are different now. Refresh what uses them."""
+
 
 def all_views():
     """Every screen, in the order they're added to the stack."""

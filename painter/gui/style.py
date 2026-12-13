@@ -63,6 +63,10 @@ QPushButton#nav:hover { background: ${primary_tint}; }
 QPushButton#nav:checked { background: ${primary}; color: ${on_primary}; font-weight: 600; ${brush} }
 QPushButton#nav:checked:hover { background: ${primary_hover}; }
 QPushButton#nav:disabled { color: ${muted}; }
+QPushButton#nav[compact="true"] { padding: 0; text-align: center; }
+QToolButton#navfold { border: 0; border-radius: 8px; background: transparent; padding: 0; }
+QToolButton#navfold:hover { background: ${primary_tint}; }
+QDialog#settingsdialog { background: ${background}; }
 QPushButton#settings:checked { background: ${primary}; color: ${on_primary}; border: 2px solid ${ink};
   font-weight: 600; ${brush} }
 QPushButton#settings:checked:hover { background: ${primary_hover}; }
@@ -89,6 +93,18 @@ QPushButton[role="primary"]:hover { background: ${primary_hover}; border: 2px so
 QPushButton[role="secondary"] { background: ${surface}; border: 2px solid ${secondary}; font-weight: 600; }
 QPushButton[role="secondary"]:hover { background: ${secondary_tint}; }
 QPushButton[role="link"] { border: 0; min-height: 0; padding: 0; text-decoration: underline; }
+QPushButton[role="media"] { min-height: 22px; max-height: 22px; min-width: 16px; padding: 0 7px;
+  border: 0; border-radius: 11px; background: ${primary}; color: ${on_primary};
+  font-size: 12px; font-weight: 600; }
+QPushButton[role="media"]:hover { background: ${primary_hover}; }
+QPushButton[role="media"]:pressed { background: ${primary_hover}; border: 1px solid ${ink}; }
+QSlider#mediabar { min-height: 22px; }
+QSlider#mediabar::groove:horizontal { height: 6px; border-radius: 3px; background: ${well}; }
+QSlider#mediabar::sub-page:horizontal { height: 6px; border-radius: 3px; background: ${primary}; }
+QSlider#mediabar::add-page:horizontal { height: 6px; border-radius: 3px; background: ${well}; }
+QSlider#mediabar::handle:horizontal { width: 12px; height: 12px; margin: -5px 0; border-radius: 8px;
+  background: ${primary}; border: 2px solid ${ink}; }
+QSlider#mediabar::handle:horizontal:hover { background: ${primary_hover}; }
 QPushButton[role="link"]:hover { background: transparent; color: ${highlight}; }
 QPushButton[role="icon"] { min-height: 24px; max-height: 24px; min-width: 24px; padding: 0 6px;
   border-radius: 12px; border: 1px solid ${field_border}; font-size: 13px; font-weight: 600; }
@@ -273,7 +289,8 @@ QSplitter::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0,
 
 def build_qss(p: Palette = PAINTER) -> str:
     """The stylesheet. Widgets opt in with object names and properties:
-    QPushButton[role="primary" | "secondary" | "chip" | "name" | "link"],
+    QPushButton[role="primary" | "secondary" | "chip" | "name" | "link" | "media"],
+    QSlider#mediabar,
     QLabel#h1/#h2/#kicker/#muted/#big, QFrame#card[accent=...],
     QFrame#banner[kind=...], QLabel#pill[kind=...], QLabel#step[state=...]."""
     return QSS.substitute(asdict(p), brush=BRUSH, body_font=BODY_FONT,

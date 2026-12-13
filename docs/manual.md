@@ -951,8 +951,12 @@ Post grades. It works without connecting; the course comes from the file.
      wasn't unpacked lists its files (choosing one opens a marked copy in a
      temporary folder).
      - Shown in the pane: PDF; images (fit to the pane, or actual size);
-       audio and video; text and code, read only (the first 5 MB); CSV and
-       TSV (the first 5,000 rows).
+       audio and video (click the picture, or ▶, to play or pause; **−10**
+       and **+10**, left of the bar, go back or forward ten seconds; drag the
+       bar to move anywhere; the time is beside the bar, or on its tooltip in
+       a narrow pane); text and code, read only (the first 5 MB); CSV and
+       TSV (the first 5,000 rows). **Open terminal**, beside **Open folder**,
+       opens a terminal in the file's folder.
      - **Open in default app** is offered only for Word, Excel and
        PowerPoint files (which open in Protected View, macros blocked, since
        downloads are marked), and for PDF, images, audio and video. Scripts,
@@ -967,8 +971,11 @@ Post grades. It works without connecting; the course comes from the file.
        wide or more (best from about 1,600); **Stacked** puts students, rubric and score in a row
        with the submissions full width underneath (file list beside the
        viewer, the file's name centred over it), for narrower screens such as
-       a laptop with display scaling (down to about 1,100 pixels). Drag the
-       lines between panes to resize them.
+       a laptop with display scaling (down to about 1,100 pixels); **Grid**
+       puts students and the rubric in the top row and the submissions and
+       score underneath (the file list beside the file when the pane is about
+       600 pixels wide or more, above it when narrower), also down to about
+       1,100 pixels. Drag the lines between panes to resize them.
        Scroll down to the submissions if the window is short.
    - **Rubric:** a row per code: click anywhere on it (or its tick box) to
      choose it or take it off, or count occurrences with − and +; an

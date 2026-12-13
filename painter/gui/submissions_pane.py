@@ -62,6 +62,9 @@ class FilesWindow(QWidget):
         super().closeEvent(ev)
 
 
+WIDE_FROM = 600          # pixels wide: room for the file list beside the file
+
+
 class SubmissionsPane(QWidget):
     folder_chosen = Signal(str, bool)         # a folder picked; True: it holds this
                                               # assignment's own folder (a course folder)
@@ -104,14 +107,27 @@ class SubmissionsPane(QWidget):
         self.host = ""
         self.student: tuple[int | None, str] = (None, "")
         self._extracted: dict[tuple[str, str], Path] = {}
+        self.wide_by_width = False
 
-    def set_wide(self, wide: bool) -> None:
-        """Full width under the other panes: the file list beside the viewer, not above it."""
+    def set_wide(self, wide: bool | None) -> None:
+        """True (full width under the other panes): the file list beside the viewer.
+        False: above it. None (the grid layout, sharing a row with the score):
+        whichever fits the pane's width, now and whenever it's resized."""
+        self.wide_by_width = wide is None
+        self._arrange(self.width() >= WIDE_FROM if wide is None else wide)
+
+    def _arrange(self, wide: bool) -> None:
         self.viewer.set_wide(wide)
         orientation = Qt.Horizontal if wide else Qt.Vertical
         if self.split.orientation() != orientation:
             self.split.setOrientation(orientation)
             self.split.setSizes([380, 700] if wide else [150, 500])
+
+    def resizeEvent(self, ev):                          # noqa: N802 - Qt name
+        super().resizeEvent(ev)
+        wide = ev.size().width() >= WIDE_FROM
+        if self.wide_by_width and wide != (self.split.orientation() == Qt.Horizontal):
+            self._arrange(wide)
 
     # ---- the folder ---------------------------------------------------------------
     def set_root(self, root: Path | None, assignment_id: int, host: str = "") -> None:

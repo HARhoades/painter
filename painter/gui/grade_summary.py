@@ -17,8 +17,12 @@ from PySide6.QtWidgets import (
 )
 
 from painter.gui.style import PAINTER
-from painter.gui.widgets import Card, button, clear, hbox, label
+from painter.gui.widgets import (
+    Card, button, clear, hbox, label, lay_out_parents_now, show_now,
+)
 from painter.rubric import CategoryAverage, Summary
+
+QWIDGETSIZE_MAX = (1 << 24) - 1      # Qt's "no maximum" size; PySide6 doesn't export it
 
 
 @dataclass
@@ -124,6 +128,7 @@ class SummaryStrip(Card):
         row.addWidget(self.overall, 0)
         row.addWidget(self.cats, 1)
         self.body.addWidget(self.body_w)
+        self.shown = None           # what the open strip shows, so it's rebuilt only on a change
 
     def update_figures(self, f: StripFigures, opened: bool) -> None:
         self.done_text.setText(f"· {f.done} of {f.total} done")
@@ -131,9 +136,29 @@ class SummaryStrip(Card):
         self.line.setVisible(not opened)
         self.line.setText(f"· {folded_line(f)}")
         self.toggle_btn.setText("Hide" if opened else "Show")
-        if opened:
-            self._fill_overall(f)
-            self._fill_categories(f.summary.categories)
+        shown = (overall_figures(f), f.summary.categories)
+        if opened and shown != self.shown:
+            self._rebuild(f, hold=self.shown is not None)
+            self.shown = shown
+
+    def _rebuild(self, f: StripFigures, hold: bool) -> None:
+        """Rebuild the figures and the table, holding the strip's height meanwhile.
+
+        This runs on every key press and click while grading (the time figure
+        moves with each one). Qt lays the whole page out again each time one of
+        the new widgets is shown, so unheld the strip shrinks when cleared and
+        regrows a row at a time, moving the panes under it up and back down; a
+        playing video, a native window, visibly jumps. Held, the panes move at
+        most once, to the strip's new height."""
+        if hold:
+            self.body_w.setFixedHeight(self.body_w.height())
+        self._fill_overall(f)
+        self._fill_categories(f.summary.categories)
+        show_now(self.body_w)                 # while held, not on a later turn of the loop
+        if hold:
+            self.body_w.setMinimumHeight(0)
+            self.body_w.setMaximumHeight(QWIDGETSIZE_MAX)
+            lay_out_parents_now(self.body_w)
 
     def _fill_overall(self, f: StripFigures) -> None:
         clear(self.figs)

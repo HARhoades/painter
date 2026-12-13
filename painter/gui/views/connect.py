@@ -66,6 +66,7 @@ class ConnectView(View):
         self.lookup.finished.connect(self._ok)
         self.lookup.failed.connect(self._failed)
         self._then_continue = False
+        self.dialog = None                 # the Settings window, while it shows this screen
         self._checked = None               # (url, token) last verified
         self._filling = False
         self.url.returnPressed.connect(self.proceed)
@@ -291,6 +292,8 @@ class ConnectView(View):
         self.quiz_prefs.load()
         self.rubric_prefs.load()
         self.saved_grading.load()
+        self.go_btn.setText("Continue" if self.dialog is None else
+                            "Done" if s.canvas is not None else "Connect")
         if s.canvas is not None and self._checked:
             return                                   # back in Settings: leave it as it was
         if not self.url.text():
@@ -333,9 +336,17 @@ class ConnectView(View):
                 show_problem(self.banner, exc)
                 return
             self.session.save()
-            self.win.go("home")
+            self._finish()
         else:
             self._run(then_continue=True)
+
+    def _finish(self) -> None:
+        """Connected: close the Settings window (the task underneath carries on), or
+        go on to the course list when Settings is the screen itself."""
+        if self.dialog is not None:
+            self.dialog.accept()
+        else:
+            self.win.go("home")
 
     def _run(self, then_continue: bool):
         url, token = self._inputs()
@@ -388,7 +399,7 @@ class ConnectView(View):
                             "Token accepted, but Canvas lists no courses where you teach "
                             "or assist.")
         if self._then_continue:
-            self.win.go("home")
+            self._finish()
 
     def _failed(self, exc):
         self.test_btn.setEnabled(True)

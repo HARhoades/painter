@@ -15,6 +15,9 @@ LAYOUTS = (
     ("stacked", "Stacked",
      "Students, rubric and score in a row, with the submissions full width underneath. "
      "For narrower screens, such as a laptop with display scaling."),
+    ("grid", "Grid",
+     "Students and rubric in the top row; the submissions and the score underneath. "
+     "More room for the rubric and the file on a narrower screen."),
 )
 
 HINT = ("Where your rubric files are kept (.json, Painter's format or the browser "
