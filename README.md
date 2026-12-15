@@ -23,7 +23,7 @@ writing quiz drafts (offline, in a library folder you choose):
 Grading works offline too; it replaces the standalone browser grader.
 
 Commands: `list`, `download`, `roster`, `organize`, `grades new`, `grades post`,
-`rubric check`, `quiz export`, `quiz uploads`. `painter --help` and `painter <command> --help`
+`rubric check`, `rubric new`, `rubric show`, `rubric try`, `quiz export`, `quiz uploads`. `painter --help` and `painter <command> --help`
 list every option; [docs/manual.md](docs/manual.md) is the full manual, with
 file formats, output layout, exit codes, and a table from the old `--flag`
 options to the new commands. `python -m painter` and `python
@@ -39,17 +39,22 @@ painter/
   qti/        QTI 1.2 builder and package check
   quiz/       quiz drafts, no I/O: document.py, items.py (cards <-> Canvas items),
               types/ (one module per question type), validate.py, fields.py
-  rubric/     deduction rubrics, no I/O: model, load (both formats, checks), score,
-              comment (write and read back), summary
+  rubric/     deduction rubrics, no I/O: model, load (both formats, checks, the
+              version), score, comment (write and read back), summary, late,
+              edit (rubric editing operations), lint (authoring checks), cases
+              (saved test cases)
   storage/    atomic.py (write-then-rename), tabular.py (CSV), files.py (downloads,
               archives), runlog_xlsx.py (Excel log), quizlib.py (the quiz library),
-              rubricfile.py, grading_store.py (grading sessions and records)
+              rubricfile.py, rubriclib.py (the rubric folder), notebank.py (saved
+              notes), grading_store.py (grading sessions and records)
   services/   one module per workflow: submissions, roster_export, organize,
               grade_files, grading, quiz_plan, quiz_export, quiz_uploads,
               quiz_authoring; grading with a rubric: grading_session (open, score,
               export, time), grading_actions (code rules), grading_groups,
               grading_records, grading_rebuild, submission_files (a student's
-              downloaded files), saved_grading (Settings › Saved grading)
+              downloaded files), saved_grading (Settings › Saved grading);
+              writing rubrics: rubric_authoring, rubric_usage (where a rubric
+              is used), rubric_tryit (a pretend student)
   events.py   Reporter, typed events (Stage, ItemDone, Waiting, ActionNeeded),
               QueueReporter for a GUI, watch() for the Canvas client
   errors.py   PainterError and subclasses (AuthFailed, NotFound, InvalidInput, Cancelled, ...)

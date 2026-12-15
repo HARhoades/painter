@@ -27,7 +27,7 @@ python canvas_fetch_submissions.py <command> [options]     (the old script name)
 11. [painter quiz export](#painter-quiz-export)
 12. [painter quiz uploads](#painter-quiz-uploads)
 13. [Quiz drafts: painter quiz new, validate, show](#quiz-drafts-painter-quiz-new-validate-show)
-14. [Rubric files: painter rubric check](#rubric-files-painter-rubric-check)
+14. [Rubric files: painter rubric](#rubric-files-painter-rubric)
 15. [Exit status](#exit-status)
 16. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
 17. [Old options to new commands](#old-options-to-new-commands)
@@ -61,6 +61,9 @@ The token is only ever sent to your Canvas host, and only over https.
 | `painter quiz validate DRAFT...` | check drafts before a push (offline) |
 | `painter quiz show DRAFT` | a draft at a glance (offline) |
 | `painter rubric check FILE...` | check rubric files for grading with a rubric (offline) |
+| `painter rubric new TITLE --folder DIR` | make a rubric file in the rubric folder (offline) |
+| `painter rubric show FILE` | a rubric at a glance (offline) |
+| `painter rubric try FILE CODE...` | the score and comment some codes give (offline) |
 
 ## Options every command takes
 
@@ -567,14 +570,17 @@ that Painter doesn't model is kept in the file too, so nothing is lost.
 `quiz.json` is plain JSON, sorted and indented so changes are easy to see in
 a diff. You can edit it by hand; `painter quiz validate` checks the result.
 
-## Rubric files: painter rubric check
+## Rubric files: painter rubric
 
 ```
 painter rubric check FILE...
+painter rubric new TITLE --folder DIR [--id ID] [--points N] [--start codes|instructor|empty]
+painter rubric show FILE
+painter rubric try FILE CODE...
 ```
 
 A rubric is a list of **categories**, each with **codes**: one deficiency
-each, and what it costs. Grading with a rubric (in the window, coming next)
+each, and what it costs. Grading with a rubric (in the window)
 means picking codes for each student; Painter adds up the points, applies the
 caps, and writes the comment. Rubrics hold no student data.
 
@@ -583,6 +589,28 @@ caps, and writes the comment. Rubrics hold no student data.
 graded with, 1 one has problems, 2 a file can't be read. It reads both
 Painter's format and the browser grader's (files with `"schemaVersion": 1`),
 which Painter keeps reading as they are.
+
+`painter rubric new` makes a rubric file in the rubric folder given by
+`--folder` (Settings › Rubrics in the window), named from the title: `--start codes` (the default)
+gives one category worth the total, for deduction codes; `--start
+instructor` gives a category scored by points typed while grading and an
+off-the-top Administrative category, as the rubrics graded that way have;
+`--start empty` gives no categories. `--id` sets the rubric's id (default:
+from the title); grading sessions, records and saved notes are kept by it, so
+it is fixed once the rubric is used. `--points` is the total (default 100).
+Write the rest in the window's Rubrics screen.
+
+`painter rubric show` prints the rubric one line per category, subcategory,
+code and rule, with its version. Exit status 1 if it can't be graded with yet.
+
+`painter rubric try` scores a pretend student with the codes given, by the
+Grade screen's own rules, and prints the comment the student would get:
+`A4` ticks a code (one more occurrence for a per-occurrence code), `A4x2`
+sets a count, `-A4` takes it off, and `A4=1.5` or `A4=1.5:note` enters an
+instructor code's points. Choosing one code of an exclusive group clears
+the others, as while grading; what was cleared or refused is listed. Put
+`--` before the codes when the first starts with `-`. Exit status 1 if a
+code isn't one or the codes can't go together.
 
 **How a score is worked out**, in this order:
 
@@ -678,7 +706,19 @@ will save it:
 | `zeroes_category`, `review_flag` | `true` to set the category to 0, or to flag the student for review (not in the comment) |
 | `aliases` | former codes |
 | `desc`, `example`, `note` | shown while grading |
-| `tags`, `objective` | optional, for reports later |
+| `tags`, `objective` | optional, on codes and categories, for reports later |
+| `retired` | on a category: codes deleted from it, never handed out again |
+| `derived_from` | on the rubric: the rubric it was copied from (`id`, `title`, `hash`, `copied_on`, and `renumbered`, old → new codes, if gaps were closed after copying) |
+| `tests` | on the rubric: saved try-outs (`name`, `sel`, `adjustments`, `expect` with `total` and `categories`), re-checked when the rubric changes |
+
+**The rubric's version** is a fingerprint of what scoring and the comment use:
+the total, the deduction rules, each category's id, name, scoring and cap,
+subcategories, exclusive groups and limits, and each code's id, name,
+subcategory, deduction, covers, flags and former codes. Grading sessions and
+records keep the version they were graded with, and a session offers the new
+rubric when the version changes. Titles, notes, descriptions, examples,
+notes for graders, tags, objectives, test cases and retired codes don't
+change the version.
 
 Keys Painter doesn't know are kept when it saves. In the browser grader's
 format the same things are called `mode` (`once`, `per`, `custom`),
@@ -916,7 +956,7 @@ assignments never get the same base: the later one gets its assignment ID
 added. This is the window's version of `painter grades new`.
 
 **Grade with a rubric.** Grade a section's grade file against a rubric
-(see [Rubric files](#rubric-files-painter-rubric-check)), then post it with
+(see [Rubric files](#rubric-files-painter-rubric)), then post it with
 Post grades. It works without connecting; the course comes from the file.
 1. Pick the grade file (Painter's grade-files folder and any folder chosen
    for a course are listed; "Choose file…" takes any other) and the rubric

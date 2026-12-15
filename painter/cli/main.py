@@ -324,7 +324,7 @@ def _add_quiz_drafts(qsubs) -> None:
 
 def _add_rubric(subs) -> None:
     """Rubric files for grading with a rubric; offline, so the Canvas options are unused."""
-    rubric = subs.add_parser("rubric", help="check rubric files",
+    rubric = subs.add_parser("rubric", help="make, check and try rubric files",
                              description="Rubric files for grading with a rubric. Offline.")
     rsubs = rubric.add_subparsers(title="what", metavar="<what>")
     rubric.set_defaults(run=None)
@@ -333,3 +333,30 @@ def _add_rubric(subs) -> None:
                  "stops grading with it, and what is only worth knowing. Exit status 1 if "
                  "anything stops grading.")
     p.add_argument("paths", nargs="+", metavar="FILE", help="a rubric .json file")
+    p = _command(rsubs, "new", rubrics.rubric_new, "make a rubric file in the rubric folder",
+                 "Make a new rubric file (Painter's format) in the rubric folder, named "
+                 "from its title. Edit it in the window's Rubrics screen.")
+    p.add_argument("title", metavar="TITLE", help="the rubric's title")
+    p.add_argument("--folder", required=True, metavar="DIR",
+                   help="the rubric folder (the window's Settings › Rubrics)")
+    p.add_argument("--id", metavar="ID",
+                   help="the rubric's id, e.g. SI105-AY27-1-lab-4 (default: from the title); "
+                        "fixed once the rubric is used for grading")
+    p.add_argument("--points", type=float, default=100, metavar="N",
+                   help="total points (default 100)")
+    p.add_argument("--start", choices=["codes", "instructor", "empty"], default="codes",
+                   help="codes: one category worth the total, for deduction codes "
+                        "(default); instructor: points typed per category, with an "
+                        "off-the-top Administrative category; empty: no categories")
+    p = _command(rsubs, "show", rubrics.rubric_show, "a rubric at a glance",
+                 "Show a rubric's categories, subcategories, codes and rules, one line "
+                 "each. Exit status 1 if it can't be graded with yet.")
+    p.add_argument("path", metavar="FILE", help="a rubric .json file")
+    p = _command(rsubs, "try", rubrics.rubric_try, "the score and comment for some codes",
+                 "Score a pretend student with these codes, by the Grade screen's rules, "
+                 "and print the comment they would get. Exit status 1 if a code isn't "
+                 "one or the codes can't go together.")
+    p.add_argument("path", metavar="FILE", help="a rubric .json file")
+    p.add_argument("codes", nargs="+", metavar="CODE",
+                   help="A4 (on, or one more for a per-occurrence code), A4x2 (a count), "
+                        "-A4 (off), or A4=1.5 or A4=1.5:note for an instructor code")

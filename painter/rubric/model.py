@@ -235,3 +235,23 @@ def expand_range(token: str, known) -> list[str]:
         return [token.strip()]
     prefix, lo, hi = m.group(1), int(m.group(2)), int(m.group(4))
     return [f"{prefix}{i}" for i in range(lo, hi + 1) if f"{prefix}{i}" in known]
+
+
+def deduction_text(d: Deduction) -> str:
+    """What a deduction does, in a few words: "-1.50", "-0.50 each, at most 4 times
+    (-1.50)", "instructor enters 0.25-3.00, note required"."""
+    if d.kind == FIXED:
+        return f"-{fmt(d.points_c or 0)}"
+    if d.kind == PER:
+        text = f"-{fmt(d.points_c or 0)} each"
+        limits = [f"at most {d.max_count} time{'s' * (d.max_count != 1)}"
+                  if d.max_count is not None else "",
+                  f"at most -{fmt(d.max_points_c)}" if d.max_points_c is not None else ""]
+        limits = [x for x in limits if x]
+        return text + (", " + ", ".join(limits) if limits else "")
+    span = ""
+    if d.min_c is not None or d.max_c is not None:
+        lo = fmt(d.min_c) if d.min_c is not None else "any"
+        span = f" {lo}-{fmt(d.max_c)}" if d.max_c is not None else f" from {lo}"
+    note = ", note required" if d.comment_required else ""
+    return f"instructor enters points{span}{note}"
