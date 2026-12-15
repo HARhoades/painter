@@ -1,0 +1,626 @@
+"""The rubric editor (rubric authoring R2): the outline on the left, the chosen
+item's form on the right, the problems underneath. Offline; saving writes the
+rubric file only (and keeps its saved notes in step).
+
+The screen holds the rubric as a Painter-format document and changes it only
+through painter.rubric.edit, so every change is checked the way grading checks
+it. Undo and redo are whole-document snapshots (quiz_picker.History).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QScrollArea, QSplitter,
+    QVBoxLayout,
+)
+
+from painter.errors import InvalidInput, LibraryUnavailable, RubricFileError
+from painter.gui.quiz_picker import History
+from painter.gui.rubric_forms import CategoryForm, CodeForm, RubricForm, SubForm
+from painter.gui.rubric_outline import SETTINGS, Outline
+from painter.gui.views import View
+from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle
+from painter.rubric import edit
+from painter.rubric.lint import lint
+from painter.rubric.load import load_rubric, rubric_hash
+from painter.services.rubric_authoring import (
+    SaveRequest, adopt_converted, close_gaps, duplicate_rubric, open_rubric, save_rubric,
+)
+from painter.services.rubric_usage import Usage, grades_roots, same_file, scan_usage
+from painter.storage.notebank import notes_path, read_notes
+from painter.storage.rubriclib import has_gaps
+
+OUTLINE_MIN, FORM_MIN = 260, 420
+
+
+class Ask:
+    """The questions this screen asks; tests replace them."""
+
+    @staticmethod
+    def unsaved(parent, title: str) -> str:
+        """'save', 'discard' or 'cancel'."""
+        box = QMessageBox(QMessageBox.Question, "Unsaved changes",
+                          f"{title} has changes that aren't saved.", parent=parent)
+        save = box.addButton("Save", QMessageBox.AcceptRole)
+        discard = box.addButton("Discard changes", QMessageBox.DestructiveRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        return {save: "save", discard: "discard"}.get(box.clickedButton(), "cancel")
+
+    @staticmethod
+    def changed_on_disk(parent, name: str) -> str:
+        """'reload', 'overwrite' or 'cancel'."""
+        box = QMessageBox(QMessageBox.Warning, "The file changed",
+                          f"{name} was changed by another program after Painter opened it.",
+                          parent=parent)
+        reload = box.addButton("Reload it (lose my changes)", QMessageBox.RejectRole)
+        over = box.addButton("Save mine over it", QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        return {reload: "reload", over: "overwrite"}.get(box.clickedButton(), "cancel")
+
+    @staticmethod
+    def confirm(parent, title: str, text: str, yes: str) -> bool:
+        box = QMessageBox(QMessageBox.Question, title, text, parent=parent)
+        y = box.addButton(yes, QMessageBox.AcceptRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        return box.clickedButton() is y
+
+    @staticmethod
+    def pick(parent, title: str, text: str, choices: list[str]) -> str | None:
+        value, ok = QInputDialog.getItem(parent, title, text, choices, 0, False)
+        return value if ok else None
+
+
+def item_of(where: tuple) -> tuple:
+    """The outline item a problem belongs to."""
+    kind = where[0] if where else "rubric"
+    if kind in ("category", "rule"):
+        return ("category", where[1])
+    if kind == "sub":
+        return tuple(where[:3])
+    if kind == "code":
+        return ("code", where[1])
+    return SETTINGS
+
+
+class RubricEditorView(View):
+    name = "rubric_editor"
+    section = "rubrics"
+    title = "Rubric editor"
+    needs_canvas = False
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.ask = Ask
+        self.path: Path | None = None
+        self.doc: dict | None = None
+        self.form = None
+        self.problems: list = []
+        self.usage = Usage()
+        self.back_to = None
+        self._build_top()
+        self._build_body()
+        self.page.addWidget(self._problems_card())
+        for keys, slot in ((QKeySequence.Save, self.save), (QKeySequence.Undo, self.undo),
+                           (QKeySequence.Redo, self.redo)):
+            QShortcut(keys, self, slot, context=Qt.WidgetWithChildrenShortcut)
+        for keys, slot in (("Alt+Up", lambda: self.select_step(-1)),
+                           ("Alt+Down", lambda: self.select_step(1)),
+                           ("Alt+Shift+Up", lambda: self.step(-1)),
+                           ("Alt+Shift+Down", lambda: self.step(1))):
+            QShortcut(QKeySequence(keys), self, slot, context=Qt.WidgetWithChildrenShortcut)
+        QShortcut(QKeySequence.Delete, self.outline, self.delete, context=Qt.WidgetShortcut)
+
+    # ---- layout ----
+    def _build_top(self) -> None:
+        head, self.h1, self.sub = heading("Rubric", "")
+        self.page.addWidget(head)
+        self.status = label("", "muted")
+        self.state = label("", "muted")
+        self.undo_btn = button("↶ Undo", "", self.undo, "Undo (Ctrl+Z)")
+        self.redo_btn = button("↷ Redo", "", self.redo, "Redo (Ctrl+Y)")
+        self.save_btn = button("Save", "primary", self.save, "Save the rubric (Ctrl+S)")
+        self.back_btn = button("← Rubrics", "", self.back)
+        self.page.addLayout(hbox(self.back_btn, self.status, None, self.state,
+                                 self.undo_btn, self.redo_btn, self.save_btn))
+        self.in_use = Banner()
+        self.page.addWidget(self.in_use)
+        self.banner = Banner()
+        self.page.addWidget(self.banner)
+        self.totals = label("", "muted", wrap=True)
+        self.page.addWidget(self.totals)
+
+    def _build_body(self) -> None:
+        left = Card()
+        left.setMinimumWidth(OUTLINE_MIN)
+        self.outline = Outline()
+        self.outline.setMinimumHeight(420)
+        self.outline.currentItemChanged.connect(self._outline_selected)
+        self.outline.move_requested.connect(self.moved)
+        self.outline.refused.connect(lambda why: self.banner.set("attention", "Not moved", why))
+        left.body.addWidget(label("<b>Outline</b> · drag, or Alt+Shift+↑/↓, to reorder",
+                                  "muted", wrap=True))
+        left.body.addWidget(self.outline, 1)
+        self.add_cat_btn = button("＋ Category", "", self.add_category)
+        self.add_sub_btn = button("＋ Sub", "", self.add_sub, "Add a subcategory")
+        self.add_code_btn = button("＋ Code", "primary", self.add_code)
+        left.body.addLayout(hbox(self.add_cat_btn, self.add_sub_btn, self.add_code_btn, None))
+        self.dup_btn = button("Duplicate", "", self.duplicate_code, "Duplicate the code")
+        self.move_btn = button("Move to category…", "", self.move_to_category)
+        self.del_btn = button("Delete", "", self.delete, "Delete (Del)")
+        left.body.addLayout(hbox(self.dup_btn, self.move_btn, self.del_btn, None))
+        self.form_card = Card("secondary", padding=22)
+        self.form_box = QVBoxLayout()
+        self.form_card.body.addLayout(self.form_box)
+        self.form_card.body.addStretch(1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(self.form_card)
+        scroll.setMinimumWidth(FORM_MIN)
+        self.form_scroll = scroll
+        split = QSplitter(Qt.Horizontal)
+        split.setObjectName("gradepanes")
+        split.setHandleWidth(14)
+        split.addWidget(left)
+        split.addWidget(scroll)
+        split.setStretchFactor(1, 1)
+        split.setChildrenCollapsible(False)
+        split.setSizes([320, 700])
+        split.setMinimumHeight(520)
+        self.split = split
+        self.page.addWidget(split, 1)
+
+    def _problems_card(self) -> Card:
+        card = Card()
+        self.problem_head = label("", "h2")
+        card.body.addWidget(self.problem_head)
+        self.problem_list = QListWidget()
+        self.problem_list.setAccessibleName("Problems")
+        self.problem_list.setMaximumHeight(150)
+        self.problem_list.itemActivated.connect(self._problem_clicked)
+        self.problem_list.itemClicked.connect(self._problem_clicked)
+        card.body.addWidget(self.problem_list)
+        return card
+
+    # ---- opening ----
+    def enter(self, path=None, back=None, **kw):
+        if back is not None:
+            self.back_to = back
+        if path is None or (self.path is not None and same_file(self.path, path)
+                            and self.doc is not None):
+            return
+        self.open(Path(path))
+
+    @property
+    def folder(self) -> Path:
+        lib = self.session.settings.rubric_library
+        return Path(lib) if lib else (self.path.parent if self.path else Path.cwd())
+
+    def open(self, path: Path) -> None:
+        s = self.session.settings
+        index = scan_usage(s, grades_roots(s, self.session.grades_root))
+        try:
+            opened = open_rubric(path, index, self.folder)
+        except (RubricFileError, OSError) as exc:
+            self.win.go("rubrics_library", message=("error", "The rubric can't be opened",
+                                                    str(exc)))
+            return
+        self.path, self.doc = Path(path), opened.doc
+        self.opened = opened
+        self.usage, self.mtime = opened.usage, opened.mtime
+        self.original_id = opened.doc["id"]
+        self.saved = json.dumps(self.doc, sort_keys=True)
+        self.history = History(self.doc)
+        self.selected = SETTINGS
+        self.banner.set("info")
+        if opened.converted:
+            self.banner.set("info", "In the browser grader's format",
+                            "Saving writes it in Painter's format as a new file beside it; "
+                            "the original is left as it is.")
+        if opened.same_id:
+            self.banner.set("attention", "Another rubric file has the same id",
+                            "They would share grading sessions and saved notes: "
+                            + ", ".join(p.name for p in opened.same_id)
+                            + ". Change this one's id, unless it's in use.")
+        self._show_usage()
+        self._rebuild()
+
+    def _show_usage(self) -> None:
+        self.in_use.clear_actions()
+        if not self.usage.in_use:
+            self.in_use.set("info")
+            return
+        self.in_use.set("attention", f"In use: {self.usage.text().lower()}",
+                        "Grades already given don't change; sessions offer the new version "
+                        "when it changes. The id, closing gaps in code numbers, moving codes "
+                        "between categories and deleting categories are locked.")
+        self.in_use.add_action(button("Duplicate instead", "secondary", self.duplicate_rubric))
+
+    # ---- what's shown ----
+    @property
+    def dirty(self) -> bool:
+        return self.doc is not None and json.dumps(self.doc, sort_keys=True) != self.saved
+
+    def _rebuild(self) -> None:
+        self._check()
+        self.outline.fill(self.doc, self.marks, self.selected)
+        self.selected = self.outline.selected()
+        self._show_form()
+        self._after_change(fill=False)
+
+    def _check(self) -> None:
+        check = load_rubric(self.doc)
+        self.check = check
+        self.problems = check.problems + (lint(check.rubric) if check.rubric else [])
+        self.marks = {}
+        for p in self.problems:
+            key = item_of(p.where)
+            if self.marks.get(key) != "error":
+                self.marks[key] = p.level
+
+    def _show_form(self) -> None:
+        old, self.form = self.form, None
+        if old is not None:
+            old.hide()
+            self.form_box.removeWidget(old)
+            old.setParent(None)
+            old.deleteLater()
+        self.form = self._form_for(self.selected)
+        self.form.changed.connect(self._edited)
+        self.form.action.connect(self._action)
+        self.form_box.addWidget(self.form)
+        on_item = self.selected != SETTINGS
+        code = self.selected[0] == "code"
+        locked = self.usage.in_use
+        self.dup_btn.setEnabled(code)
+        self.move_btn.setEnabled(code and not locked)
+        self.move_btn.setToolTip("Not while the rubric is in use" if locked else
+                                 "The code gets the next code there; its old code still reads "
+                                 "in old comments")
+        self.del_btn.setEnabled(on_item and not (self.selected[0] == "category" and locked))
+        self.add_sub_btn.setEnabled(bool(self.doc["categories"]))
+        self.add_code_btn.setEnabled(bool(self.doc["categories"]))
+
+    def _form_for(self, where: tuple):
+        if where[0] == "category":
+            return CategoryForm(self._cat(where[1]))
+        if where[0] == "sub":
+            cat = self._cat(where[1])
+            return SubForm(where[1], next(s for s in cat["subcategories"] if s["id"] == where[2]))
+        if where[0] == "code":
+            cat = self.outline.category_of(where)
+            code = next(c for c in cat["codes"] if c["code"] == where[1])
+            return CodeForm(code, cat, self._saved_notes(where[1]))
+        return RubricForm(self.doc, self.usage.text().lower() if self.usage.in_use else "")
+
+    def _saved_notes(self, code: str) -> list[str]:
+        try:
+            notes = read_notes(notes_path(self.path, self.doc["id"]), self.doc["id"])
+        except OSError:
+            return []
+        return [n.get("text", "") for n in notes["codes"].get(code, []) if isinstance(n, dict)]
+
+    def _cat(self, cid: str) -> dict:
+        return next(c for c in self.doc["categories"] if c["id"] == cid)
+
+    def _after_change(self, fill: bool = True) -> None:
+        """Checks, outline marks, the form's problems, status and buttons."""
+        if fill:
+            self._check()
+            self.outline.fill(self.doc, self.marks, self.selected)
+        self.form.show_problems([p for p in self.problems if item_of(p.where) == self.selected])
+        self._show_problems()
+        r = self.check.rubric
+        self.h1.setText(self.doc.get("title") or "Untitled rubric")
+        self.sub.setText(str(self.path))
+        errors = len(self.check.errors)
+        ready = "● Ready" if not errors else f"✕ Can't grade with yet: {errors} problem(s)"
+        version = f"version {rubric_hash(r)[:7]}" if r else ""
+        self.state.setText(" · ".join(x for x in (ready, "In use" if self.usage.in_use else "",
+                                                   version) if x))
+        total = self.doc.get("total_points")
+        adds = r.max_c / 100 if r else 0
+        self.totals.setText(f"Total {total if total is not None else '—'} · categories add up "
+                            f"to {adds:g}" + (" ✓" if total is not None and adds == total else "")
+                            + f" · {len(r.codes) if r else 0} codes")
+        dirty = self.dirty
+        self.status.setText("● Unsaved changes" if dirty else "✓ Saved")
+        restyle(self.status, kind="dirty" if dirty else "")
+        self.save_btn.setEnabled(dirty or self.opened.converted)
+        self.undo_btn.setEnabled(self.history.can_undo())
+        self.redo_btn.setEnabled(self.history.can_redo())
+
+    def _show_problems(self) -> None:
+        self.problem_list.clear()
+        errors = [p for p in self.problems if p.level == "error"]
+        warnings = [p for p in self.problems if p.level != "error"]
+        self.problem_head.setText(f"Problems: {len(errors)} that stop grading, "
+                                  f"{len(warnings)} worth a look")
+        for p in errors + warnings:
+            item = QListWidgetItem(("✕ " if p.level == "error" else "ⓘ ") + p.text)
+            item.setData(Qt.UserRole, item_of(p.where))
+            self.problem_list.addItem(item)
+
+    def _problem_clicked(self, item) -> None:
+        self.select(tuple(item.data(Qt.UserRole)))
+
+    # ---- choosing ----
+    def select(self, where: tuple) -> None:
+        if where not in self.outline.items:
+            return
+        self.selected = where
+        self.outline.blockSignals(True)
+        self.outline.setCurrentItem(self.outline.items[where])
+        self.outline.blockSignals(False)
+        self._show_form()
+        self._after_change(fill=False)
+
+    def _outline_selected(self, current, _previous) -> None:
+        if current is not None:
+            self.select(self.outline.where_of(current))
+
+    def select_step(self, by: int) -> None:
+        """Alt+↑/↓: the item above or below in the outline."""
+        order = list(self.outline.items)
+        i = order.index(self.selected) + by if self.selected in order else 0
+        if 0 <= i < len(order):
+            self.select(order[i])
+
+    # ---- changing ----
+    def apply(self, result: edit.EditResult, selected: tuple | None = None,
+              key: str = "") -> None:
+        """Take an edit's document, record it for undo, show it."""
+        self.doc = result.doc
+        self.history.record(self.doc, key)
+        if selected is not None:
+            self.selected = selected
+        if key:
+            self._after_change()
+        else:
+            self._rebuild()
+        messages = [m for m in result.messages if m]
+        if messages and not key:
+            self.banner.set("info", messages[0], " ".join(messages[1:]))
+
+    def run(self, fn, *args, selected=None, key: str = "", **kw) -> bool:
+        try:
+            result = fn(self.doc, *args, **kw)
+        except edit.EditError as exc:
+            self.banner.set("attention", "Not done", str(exc))
+            return False
+        self.apply(result, selected if selected is not None else
+                   (("code", result.made) if fn in (edit.add_code,) else None), key)
+        return True
+
+    def _edited(self, field: str, value) -> None:
+        where = self.selected
+        target = where if where != SETTINGS else ("rubric",)
+        structural = field in ("scoring", "sub") or (where[0] == "sub" and field == "cap")
+        if field == "id" and self.usage.in_use:
+            return
+        self.run(edit.set_field, target, field, value,
+                 key="" if structural else f"{where}:{field}")
+
+    def _action(self, name: str) -> None:
+        if name == "renumber":
+            self.renumber()
+
+    def add_category(self) -> None:
+        try:
+            res = edit.add_category(self.doc, "")
+        except edit.EditError as exc:
+            self.banner.set("attention", "Not done", str(exc))
+            return
+        self.apply(res, ("category", res.made))
+
+    def add_sub(self) -> None:
+        cat = self.outline.category_of(self.selected) or self.doc["categories"][0]
+        n = len(cat.get("subcategories") or []) + 1
+        try:
+            res = edit.add_subcategory(self.doc, cat["id"], f"Subcategory {n}")
+        except edit.EditError as exc:
+            self.banner.set("attention", "Not done", str(exc))
+            return
+        self.apply(res, ("sub", cat["id"], res.made))
+
+    def add_code(self) -> None:
+        """A new code under what's chosen: after a chosen code, in a chosen
+        subcategory, or straight in a chosen category."""
+        where = self.selected
+        cat = self.outline.category_of(where) or self.doc["categories"][0]
+        sub, index = None, None
+        if where[0] == "sub":
+            sub = where[2]
+        elif where[0] == "code":
+            codes = [c["code"] for c in cat["codes"]]
+            index = codes.index(where[1]) + 1
+            sub = cat["codes"][index - 1].get("sub")
+        self.run(edit.add_code, cat["id"], "", None, sub=sub, index=index)
+
+    def duplicate_code(self) -> None:
+        if self.selected[0] != "code":
+            return
+        cat = self.outline.category_of(self.selected)
+        codes = [c["code"] for c in cat["codes"]]
+        i = codes.index(self.selected[1])
+        c = cat["codes"][i]
+        extra = {k: c[k] for k in ("covers", "zeroes_category", "review_flag", "desc",
+                                   "example", "note", "tags", "objective") if k in c}
+        self.run(edit.add_code, cat["id"], f"{c.get('name', '')} (copy)", c["deduction"],
+                 sub=c.get("sub"), index=i + 1, **extra)
+
+    def delete(self) -> None:
+        where = self.selected
+        if where[0] == "code":
+            cat = self.outline.category_of(where)
+            codes = [c["code"] for c in cat["codes"]]
+            i = codes.index(where[1])
+            after = codes[i + 1] if i + 1 < len(codes) else codes[i - 1] if i else None
+            self.run(edit.delete_code, where[1],
+                     selected=("code", after) if after else ("category", cat["id"]))
+        elif where[0] == "sub":
+            self.run(edit.delete_subcategory, where[1], where[2],
+                     selected=("category", where[1]))
+        elif where[0] == "category" and not self.usage.in_use:
+            self.run(edit.delete_category, where[1], selected=SETTINGS)
+
+    def move_to_category(self) -> None:
+        if self.selected[0] != "code" or self.usage.in_use:
+            return
+        here = self.outline.category_of(self.selected)["id"]
+        choices = [f"{c['id']}  {c.get('name', '')}" for c in self.doc["categories"]
+                   if c["id"] != here]
+        if not choices:
+            self.banner.set("attention", "There's no other category to move it to")
+            return
+        picked = self.ask.pick(self, "Move to category", f"Move {self.selected[1]} to:", choices)
+        if picked:
+            to = picked.split()[0]
+            try:
+                res = edit.move_to_category(self.doc, self.selected[1], to)
+            except edit.EditError as exc:
+                self.banner.set("attention", "Not moved", str(exc))
+                return
+            self.apply(res, ("code", res.made))
+
+    def moved(self, where: tuple, index: int, sub) -> None:
+        """A drag or Alt+Shift+↑/↓ from the outline."""
+        self.run(edit.move, where, index, sub=sub, selected=where)
+
+    def step(self, by: int) -> None:
+        if self.selected != SETTINGS:
+            self.outline.step(self.selected, by)
+
+    def undo(self) -> None:
+        if self.doc is not None and self.history.can_undo():
+            self._restore(self.history.undo())
+
+    def redo(self) -> None:
+        if self.doc is not None and self.history.can_redo():
+            self._restore(self.history.redo())
+
+    def _restore(self, doc: dict) -> None:
+        self.doc = doc
+        self._rebuild()
+
+    # ---- renumbering (saved at once) ----
+    def renumber(self) -> None:
+        if self.usage.in_use:
+            self.banner.set("attention", "Not while the rubric is in use",
+                            "Duplicate it and close the gaps in the copy.")
+            return
+        if not has_gaps(self.doc):
+            self.banner.set("info", "No gaps to close", "Every category's codes are numbered "
+                            "1, 2, 3… in outline order.")
+            return
+        plan = edit.renumber(self.doc).plan
+        lines = ", ".join(f"{a} → {b}" for a, b in plan.items())
+        if not self.ask.confirm(self, "Close the gaps in code numbers?",
+                                f"{lines}.\n\nThe rubric is saved straight away, with its "
+                                "saved notes; retired and former codes are cleared.", "Renumber"):
+            return
+        if not self.save():
+            return
+        try:
+            close_gaps(self.path, self.usage)
+        except (InvalidInput, RubricFileError, OSError) as exc:
+            self.banner.set("error", "Not renumbered", str(exc))
+            return
+        self.doc = None
+        self.open(self.path)
+        self.banner.set("ok", "Codes renumbered", lines)
+
+    # ---- saving and leaving ----
+    def save(self) -> bool:
+        if self.doc is None or not (self.dirty or self.opened.converted):
+            return True
+        req = SaveRequest(self.path, self.doc, self.mtime, self.original_id, self.usage)
+        try:
+            saved = save_rubric(req)
+        except RubricFileError as exc:
+            if "changed by another program" not in str(exc):
+                self.banner.set("error", "The rubric wasn't saved", str(exc))
+                return False
+            choice = self.ask.changed_on_disk(self, self.path.name)
+            if choice == "reload":
+                self.doc = None
+                self.open(self.path)
+                self.banner.set("info", "Reloaded from disk", "Your changes were dropped.")
+                return False
+            if choice != "overwrite":
+                return False
+            req.opened_mtime = None
+            saved = save_rubric(req)
+        except (InvalidInput, OSError) as exc:
+            self.banner.set("error", "The rubric wasn't saved", str(exc))
+            return False
+        self._saved(saved)
+        return True
+
+    def _saved(self, saved) -> None:
+        if saved.converted_from is not None:
+            self._adopt(saved.converted_from, saved.path)
+        self.path = saved.path
+        self.saved = json.dumps(self.doc, sort_keys=True)
+        self.mtime = saved.path.stat().st_mtime
+        self.original_id = self.doc["id"]
+        self.opened.converted = False
+        moved = saved.moved
+        if moved:
+            self.banner.set("attention", f"{len(moved)} test case(s) changed",
+                            "; ".join(f"{c.name}: {c.reason}" for c in moved))
+        else:
+            self.banner.set("ok", "Saved", str(saved.path))
+        self._after_change()
+
+    def _adopt(self, original: Path, new: Path) -> None:
+        s = self.session.settings
+        chosen = [a for a, f in (s.rubric_choices or {}).items() if same_file(f, original)]
+        if chosen and self.ask.confirm(
+                self, "Use the new file for grading?",
+                f"Saved as {new.name}. {len(chosen)} assignment(s) are set to grade with "
+                f"{original.name}. Grade them with {new.name} instead, and move "
+                f"{original.name} to _deleted?", "Use the new file"):
+            try:
+                adopt_converted(s, original, new, self.folder)
+            except (LibraryUnavailable, OSError) as exc:
+                self.banner.set("error", "The original wasn't moved", str(exc))
+            self.session.save()
+
+    def duplicate_rubric(self) -> None:
+        if not self.unsaved_ok():
+            return
+        try:
+            new = duplicate_rubric(self.path, self.folder,
+                                   f"{self.doc.get('title') or 'Rubric'} (copy)")
+        except (RubricFileError, LibraryUnavailable, OSError, InvalidInput) as exc:
+            self.banner.set("error", "Not copied", str(exc))
+            return
+        self.doc = None
+        self.open(new)
+        self.banner.set("ok", "This is a copy", "Its id and title are new; change them in "
+                        "Rubric settings. The original is unchanged.")
+
+    def unsaved_ok(self, closing: bool = False) -> bool:
+        if self.doc is None or not self.dirty:
+            return True
+        choice = self.ask.unsaved(self, self.doc.get("title") or "This rubric")
+        if choice == "save":
+            return self.save()
+        if choice == "discard":
+            self.doc, self.path = None, None              # opened afresh next time
+            return True
+        return False
+
+    def back(self) -> None:
+        target, kw = self.back_to or ("rubrics_library", {})
+        if self.unsaved_ok():
+            self.back_to = None
+            self.doc, self.path = None, None
+            self.win.go(target, **kw)

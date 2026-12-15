@@ -91,9 +91,13 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
         self.late_btn = button("", "secondary", self.review_late,
                                "Late submissions: decide each penalty")
         self.late_btn.hide()                             # shown when someone is late (G11)
+        self.edit_rubric_btn = button("Edit rubric…", "secondary", self.edit_rubric,
+                                      "Change the rubric; back here, the session offers the "
+                                      "new version")
         self.page.addLayout(hbox(button("‹ Change file or rubric", "link",
                                         lambda: self.win.go("grade_setup")), None,
-                                 self.late_btn, self.files_btn, self.export_btn))
+                                 self.late_btn, self.files_btn, self.edit_rubric_btn,
+                                 self.export_btn))
         self.page.addWidget(self._summary_strip())
         self.banner = Banner()
         self.page.addWidget(self.banner)
@@ -827,6 +831,16 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
     def copy_comment(self) -> None:
         QGuiApplication.clipboard().setText(self.comment.toPlainText())
         self.banner.set("info", "", "Comment copied")
+
+    def edit_rubric(self) -> None:
+        """The rubric in the editor. Back from it, Grade setup starts this session
+        again, which offers the new version when the rubric changed."""
+        if self.s is None:
+            return
+        self.save_now()
+        pick = (str(self.s.grade_file), self.s.rubric_file)
+        self.win.go("rubric_editor", path=Path(self.s.rubric_file),
+                    back=("grade_setup", {"pick": pick, "start": True}))
 
     # ---- export, post, summary ----
     def export(self) -> None:

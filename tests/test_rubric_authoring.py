@@ -321,3 +321,15 @@ def test_cases_without_a_total_or_on_a_draft_can_t_run():
         ["the rubric has errors"]
     with pytest.raises(edit.EditError, match="errors"):
         edit.save_case(doc, "d", {})
+
+
+def test_removing_a_subcategory_keeps_its_codes_and_a_category_must_be_empty():
+    doc = edit.move(small(), ("code", "A1"), 0, sub="intro").doc
+    res = edit.delete_subcategory(doc, "A", "intro")
+    a = res.doc["categories"][0]
+    assert "subcategories" not in a and "sub" not in a["codes"][0]
+    assert "A1 now straight" in res.messages[1]
+    with pytest.raises(edit.EditError, match="still has codes"):
+        edit.delete_category(doc, "B")
+    gone = edit.delete_category(edit.delete_code(doc, "B1").doc, "B").doc
+    assert [c["id"] for c in gone["categories"]] == ["A", "C"]

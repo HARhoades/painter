@@ -22,6 +22,7 @@ from painter.gui.worker import TaskRunner
 LATER = ["Roster CSV", "Organize by section", "Quiz export", "Quiz uploads"]
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
          ("gradefiles", "Make grade files", "grade_files_make", "Making grade files…"),
+         ("rubrics", "Rubrics", "rubrics_library", "Working on rubrics…"),
          ("grading", "Grade with a rubric", "grade_setup", "Grading…"),
          ("grades", "Post grades", "grades_pick", "Working on grades…"),
          ("quizzes", "Quiz drafts", "quizzes_library", "Working on quizzes…"))

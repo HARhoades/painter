@@ -322,8 +322,8 @@ from painter.gui.grade_summary import DotPlot, lowest, overall_figures, points  
 def test_home_has_a_button_for_every_task(window, qtbot):
     connect_window(window, qtbot)
     home = window.views["home"]
-    assert list(home.task_buttons) == ["download_setup", "grade_files_make", "grade_setup",
-                                       "grades_pick", "quizzes_library"]
+    assert list(home.task_buttons) == ["download_setup", "grade_files_make", "rubrics_library",
+                                       "grade_setup", "grades_pick", "quizzes_library"]
     home.list.setCurrentRow(0)
     home.task_buttons["grade_setup"].click()
     assert window.current is window.views["grade_setup"]

@@ -301,6 +301,32 @@ def _drop_refs(doc: dict, cat: dict, code: str) -> list[str]:
     return out
 
 
+def delete_subcategory(doc: dict, cid: str, sid: str) -> EditResult:
+    """Remove a subcategory heading; its codes stay, straight in the category."""
+    doc = _start(doc)
+    cat = _cat(doc, cid)
+    subs = cat.get("subcategories", [])
+    if not any(s["id"] == sid for s in subs):
+        raise EditError(f"Category {cid} has no subcategory {sid}.")
+    cat["subcategories"] = [s for s in subs if s["id"] != sid]
+    moved = [c["code"] for c in cat.get("codes", []) if c.get("sub") == sid]
+    for c in cat.get("codes", []):
+        if c.get("sub") == sid:
+            c.pop("sub", None)
+    note = [f"{', '.join(moved)} now straight in category {cid}."] if moved else []
+    return _done(doc, [f"Subcategory {sid} removed."] + note)
+
+
+def delete_category(doc: dict, cid: str) -> EditResult:
+    """Remove a category with no codes (delete or move its codes first)."""
+    doc = _start(doc)
+    cat = _cat(doc, cid)
+    if cat.get("codes"):
+        raise EditError(f"Category {cid} still has codes; delete or move them first.")
+    doc["categories"] = [c for c in doc["categories"] if c["id"] != cid]
+    return _done(doc, [f"Category {cid} removed."])
+
+
 # ---- renumbering and moving between categories ---------------------------------------
 def move_to_category(doc: dict, code: str, to_cid: str) -> EditResult:
     """Move a code to another category: it gets the next id there, keeps its old

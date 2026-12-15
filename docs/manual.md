@@ -830,8 +830,8 @@ is marked once.
 
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
-each task (Download submissions, Make grade files, Grade with a rubric, Post
-grades, Quiz drafts) opens it for the chosen course, as the sidebar does. A
+each task (Download submissions, Make grade files, Rubrics, Grade with a
+rubric, Post grades, Quiz drafts) opens it for the chosen course, as the sidebar does. A
 TA can do whatever their Canvas role allows; when Canvas refuses something,
 the window says so.
 
@@ -955,6 +955,61 @@ Painter's grade-files folder" goes back to the default. Two chosen
 assignments never get the same base: the later one gets its assignment ID
 added. This is the window's version of `painter grades new`.
 
+**Rubrics.** Write and check the rubrics you grade with, without editing
+JSON (see [Rubric files](#rubric-files-painter-rubric) for what a rubric
+holds). It works offline.
+
+1. The first time, choose a **rubric folder** (also Settings › Rubrics), or
+   use the `Rubrics` folder Painter offers beside the quiz library. If the
+   folder is missing later, the screen says so; Painter never uses another.
+2. The list shows each rubric with its points, categories, codes, file and
+   id, and its status: Ready, N problems, or Not a rubric (with why). "In
+   use" means an assignment is set to grade with it or grading has used it;
+   "Browser grader file" marks the old format; "Same id as another rubric"
+   warns that two files would share grading sessions and saved notes.
+   **Duplicate…** makes a copy for another term (its id with the term moved
+   on, e.g. AY27-1 to AY27-2; the copy names its source and gets its saved
+   notes). **Rename…** changes the title and file name, never the id, and
+   assignments set to the file follow it. **Delete** moves the file to
+   `_deleted` in the rubric folder; nothing is removed.
+3. **New rubric**: a title, an id (suggested from the course, term and
+   title; fixed once the rubric is used), the total, and how it starts: one
+   category for deduction codes, instructor-scored categories with an
+   off-the-top Administrative category, or empty.
+4. **The editor.** The outline on the left: Rubric settings, then each
+   category with its subcategories and codes, their points, and a mark on
+   anything with a problem (● stops grading, ▲ worth a look). Drag to
+   reorder, or select and press Alt+Shift+↑/↓ (Alt+↑/↓ moves the selection);
+   moving a code onto another subcategory moves it there. **＋ Category**,
+   **＋ Sub** and **＋ Code** add after what is selected; a new code gets the
+   next free code, never one deleted before. **Duplicate**, **Move to
+   category…** (the code gets the next code there and keeps its old one, so
+   old comments still read) and **Delete** act on the selection; deleting a
+   subcategory keeps its codes, and a category must be empty first.
+5. The selected item's form shows only what applies: a code's name,
+   subcategory, deduction (fixed, per occurrence with its limits, or
+   instructor-entered with its range), what it covers (`B2-B10, B12`, with
+   the codes it means), whether it zeroes the category or flags the student,
+   its description, example and note for graders, and tags and objective for
+   reports. A category's form holds its scoring (within its value, or off
+   the top), its cap and its rules: **one of** groups and **at most,
+   together** limits, as chips of codes. Points take at most two decimals;
+   an empty box means none.
+6. **Checks run as you type**: under the field they're about, and all of them
+   in **Problems** underneath (click one to go to it). A rubric with problems
+   saves, but can't be graded with until they're fixed.
+7. **Save** (Ctrl+S); Undo and Redo (Ctrl+Z, Ctrl+Y) go back step by step.
+   Leaving with changes asks first, and a file changed by another program
+   since it was opened asks before it's overwritten. A browser grader file
+   is saved in Painter's format as `<name>.painter.json` beside it, and
+   assignments set to the original can move to the new file.
+8. **In use**, a banner says where. Grades already given never change, and a
+   grading session offers the new version when you go back to it; but the
+   id, closing gaps in code numbers, moving codes between categories and
+   deleting categories are locked (**Duplicate instead** makes a copy).
+   **Close the gaps in code numbers…** (in Rubric settings) numbers each
+   category's codes 1, 2, 3… with a preview first, and saves straight away.
+
 **Grade with a rubric.** Grade a section's grade file against a rubric
 (see [Rubric files](#rubric-files-painter-rubric)), then post it with
 Post grades. It works without connecting; the course comes from the file.
@@ -963,7 +1018,8 @@ Post grades. It works without connecting; the course comes from the file.
    (the files in the rubric folder, Settings › **Rubrics**, or "Choose
    file…"). The rubric folder is its own folder; when there's none yet and a
    quiz library is set, Painter offers a `Rubrics` folder beside it. The
-   rubric is remembered for the assignment.
+   rubric is remembered for the assignment. **Edit** opens the chosen rubric in
+   the editor and comes back here with both still picked.
    **Resume grading**, at the top, picks up the grade file and rubric you
    graded last.
 2. **Start grading** opens your saved grading for that file and rubric, or
@@ -971,7 +1027,11 @@ Post grades. It works without connecting; the course comes from the file.
    grading: from the latest grading record (exactly, groups and time
    included), then from each comment in the file. A student is restored only
    when the codes give back exactly the grade and comment in the file; the
-   rest are listed with the reason and left not started. If the rubric file
+   rest are listed with the reason and left not started. The first time a
+   rubric is graded with, if its codes have gaps (A1, A3, A4), Painter offers
+   to close them first; after that codes stay as they are, because they go
+   into comments. If another rubric file has the same id, Painter says so
+   first. If the rubric file
    changed since you started, Painter asks whether to grade with the new
    version (codes it no longer has are dropped, and listed) or keep the copy
    the grading started with.
@@ -1124,7 +1184,9 @@ Post grades. It works without connecting; the course comes from the file.
    grade file; everyone else is left exactly as they are, and nothing is
    written while a done student has a problem. If another program changed the
    file meanwhile, Painter asks before writing over it. **Post these grades**
-   then opens Post grades with the file.
+   then opens Post grades with the file. **Edit rubric…** saves your work, opens the
+   rubric in the editor, and on the way back starts the grading again, which
+   offers the new version if the rubric changed.
 7. After Post grades has posted the file and every grade has been read back,
    Painter keeps a **grading record** of what was posted (in
    `grade-files/_records/`: Canvas IDs, codes, adjustments, notes, scores and

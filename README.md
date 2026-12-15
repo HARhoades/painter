@@ -16,7 +16,7 @@ painter download --base-url https://school.instructure.com --course 12345 --assi
 time, in order; the window has the same setting under Settings › Downloads).
 
 There's also a window for downloading submissions, making grade files,
-grading a section against a rubric (with each student's submitted files
+writing rubrics, grading a section against a rubric (with each student's submitted files
 beside the rubric, groups, and a section summary), posting grades, and
 writing quiz drafts (offline, in a library folder you choose):
 `pip install -e .[gui]`, then `painter-gui` (see "The window" in the manual).
@@ -63,11 +63,14 @@ painter/
               console.py (printing reporter, Ctrl+C), exit_codes.py (one table)
   gui/        the window (PySide6): app.py (main window), session.py, worker.py
               (TaskRunner), style.py (palette, stylesheet), views/ (one per screen;
-              grade_setup, grade_session and grade_grouping for grading),
+              grade_setup, grade_session and grade_grouping for grading;
+              rubrics_library and rubric_editor for writing rubrics),
               widgets.py, student_picker.py, grade_widgets.py and grade_summary.py
               (rubric rows, the summary strip), submissions_pane.py and
               file_viewers.py (submitted files), *_prefs.py (Settings cards),
-              quiz_*.py and rich_text.py (the quiz editor's forms); fonts/ (OFL)
+              quiz_*.py and rich_text.py (the quiz editor's forms),
+              rubric_outline.py, rubric_forms.py and rubric_rules.py (the rubric
+              editor's outline, forms and rule chips); fonts/ (OFL)
   credentials.py  saved tokens in the OS credential store (keyring)
   crash.py    crash reports, shared by the CLI and the window
 canvas_fetch_submissions.py   the old script name; runs the same commands

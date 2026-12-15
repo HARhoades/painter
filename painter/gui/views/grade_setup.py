@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QFileDialog, QListWidget, QListWidgetItem, QMessageBox
 
 from painter.errors import InvalidInput
@@ -21,7 +21,11 @@ from painter.gui.widgets import (
 from painter.services.grade_files import GradeFileError, find_grade_files, parse_grade_file
 from painter.services.grading_rebuild import rebuild_session
 from painter.services.grading_session import SessionRequest, open_session, save_session, use_new_rubric
+from painter.services.rubric_authoring import close_gaps, same_id_conflicts
+from painter.services.rubric_usage import grades_roots, scan_usage
 from painter.storage.rubricfile import read_rubric_file
+from painter.storage.rubriclib import has_gaps, read_doc
+from painter.rubric.edit import renumber
 from painter.errors import RubricFileError
 
 
@@ -192,7 +196,8 @@ class GradeSetupView(View):
     # ---- rubrics ----
     def _rubric_card(self) -> Card:
         card = Card()
-        card.body.addLayout(hbox(label("2. Rubric", "h2"), None,
+        self.edit_btn = button("Edit", "", self.edit_rubric, "Open the rubric in the editor")
+        card.body.addLayout(hbox(label("2. Rubric", "h2"), None, self.edit_btn,
                                  button("Choose file…", "secondary", self.choose_rubric)))
         self.rubric_folder = label("", "muted", wrap=True)
         self.use_suggested = button("", "link", self._use_suggested)
@@ -258,6 +263,16 @@ class GradeSetupView(View):
 
     def _rubric_picked(self, item, _prev=None):
         self.rubric_file = Path(item.data(Qt.UserRole)) if item else None
+        self.edit_btn.setEnabled(self.rubric_file is not None)
+
+    def edit_rubric(self) -> None:
+        """The chosen rubric in the editor; back here afterwards, with both still picked."""
+        if not self.rubric_file:
+            self.banner.set("attention", "Pick a rubric first")
+            return
+        back = ("grade_setup", {"pick": (str(self.grade_file) if self.grade_file else None,
+                                         str(self.rubric_file))})
+        self.win.go("rubric_editor", path=self.rubric_file, back=back)
 
     # ---- going ----
     def settings_closed(self, changed: set[str]) -> None:
@@ -267,11 +282,19 @@ class GradeSetupView(View):
         if "rubric_library" in changed:
             self.scan_rubrics()
 
-    def enter(self, **kw):
+    def enter(self, pick=None, start=False, **kw):
         self.banner.set("info")
         self.scan_files()
         self.scan_rubrics()
         self.show_resume()
+        self.edit_btn.setEnabled(self.rubric_file is not None)
+        if pick:                                   # back from the rubric editor
+            gf, rubric = pick
+            if gf:
+                self.pick_file(Path(gf))
+            self.pick_rubric(Path(rubric))
+            if start and self.grade_file and self.rubric_file:
+                QTimer.singleShot(0, self.start)     # once this screen is showing
 
     def request(self) -> SessionRequest:
         course, canvas = self.session.course, self.session.canvas
@@ -285,6 +308,8 @@ class GradeSetupView(View):
     def start(self):
         if not self.grade_file or not self.rubric_file:
             self.banner.set("attention", "Pick a grade file and a rubric first")
+            return
+        if not self._rubric_ok():
             return
         try:
             opened = open_session(self.request())
@@ -314,6 +339,45 @@ class GradeSetupView(View):
                                               "rubric": str(self.rubric_file)}
         self.session.save()
         self.win.go("grade_session", session=s, report=report)
+
+    def _rubric_ok(self) -> bool:
+        """Before the first Start with a rubric: offer to close gaps in its code
+        numbers (never afterwards: codes go into comments), and say when another
+        rubric file has the same id. False: don't start."""
+        try:
+            check = read_rubric_file(self.rubric_file)
+        except RubricFileError:
+            return True                                     # open_session says why
+        folder = self.session.settings.rubric_library
+        twins = same_id_conflicts(Path(folder), self.rubric_file, check) if folder else []
+        if twins and not self.ask(
+                self, "Another rubric has the same id",
+                f"{', '.join(p.name for p in twins)} has the id {check.rubric.id} too, with "
+                "different codes. Rubrics with one id share grading sessions and saved notes.",
+                "Use it anyway", "Cancel"):
+            return False
+        if check.rubric.source_format == "page" or not check.ok:
+            return True
+        doc = read_doc(self.rubric_file)
+        if not has_gaps(doc):
+            return True
+        s = self.session.settings
+        usage = scan_usage(s, grades_roots(s, self.session.grades_root)).of(
+            self.rubric_file, check.rubric.id)
+        if usage.in_use:
+            return True
+        plan = renumber(doc).plan
+        if self.ask(self, "Close the gaps in code numbers first?",
+                    "This rubric hasn't been graded with yet, and its codes have gaps: "
+                    + ", ".join(f"{a} → {b}" for a, b in plan.items())
+                    + ". Once you grade with it, codes stay as they are (they go into "
+                    "comments). Renumber now?", "Renumber", "Not now"):
+            try:
+                close_gaps(self.rubric_file, usage)
+            except (InvalidInput, RubricFileError, OSError) as exc:
+                show_problem(self.banner, exc)
+                return False
+        return True
 
     def _rubric_change(self, opened) -> None:
         change = opened.rubric_change
