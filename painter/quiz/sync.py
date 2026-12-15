@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import copy
+import html
 import re
 
 from painter.quiz.document import quiz_to_canvas
@@ -42,8 +43,24 @@ PUSHABLE = (ADD, CHANGE, CONFLICT, CANVAS_CHANGED, DELETE, "deleted in Canvas")
 
 
 # ---- normalizing ----------------------------------------------------------------
+# A character reference (&nbsp; &#160; &#xA0; &rsquo;…). Canvas writes some
+# characters as references that Painter sends as the characters themselves
+# (a non-breaking space comes back as &nbsp;), so both are read as the
+# character before comparing. The five that mean markup (< > & " ') stay as
+# references: decoding them could turn text into tags.
+CHAR_REF = re.compile(r"&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z][A-Za-z0-9]*);")
+MARKUP_CHARS = set('<>&"\'')
+
+
+def _char(m: re.Match) -> str:
+    ch = html.unescape(m.group(0))
+    return m.group(0) if ch == m.group(0) or ch in MARKUP_CHARS else ch
+
+
 def _norm_html(s: str) -> str:
-    return " ".join(s.split())
+    """Text as compared: character references read as their characters, then
+    whitespace (spaces, non-breaking spaces, line breaks) collapsed."""
+    return " ".join(CHAR_REF.sub(_char, s).split())
 
 
 def canon(value):

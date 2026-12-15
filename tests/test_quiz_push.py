@@ -308,3 +308,24 @@ def test_window_problems_block_the_push(canvas, nq, draft):
     assert "access window 'Two' names no sections" in errors
     assert "access window 'Two' has no dates" in errors
     assert "section 'A1-8' is in two access windows ('One' and 'Three')" in errors
+
+
+def test_canvas_writing_characters_as_references_is_not_a_difference(canvas, nq, draft):
+    """Canvas stores a non-breaking space Painter sent as &nbsp; (seen 15 Dec on
+    westpoint, question body ending "companies. \\xa0 </li>"); that verified as
+    "Canvas has different entry.item_body" on every push."""
+    doc = load_quiz(draft)
+    doc["items"][0]["stem_html"] = ("<ul><li>Part A: clean the values. \xa0 </li></ul>"
+                                    "<p>It’s due <strong>today</strong>.</p>")
+    save_quiz(draft, doc)
+
+    def canvas_style(item):
+        body = item["entry"]["item_body"]
+        item["entry"]["item_body"] = body.replace("\xa0", "&nbsp;").replace("’", "&rsquo;")
+    nq.rewrite = canvas_style
+    plan, result = push(canvas, draft)
+    assert result.ok, result.unverified
+    stored = next(iter(nq.items.values()))[0]["entry"]["item_body"]
+    assert "&nbsp;" in stored and "&rsquo;" in stored           # Canvas did rewrite it
+    again = plan_push(canvas, PushRequest(draft, 100))
+    assert again.total == 0, plan_lines(again)                  # and nothing to push again

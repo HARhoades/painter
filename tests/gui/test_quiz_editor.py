@@ -759,3 +759,33 @@ def test_the_wheel_scrolls_the_page_until_a_box_is_focused(window, editor, qtbot
     combo = editor.form.inputs["grading"].combo
     wheel(combo)
     assert combo.currentIndex() == 0 and editor.doc["gradebook"]["grading_type"] == "points"
+
+
+def test_the_wheel_scrolls_the_page_over_text_and_over_unfocused_boxes(window, editor, qtbot):
+    """The guard must not swallow the page's own scrolling (a scroll area hands
+    wheel events to its scroll bar, which never has the focus)."""
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication, QScrollArea
+
+    def wheel(w):
+        ev = QWheelEvent(QPointF(5, 5), QPointF(w.mapToGlobal(QPoint(5, 5))), QPoint(0, 0),
+                         QPoint(0, -120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase,
+                         False)
+        QApplication.sendEvent(w, ev)
+
+    window.resize(1366, 700)
+    window.show()
+    qtbot.waitExposed(window)
+    editor.select("settings")
+    page = next(a for a in window.findChildren(QScrollArea) if a.widget() is not None and
+                a.widget().isAncestorOf(editor.form))
+    bar = page.verticalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 0, timeout=2000)
+    bar.setValue(0)
+    wheel(page.viewport())
+    assert bar.value() > 0                                     # over the page itself
+    moved = bar.value()
+    combo = editor.form.inputs["grading"].combo
+    wheel(combo)
+    assert bar.value() > moved and combo.currentIndex() == 0   # over a box: the page moves

@@ -6,9 +6,9 @@ from pathlib import Path
 from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QAbstractSlider, QAbstractSpinBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
-    QLayout, QLineEdit, QPushButton, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout,
-    QWidget, QWidgetItem,
+    QAbstractScrollArea, QAbstractSlider, QAbstractSpinBox, QApplication, QComboBox,
+    QFileDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QScrollArea,
+    QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget, QWidgetItem,
 )
 
 from painter.domain.freshness import Freshness, describe
@@ -21,6 +21,13 @@ ICONS = {"ok": "✓", "attention": "⚠", "info": "ⓘ", "error": "✕",
 WHEEL_GUARDED = (QAbstractSpinBox, QComboBox, QAbstractSlider)
 
 
+def _guarded(obj) -> bool:
+    """A value input the wheel could change by accident. Not a scroll bar: a
+    scroll area hands the page's wheel events to its scroll bar, which never has
+    the focus, so guarding scroll bars would stop every page from scrolling."""
+    return isinstance(obj, WHEEL_GUARDED) and not isinstance(obj, QScrollBar)
+
+
 class WheelGuard(QObject):
     """Scrolling a page never changes a value by accident: a number box, a
     drop-down, a date or a slider takes the mouse wheel only once it has the
@@ -29,13 +36,25 @@ class WheelGuard(QObject):
 
     def eventFilter(self, obj, event):              # noqa: N802 (Qt name)
         kind = event.type()
-        if kind == QEvent.Polish and isinstance(obj, WHEEL_GUARDED):
+        if kind == QEvent.Polish and _guarded(obj):
             if obj.focusPolicy() == Qt.WheelFocus:     # the wheel mustn't give it focus
                 obj.setFocusPolicy(Qt.StrongFocus)
-        elif kind == QEvent.Wheel and isinstance(obj, WHEEL_GUARDED) and not obj.hasFocus():
-            event.ignore()                  # skipped: Qt passes it on to the page
+        elif kind == QEvent.Wheel and _guarded(obj) and not obj.hasFocus():
+            page = _scroll_area_of(obj)
+            if page is not None:            # the page scrolls instead of the value changing
+                QApplication.sendEvent(page.verticalScrollBar() if not
+                                       event.angleDelta().x() else
+                                       page.horizontalScrollBar(), event)
             return True
         return False
+
+
+def _scroll_area_of(w: QWidget):
+    """The nearest scroll area the widget sits in, or None."""
+    w = w.parentWidget()
+    while w is not None and not isinstance(w, QAbstractScrollArea):
+        w = w.parentWidget()
+    return w
 
 
 def restyle(w: QWidget, **props) -> QWidget:
