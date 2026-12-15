@@ -221,6 +221,14 @@ QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: ${p
 QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("${chevron_up}"); width: 10px; height: 10px; }
 QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("${chevron_down}"); width: 10px; height: 10px; }
 QSpinBox:disabled, QDoubleSpinBox:disabled { color: ${muted}; background: ${well}; }
+QFrame#pointsbar { background: ${surface}; border: 1px solid ${line}; border-radius: 10px; }
+QFrame#pointsbar[kind="ok"] { background: ${secondary_tint}; border: 2px solid ${secondary}; }
+QFrame#pointsbar[kind="under"] { background: ${primary_tint}; border: 2px solid ${primary}; }
+QFrame#pointsbar[kind="over"] { background: ${highlight_tint}; border: 2px solid ${highlight}; }
+QLabel#pointstext { font-size: 15px; }
+QLabel#pointstext[kind="ok"] { color: ${ok_ink}; }
+QLabel#pointstext[kind="under"] { color: ${warning_ink}; }
+QLabel#pointstext[kind="over"] { color: ${ink}; }
 QLabel#fieldproblem { font-size: 13px; padding: 2px 0 2px 8px; }
 QLabel#fieldproblem[kind="fix"] { color: ${ink}; font-weight: 600; border-left: 3px solid ${ink}; }
 QLabel#fieldproblem[kind="note"] { color: ${muted}; border-left: 3px solid ${line}; }

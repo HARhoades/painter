@@ -37,7 +37,18 @@ def new_item(slug: str, points: float = 1) -> dict:
 
 
 def read_only(item: dict) -> bool:
-    return not types.editable(item.get("type") or "")
+    """A card Painter keeps as it came: a type it can't edit, or an item of an
+    editable type that uses something it doesn't model (a word bank blank)."""
+    return not types.editable(item.get("type") or "") or \
+        "canvas_item" in (item.get("body") or {})
+
+
+def encode(item: dict) -> Encoded:
+    """The type's part of the Canvas entry (types with USES_STEM see the stem)."""
+    mod, body = types.get(item["type"]), item.get("body") or {}
+    if getattr(mod, "USES_STEM", False):
+        return mod.encode(body, item.get("stem_html") or "")
+    return mod.encode(body)
 
 
 # ---- to Canvas --------------------------------------------------------------
@@ -46,7 +57,8 @@ def _entry(item: dict, enc: Encoded) -> dict:
     fb = {k: v for k, v in (item.get("feedback") or {}).items() if v}
     entry = {**(extra.get("entry") or {}),
              "title": item.get("title") or "",
-             "item_body": item.get("stem_html") or "",
+             "item_body": (item.get("stem_html") or "") if enc.item_body is None
+             else enc.item_body,
              "interaction_type_slug": item["type"],
              "interaction_data": {**(extra.get("interaction_data") or {}),
                                   **enc.interaction_data},
@@ -65,7 +77,7 @@ def item_to_canvas(item: dict) -> dict:
     """The item as the items API takes it (without position: the push adds it)."""
     if read_only(item):
         return copy.deepcopy((item.get("body") or {}).get("canvas_item") or {})
-    enc = types.get(item["type"]).encode(item.get("body") or {})
+    enc = encode(item)
     out = {**((item.get("canvas_extra") or {}).get("item") or {}),
            "entry_type": "Item", "points_possible": item.get("points"),
            "entry": _entry(item, enc)}
@@ -95,16 +107,18 @@ def item_from_canvas(qi: dict, item_id: str | None = None) -> dict:
     bound (sync), else a new one."""
     entry = qi.get("entry") or {}
     mod = types.get(entry.get("interaction_type_slug") or "")
-    if qi.get("entry_type") != "Item" or mod is None:
+    if qi.get("entry_type") != "Item" or mod is None or \
+            not getattr(mod, "editable_entry", lambda e: True)(entry):
         return _kept_whole(qi, item_id)
+    stem = getattr(mod, "stem_from_canvas", lambda e: e.get("item_body") or "")(entry)
     fb = entry.get("feedback") or {}
     calc = entry.get("calculator_type")
     item = {"id": item_id or new_id(), "type": mod.SLUG, "points": qi.get("points_possible"),
-            "title": entry.get("title") or "", "stem_html": entry.get("item_body") or "",
+            "title": entry.get("title") or "", "stem_html": stem,
             "feedback": {k: fb.get(k) or None for k in FEEDBACK},
             "calculator": calc if calc in CALCULATORS else None,
             "body": mod.decode(entry), "from_bank": None, "canvas_extra": {}}
-    sent = _entry(item, mod.encode(item["body"]))
+    sent = _entry(item, encode(item))
     extra = {"item": _leftovers({k: v for k, v in qi.items()
                                  if k not in SERVER_ITEM_KEYS}, ITEM_KEYS),
              "entry": _leftovers(entry, ENTRY_KEYS)}
@@ -121,17 +135,27 @@ def copy_item(item: dict) -> dict:
     out = copy.deepcopy(item)
     out["id"] = new_id()
     body = out.get("body") or {}
-    old_new = {}
-    for key in ("choices", "answers"):
-        for row in body.get(key) or []:
-            if isinstance(row, dict) and row.get("id"):
-                old_new[row["id"]] = row["id"] = new_id()
+    _new_row_ids(body)
     if read_only(out):
         return out
     out["canvas_extra"] = {k: v for k, v in (out.get("canvas_extra") or {}).items()
                            if k != "item"}
     out["from_bank"] = None
     return out
+
+
+ROW_KEYS = ("choices", "answers", "blanks", "pairs", "items", "categories", "members",
+            "distractors")
+
+
+def _new_row_ids(body: dict) -> None:
+    """New ids for a card's rows (choices, answers, blanks, pairs, items,
+    categories and their answers...), nested ones included."""
+    for key in ROW_KEYS:
+        for row in body.get(key) or []:
+            if isinstance(row, dict) and row.get("id"):
+                row["id"] = new_id()
+                _new_row_ids(row)
 
 
 def insert_item(items: list, item: dict, position: int) -> int:

@@ -1,18 +1,22 @@
-"""The quiz's own settings: title, instructions, gradebook, timing, attempts, results."""
+"""The quiz's own settings: title, instructions, gradebook, timing, attempts, results,
+and the settings Canvas's API can't take (kept in the draft, set in Canvas by hand)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from painter.gui.quiz_fields import (
-    BoolField, EnumField, NumberField, ProblemLabel, RichField, TextField,
+    BoolField, DateTimeField, EnumField, NumberField, ProblemLabel, RichField, TextField,
 )
+from painter.gui.quiz_points_form import PointsSection
 from painter.gui.widgets import Card, FoldButton, label
-from painter.quiz.document import total_points
+from painter.quiz.document import (
+    DATE_KEYS, default_set_in_canvas, ip_range, ip_range_text, total_points,
+)
 
 GRADING = (("points", "Points"), ("percent", "Percentage"), ("pass_fail", "Complete/incomplete"),
-           ("letter_grade", "Letter grade"), ("gpa_scale", "GPA scale"),
-           ("not_graded", "Not graded"))
+           ("letter_grade", "Letter grade"), ("gpa_scale", "GPA scale"))
+DATES = (("unlock_at", "Available from"), ("due_at", "Due"), ("lock_at", "Until"))
 KEEP = (("highest", "Highest score"), ("latest", "Latest score"), ("average", "Average"),
         ("first", "First score"))
 ATTEMPTS = (("one", "One attempt"), ("limited", "A set number"), ("unlimited", "Unlimited"))
@@ -25,14 +29,26 @@ RESULTS = (("result_view_restricted", "Limit what students see after submitting"
            ("display_item_response_correctness", "Show which answers were right"),
            ("display_item_correct_answer", "Show the correct answers"),
            ("display_item_feedback", "Show feedback"))
+# Which attempts show responses / right and wrong, and when (shown under the
+# setting they qualify).
+QUALIFIERS = {
+    "display_item_response": ("display_item_response_qualifier", (
+        ("always", "After every attempt"), ("once_per_attempt", "Once after each attempt"),
+        ("after_last_attempt", "After their last attempt"),
+        ("once_after_last_attempt", "Once after their last attempt")),
+        "show_item_responses_at", "hide_item_responses_at"),
+    "display_item_response_correctness": ("display_item_response_correctness_qualifier", (
+        ("always", "After every attempt"), ("after_last_attempt", "After their last attempt")),
+        "show_item_response_correctness_at", "hide_item_response_correctness_at")}
 
 
 class SettingsForm(QWidget):
     changed = Signal(str)
 
-    def __init__(self, doc: dict):
+    def __init__(self, doc: dict, folder=None):
         super().__init__()
         self.doc = doc
+        self.media_folder = folder           # where the instructions keep images
         self.s = doc.setdefault("settings", {})
         self.inputs: dict[str, object] = {}
         self.holders: dict[str, QWidget] = {}
@@ -44,7 +60,12 @@ class SettingsForm(QWidget):
         lay.addWidget(label("Quiz settings", "h2"))
         lay.addWidget(self.problems)
         self._about()
+        self.points = PointsSection(doc)
+        self.points.changed.connect(lambda k: (self._refresh(), self.changed.emit(k)))
+        lay.addWidget(self.points)
+        self._dates()
         self._timing()
+        self._by_hand()
         self._attempts()
         self._results()
         lay.addStretch(1)
@@ -92,6 +113,16 @@ class SettingsForm(QWidget):
         self.sum_note = label("", "muted")
         self.lay.addWidget(self.sum_note)
 
+    def _dates(self) -> None:
+        d = self.doc.setdefault("dates", {k: None for k in DATE_KEYS})
+        self.lay.addWidget(label("<b>Dates</b>"))
+        self.lay.addWidget(label("For everyone the quiz is assigned to. Dates for one section "
+                                 "or student are set when the quiz is assigned.", "muted",
+                                 wrap=True))
+        for key, text in DATES:
+            self._add(f"dates.{key}", "", DateTimeField(text), d.get(key),
+                      lambda v, k=key: d.__setitem__(k, v))
+
     def _timing(self) -> None:
         s = self.s
         self.lay.addWidget(label("<b>Timing and display</b>"))
@@ -115,11 +146,52 @@ class SettingsForm(QWidget):
                   lambda v: s.__setitem__("access_code", "" if v else None))
         self._add("code", "", TextField("Access code"), s.get("access_code"),
                   lambda v: s.__setitem__("access_code", v))
-        self._add("ips", "IP filter", TextField("IP filter"), ", ".join(s.get("ip_filter") or []),
-                  lambda v: s.__setitem__("ip_filter", [x.strip() for x in v.split(",")
+        self._add("ips", "IP filter", TextField("IP filter"),
+                  ", ".join(ip_range_text(r) for r in s.get("ip_filter") or []),
+                  lambda v: s.__setitem__("ip_filter", [ip_range(x) for x in v.split(",")
                                                         if x.strip()]),
-                  "Addresses or ranges students must be on, separated by commas. "
-                  "Leave empty for none.")
+                  "Where students must be to take the quiz, separated by commas: a range "
+                  "(10.0.0.0-10.10.0.0), a network (10.0.0.0/8) or one address. Leave empty "
+                  "for none.")
+
+    def _by_hand(self) -> None:
+        """Delivery settings Canvas's API doesn't take: saved in the draft and
+        listed by the checks as steps to do in Canvas's Settings tab."""
+        h = self.s.setdefault("set_in_canvas", default_set_in_canvas())
+        box = Card()
+        self.lay.addWidget(box)
+        outer, self.lay = self.lay, box.body
+        self.lay.addWidget(label("<b>Set in Canvas by hand</b>"))
+        self.lay.addWidget(label("Canvas's API can't set these. Painter keeps them with the "
+                                 "draft and, after a push, lists the ones turned on for you "
+                                 "to switch on in the quiz's Settings tab.", "muted", wrap=True))
+        for key, text in (("detect_multiple_sessions", "Detect multiple sessions"),
+                          ("allow_clear_choice", "Allow clearing selection (multiple choice)")):
+            self._add(key, "", BoolField(text), h.get(key),
+                      lambda v, k=key: h.__setitem__(k, v))
+        self._add("feedback_on", "", BoolField("Show custom feedback with results"),
+                  h.get("results_feedback_html") is not None,
+                  lambda v: h.__setitem__("results_feedback_html",
+                                          self.inputs["feedback"].value() if v else None))
+        self._add("feedback", "", RichField("Feedback shown with results", compact=True),
+                  h.get("results_feedback_html"),
+                  lambda v: h.__setitem__("results_feedback_html", v))
+        font = h.get("default_font") or {}
+        self._add("font_on", "", BoolField("Editor default font"), bool(h.get("default_font")),
+                  lambda v: h.__setitem__("default_font", {
+                      "family": self.inputs["font"].value().strip(),
+                      "size_pt": self.inputs["font_size"].value()} if v else None))
+        self._add("font", "", TextField("Font"), font.get("family"),
+                  lambda v: h.setdefault("default_font", {}).__setitem__("family", v.strip()),
+                  "The font's name as Canvas lists it.")
+        self._add("font_size", "", NumberField("Font size", whole=True, lo=6, hi=72,
+                                               suffix=" pt"), font.get("size_pt") or 12,
+                  lambda v: h.setdefault("default_font", {}).__setitem__("size_pt", v))
+        self._add("disable_document_uploads", "", BoolField("Disable document uploads"),
+                  h.get("disable_document_uploads"),
+                  lambda v: h.__setitem__("disable_document_uploads", v),
+                  "Students can't upload files into the editor in essay questions.")
+        self.lay = outer
 
     def _attempts(self) -> None:
         a = self.s.setdefault("attempts", {"allowed": 1})
@@ -154,9 +226,18 @@ class SettingsForm(QWidget):
         for key, text in RESULTS:
             self._add(f"results.{key}", "", BoolField(text), r.get(key),
                       lambda v, k=key: r.__setitem__(k, v))
-        self.lay.addWidget(label("Dates for showing and hiding results are kept as they "
-                                 "are; set them in Canvas.", "muted", wrap=True))
+            if key in QUALIFIERS:
+                self._qualifier(r, key)
         self.lay = outer
+
+    def _qualifier(self, r: dict, key: str) -> None:
+        """Which attempts show it, and from when until when."""
+        qkey, options, show, hide = QUALIFIERS[key]
+        self._add(f"results.{qkey}", "", EnumField("Which attempts", options),
+                  r.get(qkey) or "always", lambda v: r.__setitem__(qkey, v))
+        for dkey, text in ((show, "Only from"), (hide, "Only until")):
+            self._add(f"results.{dkey}", "", DateTimeField(text), r.get(dkey),
+                      lambda v, k=dkey: r.__setitem__(k, v))
 
     def _refresh(self) -> None:
         """Show only the settings that apply, and keep dependent values in step."""
@@ -166,7 +247,17 @@ class SettingsForm(QWidget):
             self.inputs["points"].set_value(gb.get("points_possible"))
         self.sum_note.setText(f"The questions add up to {total_points(self.doc):g} points.")
         allowed = a.get("allowed", 1)
-        shown = {"points": fixed, "minutes": bool(s.get("time_limit_minutes")),
+        h = s.get("set_in_canvas") or {}
+        r = s.get("results") or {}
+        restricted = bool(r.get("result_view_restricted"))
+        for key, (qkey, _, show, hide) in QUALIFIERS.items():
+            for sub in (qkey, show, hide):
+                self.holders[f"results.{sub}"].setVisible(restricted and bool(r.get(key)))
+        for key, _ in RESULTS[1:]:
+            self.holders[f"results.{key}"].setVisible(restricted)
+        shown = {"feedback": h.get("results_feedback_html") is not None,
+                 "font": bool(h.get("default_font")), "font_size": bool(h.get("default_font")),
+                 "points": fixed, "minutes": bool(s.get("time_limit_minutes")),
                  "back": bool(s.get("one_at_a_time")), "code": s.get("access_code") is not None,
                  "max": isinstance(allowed, int) and allowed > 1,
                  "keep": allowed != 1, "waits": allowed != 1,

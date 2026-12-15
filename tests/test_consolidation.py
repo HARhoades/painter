@@ -136,8 +136,10 @@ def test_a10_one_assignment_check(fake_canvas):
     with pytest.raises(InvalidInput, match="Assignment 9999 not found in course 100"):
         require_one(c, 100, (9999,), "one please")
     # nothing else fetches a single assignment for a mode
-    # grading looks up the assignment each grade file names, a different job
-    assert where([".", "assignment", "("]) == {"domain/assignments.py", "services/grading.py"}
+    # grading looks up the assignment each grade file names, a different job; a
+    # quiz push reads the assignment it made (published? taken?), another one
+    assert where([".", "assignment", "("]) == {"domain/assignments.py", "services/grading.py",
+                                                "services/quiz_sync.py"}
 
 
 def test_a11_selection_then_assigned_in_one_place(fake_canvas):

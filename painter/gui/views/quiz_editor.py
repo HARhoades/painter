@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QListWidget, QListWidgetItem, QMessageBox, QTextBrowser,
-    QVBoxLayout, QWidget,
+    QAbstractItemView, QCheckBox, QFrame, QListWidget, QListWidgetItem, QMessageBox,
+    QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from painter.errors import QuizFileError
@@ -19,10 +19,11 @@ from painter.gui.quiz_settings_form import SettingsForm
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle
 from painter.qti.builder import strip_html
-from painter.quiz import types
+from painter.quiz import points, types
 from painter.quiz.document import points_possible
-from painter.quiz.items import copy_item, insert_item, move_item, new_item
+from painter.quiz.items import copy_item, insert_item, move_item, new_item, read_only
 from painter.quiz.validate import card_label, check_quiz
+from painter.services.quiz_authoring import media_checker
 from painter.storage.quizlib import dumps, load_quiz, quiz_file, save_quiz
 
 SETTINGS = "settings"          # the "Quiz settings" entry, not a card
@@ -102,12 +103,20 @@ class QuizEditorView(View):
         self.undo_btn = button("↶ Undo", "", self.undo, "Undo (Ctrl+Z)")
         self.redo_btn = button("↷ Redo", "", self.redo, "Redo (Ctrl+Y)")
         self.save_btn = button("Save", "primary", self.save, "Save quiz.json (Ctrl+S)")
+        self.push_btn = button("Push to Canvas…", "secondary", self.push,
+                               "Save, then compare with the chosen course and push")
         self.page.addLayout(hbox(button("← All drafts", "", self.back), self.status, None,
-                                 self.undo_btn, self.redo_btn, self.save_btn))
+                                 self.undo_btn, self.redo_btn, self.save_btn, self.push_btn))
         self.banner = Banner()
         self.page.addWidget(self.banner)
+        self.points_bar = QFrame()
+        self.points_bar.setObjectName("pointsbar")
+        self.points_text = label("")
+        self.points_text.setObjectName("pointstext")
+        self.points_text.setAccessibleName("Points allocated")
+        self.points_bar.setLayout(hbox(self.points_text, None, margins=(14, 6, 14, 6)))
         self.summary = label("", "muted", wrap=True)
-        self.page.addWidget(self.summary)
+        self.page.addLayout(hbox(self.points_bar, self.summary, None, spacing=14))
 
     def _build_body(self) -> None:
         left = Card()
@@ -198,7 +207,7 @@ class QuizEditorView(View):
         self._preview()
 
     def _list_text(self, n: int, item: dict) -> str:
-        mod = types.get(item.get("type") or "")
+        mod = None if read_only(item) else types.get(item.get("type") or "")
         kind = mod.LABEL if mod else f"{item.get('type')} (kept as is)"
         pts = item.get("points")
         stem = " ".join(strip_html(item.get("stem_html") or "").split())
@@ -229,11 +238,13 @@ class QuizEditorView(View):
             old.deleteLater()
         if self.selected == SETTINGS or self._index(self.selected) < 0:
             self.selected = SETTINGS
-            self.form = SettingsForm(self.doc)
+            self.form = SettingsForm(self.doc, quiz_file(self.path).parent)
             self.cards.clearSelection()
         else:
             i = self._index(self.selected)
-            self.form = CardForm(self._items()[i], i + 1)
+            item = self._items()[i]
+            self.form = CardForm(item, i + 1, quiz_file(self.path).parent,
+                                 points.managed(self.doc, item))
         self.form.changed.connect(self._edited)
         self.form_box.addWidget(self.form)
         self.settings_btn.setChecked(self.selected == SETTINGS)
@@ -244,7 +255,7 @@ class QuizEditorView(View):
 
     def _after_change(self) -> None:
         """Checks, list labels, status, buttons; the preview a moment later."""
-        self.problems = check_quiz(self.doc)
+        self.problems = check_quiz(self.doc, media_checker(self.path))
         for n in range(self.cards.count()):
             self.cards.item(n).setText(self._list_text(n + 1, self._items()[n]))
         mine = [p for p in self.problems
@@ -252,9 +263,11 @@ class QuizEditorView(View):
         self.form.show_problems(mine)
         fix = sum(p.blocking for p in self.problems)
         n = len(self._items())
-        self.summary.setText(f"{n} question{'s' * (n != 1)} · {points_possible(self.doc):g} "
-                             "points · " + (f"<b>✕ {fix} to fix before it can go to "
-                                            "Canvas</b>" if fix else "✓ Nothing to fix"))
+        self._show_points()
+        self.summary.setText(f"{n} question{'s' * (n != 1)} · Canvas total "
+                             f"{points_possible(self.doc):g} · " +
+                             (f"<b>✕ {fix} to fix before it can go to Canvas</b>" if fix
+                              else "✓ Nothing to fix"))
         self.h1.setText(self.doc.get("title") or "Untitled quiz")
         self.sub.setText(str(quiz_file(self.path)))
         dirty = self.dirty
@@ -265,21 +278,46 @@ class QuizEditorView(View):
         self.redo_btn.setEnabled(self.history.can_redo())
         self._preview_timer.start()
 
+    def _show_points(self) -> None:
+        """The points bar: the questions' points over the proposed total."""
+        state, have, want = points.tally(self.doc)
+        if state == "none":
+            text = f"<b>{have:g}</b> points allocated · no total proposed"
+        else:
+            gap = {"ok": "✓ all allocated", "under": f"{want - have:g} to go",
+                   "over": f"{have - want:g} over"}[state]
+            text = f"Points <b>{have:g} / {want:g}</b> · {gap}"
+        self.points_text.setText(text)
+        restyle(self.points_bar, kind=state)
+        restyle(self.points_text, kind=state)
+
+    def _split(self) -> None:
+        """Category splits follow every change (a question added, moved into a
+        category...); the open card shows its points as they now are."""
+        points.apply_split(self.doc)
+        if isinstance(self.form, CardForm) and "points" in self.form.inputs:
+            item = self.form.item
+            self.form.set_points(item.get("points"), points.managed(self.doc, item))
+
     def _preview(self) -> None:
-        if self.doc is None or self.selected == SETTINGS:
+        if self.doc is None or self.path is None or self.selected == SETTINGS:
             return
         i = self._index(self.selected)
         if i >= 0:
+            folder = quiz_file(self.path).parent
+            self.preview.document().setBaseUrl(QUrl.fromLocalFile(str(folder) + "/"))
             self.preview.setHtml(item_preview_html(self._items()[i], i + 1,
                                                    self.answers.isChecked()))
 
     # ---- editing ----
     def _edited(self, where: str) -> None:
+        self._split()
         self.history.record(self.doc, f"{self.selected}:{where}")
         self._after_change()
 
     def _changed(self) -> None:
         """A change to the list itself (add, move, delete): a step of its own."""
+        points.apply_split(self.doc)
         self.history.record(self.doc)
         self._rebuild()
 
@@ -389,3 +427,8 @@ class QuizEditorView(View):
 
     def back(self) -> None:
         self.win.go("quizzes_library")
+
+    def push(self) -> None:
+        """Save first: the push reads the draft from disk."""
+        if self.doc is not None and self.save():
+            self.win.go("quiz_push", path=self.path)

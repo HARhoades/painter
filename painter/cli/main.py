@@ -9,6 +9,7 @@
     painter quiz export
     painter quiz uploads
     painter quiz new | validate | show
+    painter quiz diff | push
 
 --base-url, --course and --tz may go before or after the command. Each
 command accepts only its own options. docs/manual.md has the full manual.
@@ -19,7 +20,7 @@ import argparse
 import sys
 import textwrap
 
-from painter.cli import commands, exit_codes, quiz_drafts, rubrics
+from painter.cli import commands, exit_codes, quiz_drafts, quiz_push, rubrics
 from painter.config import DEFAULT_WORKERS, MAX_WORKERS, default_browser_profile
 
 
@@ -299,6 +300,33 @@ def _add_quiz(subs) -> None:
     _add_quiz_drafts(qsubs)
 
 
+def _add_quiz_push(qsubs) -> None:
+    """A draft against a course in Canvas (--base-url and --course)."""
+    p = _command(qsubs, "diff", quiz_push.quiz_diff,
+                 "what a push of a draft would change in Canvas",
+                 "Compare a draft with its copy in a course. Exit 0: the same; 1: they "
+                 "differ; 2: changed both here and in Canvas, or something to fix.")
+    p.add_argument("path", metavar="DRAFT", help="a draft folder or its quiz.json")
+    p = _command(qsubs, "push", quiz_push.quiz_push,
+                 "make or update a draft's quiz in Canvas (shows the plan, then asks)",
+                 "Make the quiz in the course (first push) or update it: settings, "
+                 "questions, their order and images. Shows the plan, asks, makes the "
+                 "changes, then reads them back to check. Never publishes; questions "
+                 "changed in Canvas since the last push are left alone unless "
+                 "--overwrite-canvas-changes.")
+    p.add_argument("path", metavar="DRAFT", help="a draft folder or its quiz.json")
+    p.add_argument("--dry-run", action="store_true", help="show the plan; change nothing")
+    p.add_argument("--yes", action="store_true", help="push without asking")
+    p.add_argument("--overwrite-canvas-changes", action="store_true",
+                   help="replace questions and settings that were changed in Canvas "
+                        "since the last push (with the draft's version)")
+    p.add_argument("--recreate-deleted", action="store_true",
+                   help="add back questions that were deleted in Canvas")
+    p.add_argument("--delete-with-attempts", action="store_true",
+                   help="remove questions taken out of the draft even if students have "
+                        "taken the quiz")
+
+
 def _add_quiz_drafts(qsubs) -> None:
     """Drafts in the quiz library; offline, so the Canvas options are unused."""
     p = _command(qsubs, "new", quiz_drafts.quiz_new,
@@ -317,6 +345,7 @@ def _add_quiz_drafts(qsubs) -> None:
                  "worth knowing. Exit status 1 if anything must be fixed.")
     p.add_argument("paths", nargs="+", metavar="DRAFT",
                    help="a draft folder or its quiz.json")
+    _add_quiz_push(qsubs)
     p = _command(qsubs, "show", quiz_drafts.quiz_show, "a draft at a glance",
                  "Show a draft's settings and one line per question.")
     p.add_argument("path", metavar="DRAFT", help="a draft folder or its quiz.json")

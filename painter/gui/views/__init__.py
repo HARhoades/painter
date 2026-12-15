@@ -54,9 +54,10 @@ def all_views():
     from painter.gui.views.grades_result import GradesResultView
     from painter.gui.views.grades_review import GradesReviewView
     from painter.gui.views.quiz_editor import QuizEditorView
+    from painter.gui.views.quiz_push import QuizPushView
     from painter.gui.views.quizzes_library import QuizzesLibraryView
     from painter.gui.views.rubric_editor import RubricEditorView
     from painter.gui.views.rubrics_library import RubricsLibraryView
     return [ConnectView, HomeView, DownloadSetupView, DownloadRunView, DownloadDoneView,
             GradeFilesMakeView, RubricsLibraryView, RubricEditorView, GradeSetupView, GradeSessionView, GradesPickView, GradesPreviewView, GradesReviewView,
-            GradesResultView, QuizzesLibraryView, QuizEditorView]
+            GradesResultView, QuizzesLibraryView, QuizEditorView, QuizPushView]

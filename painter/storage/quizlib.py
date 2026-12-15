@@ -3,7 +3,7 @@
     <library>/
       hamlet-act-3/
         quiz.json                          the draft
-        media/                             images (later)
+        media/                             images (hot spot questions)
         .canvas/<host>__<course>.json      sync binding + base snapshot (phase 10)
       _banks/                              local question banks (phase 14)
 
@@ -64,6 +64,27 @@ def save_quiz(path: Path, doc: dict) -> Path:
     if json.loads(f.read_text(encoding="utf-8")) != json.loads(text):
         raise QuizFileError(f"{f}: what was written doesn't read back the same")
     return f
+
+
+MEDIA = "media"
+
+
+def add_media(draft: Path, source: Path) -> str:
+    """Copy an image into the draft's media folder; returns its path relative to
+    the draft folder ("media/castle.png"). A different file with the same name
+    gets a numbered name; the same file again is reused."""
+    folder = quiz_file(Path(draft)).parent / MEDIA
+    folder.mkdir(exist_ok=True)
+    data = Path(source).read_bytes()
+    stem, suffix, n = Path(source).stem, Path(source).suffix.lower(), 1
+    target = folder / f"{stem}{suffix}"
+    while target.exists() and target.read_bytes() != data:
+        n += 1
+        target = folder / f"{stem}-{n}{suffix}"
+    if not target.exists():
+        with atomic_write(target, "wb") as fh:
+            fh.write(data)
+    return f"{MEDIA}/{target.name}"
 
 
 @dataclass(frozen=True)

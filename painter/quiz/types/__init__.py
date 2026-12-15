@@ -5,23 +5,33 @@ check(body, points, problems), encode(body) -> Encoded and decode(entry) -> body
 quiz.items does the parts every type shares (stem, points, feedback, the
 pass-through of what Painter doesn't model).
 
-A slug without a module here (matching, ordering, formula, hot spot, rich
-fill in the blank until the sandbox test pins its item_body format...) is
-still kept: quiz.items stores it as a read-only card that goes back to Canvas
-exactly as it came.
+Optional, for types that need them (fill in the blank):
+- USES_STEM = True: encode() and check() also get the stem HTML.
+- stem_from_canvas(entry): the stem as Painter stores it.
+- editable_entry(entry): False keeps that Canvas item read-only.
+
+Every type the API can create has a module. What it can't (stimulus passages,
+item bank entries) and an item that uses something a module can't model
+(editable_entry() is False) are kept as read-only cards that go back to
+Canvas exactly as they came.
 """
 from __future__ import annotations
 
 from types import ModuleType
 
-from painter.quiz.types import choice, essay, multi_answer, numeric, true_false
+from painter.quiz.types import (
+    categorization, choice, essay, file_upload, formula, hot_spot, matching, multi_answer,
+    numeric, ordering, rich_fill_blank, true_false,
+)
 
 TYPES: dict[str, ModuleType] = {m.SLUG: m for m in (
-    choice, multi_answer, true_false, essay, numeric,
+    choice, multi_answer, true_false, essay, numeric, rich_fill_blank, matching,
+    ordering, categorization, file_upload, formula, hot_spot,
 )}
 
-# The order the type picker shows them in.
-PICKER = ("choice", "multi-answer", "true-false", "essay", "numeric")
+# The order the type picker shows them in: every type Canvas's API can create.
+PICKER = ("choice", "multi-answer", "true-false", "essay", "numeric", "rich-fill-blank",
+          "matching", "ordering", "categorization", "file-upload", "formula", "hot-spot")
 
 
 def get(slug: str) -> ModuleType | None:
@@ -31,3 +41,4 @@ def get(slug: str) -> ModuleType | None:
 
 def editable(slug: str) -> bool:
     return slug in TYPES
+

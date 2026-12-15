@@ -9,7 +9,7 @@ from painter.errors import InvalidInput, QuizFileError
 from painter.quiz.document import new_quiz, quiz_from_canvas
 from painter.quiz.fields import Problem
 from painter.quiz.validate import check_quiz
-from painter.storage.quizlib import QuizLibrary, load_quiz
+from painter.storage.quizlib import QuizLibrary, load_quiz, quiz_file
 
 
 def draft_from_export(path: Path, title: str | None = None) -> dict:
@@ -55,6 +55,12 @@ class DraftCheck:
         return [p for p in self.problems if p.blocking]
 
 
+def media_checker(draft: Path):
+    """media_exists(src) for a draft: is src in its folder (media/...)?"""
+    folder = quiz_file(Path(draft)).parent
+    return lambda src: (folder / src).is_file()
+
+
 def check_drafts(paths) -> list[DraftCheck]:
     """Read and check each draft (a folder or its quiz.json)."""
     out = []
@@ -64,5 +70,6 @@ def check_drafts(paths) -> list[DraftCheck]:
         except QuizFileError as exc:
             out.append(DraftCheck(Path(path), error=str(exc)))
             continue
-        out.append(DraftCheck(Path(path), doc, problems=check_quiz(doc)))
+        out.append(DraftCheck(Path(path), doc,
+                              problems=check_quiz(doc, media_checker(Path(path)))))
     return out

@@ -1,0 +1,84 @@
+"""Pushing a draft from the window: plan, ticks, push, result."""
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pytestqt")
+
+from PySide6.QtWidgets import QCheckBox  # noqa: E402
+
+from conftest import connect_window  # noqa: E402
+from fake_new_quizzes import FakeNewQuizzes  # noqa: E402
+from painter.quiz.document import new_quiz  # noqa: E402
+from painter.quiz.items import new_item  # noqa: E402
+from painter.storage.quizlib import QuizLibrary, load_quiz, save_quiz  # noqa: E402
+
+
+def essay(stem):
+    it = new_item("essay")
+    it["stem_html"], it["title"] = f"<p>{stem}</p>", stem
+    return it
+
+
+@pytest.fixture
+def setup(window, courses, qtbot, tmp_path):
+    nq = FakeNewQuizzes(courses)
+    connect_window(window, qtbot)
+    window.views["home"].list.setCurrentRow(0)
+    (tmp_path / "lib").mkdir()
+    doc = new_quiz("Act 1")
+    doc["items"] = [essay("First"), essay("Second")]
+    folder = QuizLibrary(tmp_path / "lib").create("Act 1", doc)
+    window.session.settings.quiz_library = str(tmp_path / "lib")
+    window.go("quiz_editor", path=folder)
+    editor = window.views["quiz_editor"]
+    editor.ask = type("A", (), {"unsaved": staticmethod(lambda parent, title: "discard")})
+    view = window.views["quiz_push"]
+    view.confirm = lambda parent, plan: True
+    return window, nq, editor, view, folder
+
+
+def checked(window, qtbot, start):
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        start()
+
+
+def test_push_from_the_editor_then_nothing_to_do(setup, qtbot):
+    window, nq, editor, view, folder = setup
+    checked(window, qtbot, editor.push)
+    assert window.current is view and view.plan is not None
+    assert "3 change(s)" in view.summary.text() and view.push_btn.isEnabled()
+    checked(window, qtbot, view.push)
+    assert view.banner.title.text() == "Pushed and checked"
+    aid = next(iter(nq.quizzes))
+    assert nq.order(aid) == ["First", "Second"]
+    checked(window, qtbot, view.check)
+    assert "Nothing to push" in view.summary.text() and not view.push_btn.isEnabled()
+
+
+def test_a_question_changed_in_canvas_is_replaced_only_when_ticked(setup, qtbot):
+    window, nq, editor, view, folder = setup
+    checked(window, qtbot, editor.push)
+    checked(window, qtbot, view.push)
+    aid = next(iter(nq.quizzes))
+    first = next(i for i in nq.items[aid] if i["entry"]["title"] == "First")
+    first["entry"]["item_body"] = "<p>First, edited in Canvas</p>"
+    checked(window, qtbot, view.check)
+    assert "Nothing to push" in view.summary.text()
+    box = next(b for b in view.findChildren(QCheckBox) if "First" in b.text()
+               and not b.isHidden())
+    assert "changed in Canvas" in box.text() and not box.isChecked()
+    box.setChecked(True)
+    assert "1 change(s)" in view.summary.text()
+    checked(window, qtbot, view.push)
+    assert first["entry"]["item_body"] == "<p>First</p>"
+
+
+def test_problems_in_the_draft_block_the_push(setup, qtbot):
+    window, nq, editor, view, folder = setup
+    doc = load_quiz(folder)
+    doc["items"][0]["stem_html"] = ""
+    save_quiz(folder, doc)
+    view.path = folder
+    checked(window, qtbot, view.check)
+    assert view.banner.title.text() == "Fix the draft first"
+    assert not view.push_btn.isEnabled()

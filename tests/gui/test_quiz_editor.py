@@ -9,7 +9,7 @@ pytest.importorskip("pytestqt")
 from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtGui import QTextDocument  # noqa: E402
 
-from test_quiz_documents import CHOICE, ESSAY, MATCHING, NUMERIC  # noqa: E402
+from test_quiz_documents import CHOICE, ESSAY, OLD_FILL, NUMERIC  # noqa: E402
 from painter.quiz.document import quiz_from_canvas  # noqa: E402
 from painter.storage.quizlib import QuizLibrary, load_quiz  # noqa: E402
 
@@ -29,7 +29,7 @@ def library(window, lib):
     return window.views["quizzes_library"]
 
 
-def make_draft(lib, items=(CHOICE, ESSAY, NUMERIC, MATCHING), title="Hamlet Act 3"):
+def make_draft(lib, items=(CHOICE, ESSAY, NUMERIC, OLD_FILL), title="Hamlet Act 3"):
     return QuizLibrary(lib).create(title, quiz_from_canvas({"title": title}, list(items)))
 
 
@@ -237,7 +237,7 @@ def test_drag_reorder(editor):
     row = editor.cards.takeItem(3)
     editor.cards.insertItem(0, row)
     editor._dragged()
-    assert editor.doc["items"][0]["type"] == "matching"
+    assert editor.doc["items"][0]["type"] == "fill-blank"
     assert editor.cards.item(0).text().startswith("Q1 'Pairs'")
 
 
@@ -346,3 +346,277 @@ def test_history_merges_typing_in_one_field():
     assert h.redo() == {"a": 3}
     h.record({"a": 9})
     assert not h.can_redo()
+
+
+def test_fill_in_the_blank_rows_follow_the_question_text(editor):
+    editor.ask.pick_type = staticmethod(lambda parent, at, last: ("rich-fill-blank", 1))
+    editor.add()
+    item = editor.doc["items"][0]
+    body = item["body"]
+    form = editor.form
+    blanks = form.inputs["blanks"]
+    assert item["type"] == "rich-fill-blank" and blanks.rows == []
+    assert any("no blanks yet" in p.message for p in editor.problems)
+    form.inputs["stem_html"].rich.setPlainText("Hamlet is the prince of [[Denmark]].")
+    assert [b["kind"] for b in body["blanks"]] == ["open"]
+    assert body["blanks"][0]["answers"] == ["Denmark"]
+    # the same blank as a dropdown
+    blanks._kind(body["blanks"][0], "dropdown")
+    assert body["blanks"][0]["choices"][0]["text"] == "Denmark"
+    assert any("choice is empty" in p.message for p in editor.problems)
+    blanks._add_choice(body["blanks"][0])
+    body["blanks"][0]["choices"][1]["text"] = "Norway"
+    body["blanks"][0]["choices"][2]["text"] = "Sweden"
+    # a second blank, from the word bank
+    form.inputs["stem_html"].rich.setPlainText("[[Hamlet]] is the prince of [[Denmark]].")
+    assert [b["kind"] for b in body["blanks"]] == ["open", "dropdown"]
+    assert len(body["blanks"][1]["choices"]) == 3                  # Denmark kept its row
+    blanks._kind(body["blanks"][0], "wordbank")
+    assert [w["text"] for w in body["word_bank"]] == ["Hamlet"]
+    assert any("giveaway" in p.message for p in editor.problems if not p.blocking)
+    blanks._add_word()
+    body["word_bank"][1]["text"] = "Laertes"
+    blanks._changed()
+    assert not [p for p in editor.problems if p.blocking and p.item == item["id"]]
+    editor.answers.setChecked(True)
+    text = editor.preview.toPlainText()
+    assert "Denmark ▾" in text and "also: Norway, Sweden" in text
+    assert "Word bank:" in text and "Laertes" in text
+    assert editor.save()
+    saved = load_quiz(editor.path)["items"][0]["body"]
+    assert saved["word_bank"][1]["text"] == "Laertes"
+    assert saved["blanks"][1]["choices"][2]["text"] == "Sweden"
+
+
+def test_choices_can_stay_in_place_while_shuffled(editor):
+    form = select(editor, 1)                       # CHOICE: shuffled, B stays in place
+    choices = form.inputs["choices"]
+    assert choices.widgets[1]["keep"].isChecked()
+    assert choices.widgets[0]["keep"].isVisibleTo(form)
+    choices._move(1, 0)                                      # the lock follows B
+    assert editor.doc["items"][0]["body"]["locked"] == [0]
+    choices.widgets[1]["keep"].click()
+    assert editor.doc["items"][0]["body"]["locked"] == [0, 1]
+    assert any("nothing is shuffled" in p.message for p in editor.problems)
+    form.inputs["shuffle"].box.click()                       # shuffling off: hidden
+    assert not choices.widgets[0]["keep"].isVisibleTo(form)
+
+
+def test_settings_set_in_canvas_by_hand(editor):
+    editor.select("settings")
+    form = editor.form
+    h = editor.doc["settings"].setdefault("set_in_canvas", {})
+    for key in ("detect_multiple_sessions", "allow_clear_choice", "disable_document_uploads"):
+        form.inputs[key].box.click()
+        assert h[key] is True
+    assert not form.holders["feedback"].isVisibleTo(form)
+    form.inputs["feedback_on"].box.click()
+    assert h["results_feedback_html"] == "" and form.holders["feedback"].isVisibleTo(form)
+    form.inputs["feedback"].rich.setPlainText("Well done.")
+    assert h["results_feedback_html"] == "<p>Well done.</p>"
+    form.inputs["font_on"].box.click()
+    assert form.holders["font"].isVisibleTo(form)
+    form.inputs["font"].edit.setText("Arial ")
+    form.inputs["font"].edit.textEdited.emit("Arial ")
+    form.inputs["font_size"].spin.setValue(14)
+    assert h["default_font"] == {"family": "Arial", "size_pt": 14}
+    note = [p for p in editor.problems if "Settings tab" in p.message]
+    assert note and not note[0].blocking and "Editor default font" in note[0].message
+    form.inputs["font_on"].box.click()
+    assert h["default_font"] is None and not form.holders["font"].isVisibleTo(form)
+
+
+def test_settings_dates_ip_ranges_and_result_options(editor):
+    editor.select("settings")
+    form = editor.form
+    assert form.inputs["grading"].combo.findData("not_graded") == -1
+    due = form.inputs["dates.due_at"]
+    due.on.click()
+    assert editor.doc["dates"]["due_at"].endswith("Z")
+    form.inputs["ips"].edit.setText("10.0.0.0/8, 12.1.2.3")
+    form.inputs["ips"].edit.textEdited.emit("10.0.0.0/8, 12.1.2.3")
+    assert editor.doc["settings"]["ip_filter"] == [["10.0.0.0", "10.255.255.255"],
+                                                   ["12.1.2.3", "12.1.2.3"]]
+    r = editor.doc["settings"].setdefault("results", {})
+    q = "results.display_item_response_qualifier"
+    assert not form.holders["results.display_items"].isVisibleTo(form.holders[
+        "results.result_view_restricted"].parent())
+    form.inputs["results.result_view_restricted"].box.click()
+    form.inputs["results.display_item_response"].box.click()
+    assert r["display_item_response"] is True
+    form.inputs[q].combo.setCurrentIndex(2)
+    form.inputs[q].combo.activated.emit(2)
+    assert r["display_item_response_qualifier"] == "after_last_attempt"
+    form.inputs["results.show_item_responses_at"].on.click()
+    assert r["show_item_responses_at"].endswith("Z")
+
+
+def _add_card(editor, slug):
+    editor.ask.pick_type = staticmethod(lambda parent, at, last, s=slug: (s, 1))
+    editor.add()
+    item = editor.doc["items"][0]
+    editor.form.inputs["stem_html"].rich.setPlainText("Question text")
+    return item, editor.form
+
+
+def _mine(editor, item):
+    return [p.message for p in editor.problems if p.blocking and p.item == item["id"]]
+
+
+def test_every_type_can_be_added_and_previewed(editor):
+    from painter.quiz import types
+    for slug in types.PICKER:
+        item, form = _add_card(editor, slug)
+        assert item["type"] == slug and form.inputs
+        editor.answers.setChecked(True)
+        assert editor.preview.toPlainText()
+
+
+def test_matching_ordering_and_categorization_cards(editor):
+    item, form = _add_card(editor, "matching")
+    pairs = form.inputs["pairs"]
+    for n, (q, a) in enumerate((("Hamlet", "Denmark"), ("Ophelia", "drowns"),
+                                ("Yorick", "skull"))):
+        pairs.rows[n]["question_html"], pairs.rows[n]["answer"] = f"<p>{q}</p>", a
+    form.inputs["distractors"].edit.setPlainText("Norway\nParis")
+    assert item["body"]["distractors"] == ["Norway", "Paris"]
+    pairs._move(0, 1)
+    assert item["body"]["pairs"][1]["answer"] == "Denmark"
+    form.inputs["stem_html"].rich.setPlainText("Match them")
+    assert _mine(editor, item) == []
+
+    item, form = _add_card(editor, "ordering")
+    for n, row in enumerate(form.inputs["items"].rows):
+        row["html"] = f"<p>Act {n + 1}</p>"
+    form.inputs["include_labels"].box.click()
+    assert any("label for the top" in m for m in _mine(editor, item))
+
+    item, form = _add_card(editor, "categorization")
+    cats = form.inputs["categories"]
+    cats.rows[0].update(text="Fish", members=[{"id": "a", "text": "Trout"}])
+    cats.rows[1].update(text="Birds", members=[{"id": "b", "text": "Robin"}])
+    form.inputs["distractors"].edit.setPlainText("Granite")
+    assert [d["text"] for d in item["body"]["distractors"]] == ["Granite"]
+    assert _mine(editor, item) == []
+
+
+def test_formula_card_generates_solutions(editor):
+    item, form = _add_card(editor, "formula")
+    form.inputs["formula"].edit.setText("2 * x + 1")
+    form.inputs["formula"].edit.textEdited.emit("2 * x + 1")
+    sols = form.inputs["solutions"]
+    assert any("generate the solutions" in m for m in _mine(editor, item))
+    sols.generate()
+    assert len(item["body"]["solutions"]) == 10 and _mine(editor, item) == []
+    form.inputs["answer_count"].spin.setValue(4)
+    assert "out of date" in sols.status.text()
+    assert any("generate them again" in m for m in _mine(editor, item))
+    form.inputs["formula"].edit.setText("2 * x +")
+    form.inputs["formula"].edit.textEdited.emit("2 * x +")
+    sols.generate()
+    assert "Can't generate" in sols.status.text()
+
+
+def test_hot_spot_card_copies_the_image_and_draws_a_region(editor, tmp_path):
+    from PySide6.QtGui import QImage
+    img = tmp_path / "castle.png"
+    q = QImage(200, 100, QImage.Format_RGB32)
+    q.fill(0xFFFFFF)
+    q.save(str(img))
+    item, form = _add_card(editor, "hot-spot")
+    spot = form.inputs["region"]
+    assert any("choose an image" in m for m in _mine(editor, item))
+    spot.use_image(img)
+    assert item["body"]["image_file"] == "media/castle.png"
+    assert (editor.path / "media" / "castle.png").exists() or \
+        (editor.path.parent / "media" / "castle.png").exists()
+    spot._click(0.6, 0.7)
+    spot._click(0.2, 0.1)
+    assert item["body"]["points"] == [{"x": 0.2, "y": 0.1}, {"x": 0.6, "y": 0.7}]
+    assert _mine(editor, item) == []
+    spot._shape("oval")
+    spot._click(0.5, 0.5)
+    spot._click(0.6, 0.75)
+    assert item["body"]["points"] == [{"x": 0.5, "y": 0.5}, {"x": 0.2, "y": 0.5}]
+    spot._shape("polygon")
+    for x, y in ((0.1, 0.1), (0.9, 0.1), (0.5, 0.9)):
+        spot._click(x, y)
+    assert len(item["body"]["points"]) == 3 and _mine(editor, item) == []
+    assert "region" not in item["body"]
+
+
+def test_points_plan_bar_and_split(editor):
+    from PySide6.QtWidgets import QComboBox, QSpinBox
+    editor.select("settings")
+    sec = editor.form.points
+    assert editor.points_bar.property("kind") == "none"
+    sec.target_on.box.click()
+    sec.target.spin.setValue(20)
+    assert editor.doc["gradebook"]["target_points"] == 20
+    assert editor.points_bar.property("kind") == "under" and "to go" in editor.points_text.text()
+    sec._add_category()
+    assert editor.doc["point_plan"]["categories"] == [{"name": "Part A", "points": None}]
+    for n in (1, 2, 3):                                     # choice, essay, numeric
+        combo = next(c for c in sec.findChildren(QComboBox)
+                     if c.accessibleName().startswith(f"Q{n}")
+                     and c.accessibleName().endswith("category") and not c.isHidden())
+        combo.setCurrentIndex(1)
+        combo.activated.emit(1)
+    items = editor.doc["items"]
+    assert [it.get("category") for it in items[:3]] == ["Part A"] * 3
+    sec.split.box.click()
+    budget = next(w for w in sec.findChildren(QSpinBox)
+                  if w.accessibleName() == "Category 1 points" and not w.isHidden())
+    budget.setValue(16)
+    assert [it["points"] for it in items[:3]] == [6, 5, 5]
+    rest = items[3]["points"]                               # the kept-as-is card
+    state = "ok" if 16 + rest == 20 else "under"
+    assert editor.points_bar.property("kind") == state
+    assert f"<b>{16 + rest:g} / 20</b>" in editor.points_text.text()
+    assert not sec.spins[items[0]["id"]][0].isEnabled()
+    assert sec.spins[items[3]["id"]][0].isEnabled() is False      # kept as is
+    # on the card: locked; taking a question out of the category re-splits the rest
+    select(editor, 2)
+    assert not editor.form.inputs["points"].isEnabled()
+    assert editor.form.points_note.isVisibleTo(editor.form)
+    editor.form.inputs["category"].edit.setText("")
+    editor.form.inputs["category"].edit.textEdited.emit("")
+    assert [it["points"] for it in items[:3]] == [8, 5, 8]
+    assert editor.form.inputs["points"].isEnabled()
+    editor.form.inputs["points"].spin.setValue(9)
+    assert items[1]["points"] == 9
+    assert editor.points_bar.property("kind") == ("over" if 25 + rest > 20 else "ok")
+
+
+def test_images_in_question_text(editor, tmp_path, painter_qapp):
+    from PySide6.QtGui import QImage
+    from painter.gui.quiz_fields import RichField
+    from painter.gui.rich_text import is_simple_html
+    img = tmp_path / "yorick.png"
+    q = QImage(900, 300, QImage.Format_RGB32)
+    q.fill(0x808080)
+    q.save(str(img))
+    form = select(editor, 1)
+    stem = form.inputs["stem_html"]
+    stem.ask_image = staticmethod(lambda parent, start: (img, "A skull"))
+    stem.rich.setPlainText("Whose skull?")
+    stem.rich.moveCursor(stem.rich.textCursor().MoveOperation.End)
+    stem.insert_image()
+    html = editor.doc["items"][0]["stem_html"]
+    assert html == '<p>Whose skull?<img src="media/yorick.png" alt="A skull" width="600"></p>'
+    assert is_simple_html(html) and stem.rich.isVisibleTo(form)   # still rich text
+    assert (editor.path.parent if editor.path.name == "quiz.json" else editor.path) \
+        .joinpath("media", "yorick.png").exists()
+    assert not [p for p in editor.problems if p.blocking and "image" in p.message]
+    assert any("will be uploaded" in p.message for p in editor.problems)
+    # a choice can hold an image too
+    choice = form.inputs["choices"].widgets[1]["text"]
+    choice.ask_image = staticmethod(lambda parent, start: (img, ""))
+    choice.insert_image()
+    assert '<img src="media/yorick.png" alt=""' in editor.doc["items"][0]["body"]["choices"][1][
+        "html"]
+    assert any("has no alt text" in p.message for p in editor.problems)
+    # outside a draft (no folder) the button explains instead
+    loose = RichField("Loose")
+    loose.insert_image()
+    assert "saved in the library" in loose.note.text()

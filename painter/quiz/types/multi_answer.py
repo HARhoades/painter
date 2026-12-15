@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from painter.quiz.fields import Field
 from painter.quiz.types._shared import (
-    Encoded, check_choices, choices_data, new_id, shuffle_of, shuffle_rules,
+    Encoded, check_choices, check_locks, choices_data, new_id, shuffle_of, shuffle_rules,
     sorted_by_position,
 )
 
@@ -15,7 +15,8 @@ SCORING = {"all_or_nothing": "AllOrNothing", "partial": "PartialScore"}
 
 FIELDS = (
     Field("choices", "choice_list", "Choices", "Mark every correct choice.", required=True),
-    Field("shuffle", "bool", "Shuffle the choices"),
+    Field("shuffle", "bool", "Shuffle the choices",
+          "Tick \"Stay in place\" on a choice to keep it where it is."),
     Field("scoring", "enum", "Scoring", options=(
         ("all_or_nothing", "All or nothing"), ("partial", "Partial credit"))),
 )
@@ -29,6 +30,7 @@ def default_body() -> dict:
 def check(body: dict, points, problems) -> None:
     choices = body.get("choices") or []
     check_choices(choices, problems)
+    check_locks(body, problems)
     if not any(c.get("correct") for c in choices):
         problems("choices", "mark at least one correct choice")
     if body.get("scoring") not in SCORING:

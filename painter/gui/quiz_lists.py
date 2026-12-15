@@ -8,7 +8,9 @@ from PySide6.QtWidgets import (
 
 from painter.gui.quiz_fields import FieldWidget, RichField, row_frame
 from painter.gui.widgets import FoldButton, button, clear, hbox, label
-from painter.quiz.types._shared import choice_letter as _letter, new_id
+from painter.quiz.types._shared import (
+    choice_letter as _letter, locks_after_move, locks_after_remove, new_id,
+)
 
 
 def _row_controls(n: int, total: int) -> list:
@@ -22,13 +24,16 @@ def _row_controls(n: int, total: int) -> list:
 
 class ChoiceListField(FieldWidget):
     """Choices with a correct mark: one (radio) or several (tick boxes),
-    optional per-choice feedback (multiple choice) and points per choice."""
+    optional per-choice feedback (multiple choice) and points per choice, and
+    "Stay in place" while shuffling (the card's body["locked"], via bind())."""
 
     def __init__(self, name: str, single: bool, with_feedback: bool):
         super().__init__()
         self.name, self.single, self.with_feedback = name, single, with_feedback
         self.rows: list[dict] = []
         self.vary = False
+        self.shuffle = False
+        self.body: dict = {}
         self.group = QButtonGroup(self)
         self.group.setExclusive(single)
         self.box = QVBoxLayout()
@@ -67,11 +72,16 @@ class ChoiceListField(FieldWidget):
         pts.setValue(row.get("points") or 0)
         pts.setVisible(self.vary)
         pts.valueChanged.connect(lambda v, r=row: self._set(r, "points", v))
+        keep = QCheckBox("Stay in place")
+        keep.setAccessibleName(f"Choice {_letter(n)} stays in place when shuffled")
+        keep.setChecked(n - 1 in self._locked())
+        keep.setVisible(self.shuffle)
+        keep.clicked.connect(lambda on, i=n - 1: self._lock(i, on))
         up, down, drop = _row_controls(n, len(self.rows))
         up.clicked.connect(lambda _=False, i=n - 1: self._move(i, i - 1))
         down.clicked.connect(lambda _=False, i=n - 1: self._move(i, i + 1))
         drop.clicked.connect(lambda _=False, i=n - 1: self._remove(i))
-        head = hbox(label(f"<b>{_letter(n)}</b>"), mark, None,
+        head = hbox(label(f"<b>{_letter(n)}</b>"), mark, keep, None,
                     label("points") if self.vary else None, pts, up, down, drop, spacing=6)
         lay.addLayout(head)
         lay.addWidget(text)
@@ -79,7 +89,7 @@ class ChoiceListField(FieldWidget):
         if self.with_feedback:
             fb = self._feedback(n, row, lay)
         self.box.addWidget(frame)
-        return {"mark": mark, "text": text, "points": pts, "feedback": fb}
+        return {"mark": mark, "text": text, "points": pts, "feedback": fb, "keep": keep}
 
     def _feedback(self, n: int, row: dict, lay) -> RichField:
         fold = FoldButton(f"Feedback for choice {_letter(n)}")
@@ -112,16 +122,40 @@ class ChoiceListField(FieldWidget):
         self.widgets[-1]["text"].rich.setFocus()
         self.edited.emit()
 
+    def _locked(self) -> list[int]:
+        return list(self.body.get("locked") or [])
+
+    def _lock(self, i: int, on: bool) -> None:
+        locked = set(self._locked()) - {i}
+        self.body["locked"] = sorted(locked | ({i} if on else set()))
+        self.edited.emit()
+
     def _move(self, i: int, j: int):
         if 0 <= j < len(self.rows):
             self.rows[i], self.rows[j] = self.rows[j], self.rows[i]
+            if self.body.get("locked"):
+                self.body["locked"] = locks_after_move(self._locked(), i, j)
             self._build()
             self.edited.emit()
 
     def _remove(self, i: int):
         del self.rows[i]
+        if self.body.get("locked"):
+            self.body["locked"] = locks_after_remove(self._locked(), i)
         self._build()
         self.edited.emit()
+
+    def bind(self, body: dict) -> None:
+        """The card's body, for the choices kept in place (body["locked"])."""
+        self.body = body
+        self.shuffle = bool(body.get("shuffle"))
+        self._build()
+
+    def set_shuffle(self, on: bool) -> None:
+        """"Stay in place" shown (only while the choices are shuffled)."""
+        self.shuffle = on
+        for w in getattr(self, "widgets", []):
+            w["keep"].setVisible(on)
 
     def set_vary(self, on: bool) -> None:
         """Points per choice shown (multiple choice with 'different points')."""

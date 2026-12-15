@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 
 # Widget kinds the window knows how to draw (gui/quiz_fields.py).
 KINDS = {"text", "html", "number", "int", "bool", "enum", "choice_list",
-         "numeric_answers", "word_limit", "canvas_raw"}
+         "numeric_answers", "word_limit", "blank_list", "datetime", "canvas_raw",
+         "pair_list", "text_lines", "text_rows", "order_list", "category_list",
+         "variable_list", "formula_solutions", "hotspot"}
 
 
 @dataclass(frozen=True)

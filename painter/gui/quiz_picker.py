@@ -38,7 +38,7 @@ class TypePicker(QDialog):
         self.position.setValue(max(1, min(position, last)))
         self.position.setAccessibleName("Insert as question number")
         lay.addLayout(hbox(label("Insert as question"), self.position, None))
-        lay.addWidget(label("Other kinds (matching, ordering, fill in the blank…) come "
+        lay.addWidget(label("Other kinds (matching, ordering, categorization…) come "
                             "later; questions of those kinds pulled from Canvas are kept "
                             "as they are.", "muted", wrap=True))
         lay.addLayout(hbox(None, button("Cancel", "", self.reject)))

@@ -1,0 +1,453 @@
+"""Push a quiz draft to a Canvas course: plan, execute, verify (plan section 3.5).
+
+plan_push only reads Canvas. execute_push makes the changes in this order:
+gradebook group, images in text (course files), the quiz, hot spot images,
+new questions, changed questions, removed questions, the questions' order.
+Each step that changes Canvas is recorded in the draft's course record at
+once (storage.quizbind), so a push stopped halfway can be pushed again.
+Then everything pushed is read back and compared ("verified"); the snapshot
+the next push compares against is written from what Canvas actually holds.
+
+Nothing is published: a new quiz stays unpublished, an existing one keeps
+its state. Canvas has a known issue where updating a published New Quiz
+through the API unpublishes it; if that happens, the push publishes it again
+and says so.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import mimetypes
+from pathlib import Path
+
+import requests
+
+from painter.canvas.client import Canvas
+from painter.domain.naming import slug
+from painter.errors import CanvasHTTPError, NotFound, QuizFileError
+from painter.events import NullReporter, Reporter
+from painter.quiz.document import set_in_canvas_on
+from painter.quiz.sync import (
+    ADD, CANVAS_CHANGED, CANVAS_ONLY, CANT_CREATE, CHANGE, CONFLICT, DELETE,
+    DELETED_IN_CANVAS, PUSHABLE, QuizDiff, compare, covers, desired_order, differences,
+    hotspot_media, item_payload, local_media, quiz_payload, remote_item_payload,
+)
+from painter.quiz.validate import card_label
+from painter.services.quiz_authoring import check_drafts
+from painter.storage.quizbind import (
+    load_binding, media_hashes, new_binding, read_media, save_binding,
+)
+
+IMAGES_FOLDER = "Quiz images"
+
+
+@dataclass(frozen=True)
+class PushRequest:
+    draft: Path
+    course_id: int
+    overwrite_canvas_changes: bool = False   # conflicts: the draft wins
+    recreate_deleted: bool = False           # questions deleted in Canvas: add them again
+    delete_with_attempts: bool = False       # remove questions even if students took it
+    # (the window can also tick single questions, and the quiz, to replace them)
+
+
+@dataclass
+class PushPlan:
+    request: PushRequest
+    base_url: str
+    doc: dict | None = None
+    binding: dict = field(default_factory=dict)
+    diff: QuizDiff | None = None
+    errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    group_to_create: str | None = None
+    attempts: bool = False                   # students have submitted this quiz
+    published: bool | None = None
+    hashes: dict = field(default_factory=dict)
+    uploads: list[str] = field(default_factory=list)       # images in text
+    hot_uploads: list[str] = field(default_factory=list)   # hot spot images
+    manual: list[str] = field(default_factory=list)        # set in Canvas by hand
+    replace_quiz: bool = False      # the window's tick: replace settings changed in Canvas
+
+    @property
+    def quiz_selected(self) -> bool:
+        d = self.diff
+        force = self.request.overwrite_canvas_changes or self.replace_quiz
+        return d is not None and (d.quiz in (ADD, CHANGE) or
+                                  (d.quiz in (CONFLICT, CANVAS_CHANGED) and force))
+
+    @property
+    def total(self) -> int:
+        """Changes the push would make (0: nothing to push)."""
+        if self.diff is None:
+            return 0
+        return (int(self.quiz_selected) + len(self.diff.doing()) + int(self.diff.moved) +
+                len(self.uploads) + len(self.hot_uploads) + int(bool(self.group_to_create)))
+
+
+@dataclass
+class PushResult:
+    plan: PushPlan
+    done: list[str] = field(default_factory=list)
+    failed: list[str] = field(default_factory=list)
+    unverified: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    assignment_id: int | None = None
+
+    @property
+    def ok(self) -> bool:
+        return not self.failed and not self.unverified
+
+
+# ---- planning (reads only) ------------------------------------------------------------
+def _remote(canvas: Canvas, plan: PushPlan):
+    """The quiz, its items and its assignment in Canvas, if the draft is bound
+    and the quiz still exists there."""
+    b, cid = plan.binding, plan.request.course_id
+    if not b.get("assignment_id"):
+        return None, []
+    try:
+        quiz = canvas.new_quiz(cid, b["assignment_id"])
+        items = canvas.new_quiz_items(cid, b["assignment_id"])
+        assignment = canvas.assignment(cid, b["assignment_id"])
+    except NotFound:
+        plan.notes.append(f"The quiz this draft was pushed to (assignment "
+                          f"{b['assignment_id']}) is gone from Canvas: the push makes a "
+                          "new one.")
+        fresh = new_binding(plan.base_url, cid)
+        fresh.update(media=b.get("media") or {}, assignment_group_id=None)
+        plan.binding = fresh
+        return None, []
+    plan.published = bool(assignment.get("published"))
+    plan.attempts = bool(assignment.get("has_submitted_submissions"))
+    return quiz, items
+
+
+def _group(canvas: Canvas, plan: PushPlan) -> None:
+    """The gradebook group, by name, in this course (made by the push if missing)."""
+    name = ((plan.doc.get("gradebook") or {}).get("assignment_group") or "").strip()
+    if not name:
+        plan.binding["assignment_group_id"] = None
+        return
+    hit = next((g for g in canvas.assignment_groups(plan.request.course_id)
+                if (g.get("name") or "").strip().casefold() == name.casefold()), None)
+    if hit is None:
+        plan.group_to_create = name
+    else:
+        plan.binding["assignment_group_id"] = hit.get("id")
+
+
+def _uploads(plan: PushPlan) -> None:
+    b = plan.binding
+    hot = hotspot_media(plan.doc)
+    for path in sorted(set(plan.diff.media) | hot):
+        if path not in plan.hashes:
+            continue
+        uploads = b["hotspot_media"] if path in hot else b["media"]
+        if (uploads.get(path) or {}).get("sha256") != plan.hashes[path]:
+            (plan.hot_uploads if path in hot else plan.uploads).append(path)
+
+
+def _attempt_rules(plan: PushPlan) -> None:
+    if not plan.attempts:
+        return
+    plan.notes.append("Students have already taken this quiz. Changing answers or points "
+                      "may not regrade their attempts.")
+    for d in plan.diff.items:
+        if d.state == DELETE and d.selected and not plan.request.delete_with_attempts:
+            d.selected = False
+            plan.notes.append(f"Not removing {d.label}: students have taken the quiz "
+                              "(allow it with --delete-with-attempts, or tick it).")
+
+
+def plan_push(canvas: Canvas, req: PushRequest, reporter: Reporter | None = None) -> PushPlan:
+    """Read the draft and Canvas and work out what a push would do."""
+    reporter = reporter or NullReporter()
+    plan = PushPlan(req, canvas.base)
+    (check,) = check_drafts([req.draft])
+    if check.error:
+        raise QuizFileError(check.error)
+    plan.doc = check.doc
+    labels = {i["id"]: card_label(n, i) for n, i in enumerate(plan.doc["items"], 1)}
+    plan.errors = [p.text(labels.get(p.item, "quiz" if p.item is None else ""))
+                   for p in check.blocking]
+    plan.binding = load_binding(req.draft, canvas.base, req.course_id)
+    reporter.info(f"Reading course {req.course_id} in Canvas…")
+    quiz, items = _remote(canvas, plan)
+    _group(canvas, plan)
+    plan.hashes = media_hashes(req.draft, local_media(plan.doc))
+    plan.diff = compare(plan.doc, plan.binding, quiz, items, plan.hashes,
+                        req.overwrite_canvas_changes, req.recreate_deleted)
+    _uploads(plan)
+    _attempt_rules(plan)
+    for state, what in ((CONFLICT, "changed both here and in Canvas"),
+                        (CANVAS_CHANGED, "changed in Canvas since the last push")):
+        hits = [d.label for d in plan.diff.items if d.state == state and not d.selected]
+        if hits:
+            plan.notes.append(f"Left as they are in Canvas, {what}: {', '.join(hits)}. "
+                              "(Push with --overwrite-canvas-changes to replace them.)")
+    if plan.diff.quiz in (CONFLICT, CANVAS_CHANGED) and not plan.quiz_selected:
+        plan.notes.append("The quiz's settings were changed in Canvas since the last push "
+                          "and are left as they are there.")
+    plan.manual = set_in_canvas_on(plan.doc.get("settings") or {})
+    return plan
+
+
+# ---- executing --------------------------------------------------------------------------
+class _Run:
+    def __init__(self, canvas: Canvas, plan: PushPlan, reporter: Reporter):
+        self.canvas, self.plan, self.reporter = canvas, plan, reporter
+        self.b, self.cid = plan.binding, plan.request.course_id
+        self.result = PushResult(plan, assignment_id=self.b.get("assignment_id"))
+        self.steps, self.step = plan.total + 1, 0
+        self.pushed: set[str] = set()            # cards sent this run (verified after)
+
+    def save(self) -> None:
+        save_binding(self.plan.request.draft, self.b, self.plan.base_url)
+
+    def tick(self, label: str) -> None:
+        self.step += 1
+        self.reporter.progress(self.step, self.steps, label)
+
+    def did(self, text: str) -> None:
+        self.result.done.append(text)
+        self.reporter.info(f"  ✓ {text}")
+
+    def failed(self, text: str, exc: Exception) -> None:
+        self.result.failed.append(f"{text}: {exc}")
+        self.reporter.warning(f"  ✕ {text}: {exc}")
+
+    @property
+    def aid(self) -> int:
+        return self.b["assignment_id"]
+
+
+def _make_group(run: _Run) -> None:
+    name = run.plan.group_to_create
+    if name:
+        g = run.canvas.create_assignment_group(run.cid, name)
+        run.b["assignment_group_id"] = g.get("id")
+        run.save()
+        run.did(f"gradebook group {name!r} made")
+        run.tick("gradebook group")
+
+
+def _upload_text_images(run: _Run) -> None:
+    folder = f"{IMAGES_FOLDER}/{slug(run.plan.doc.get('title') or 'quiz', 40)}"
+    for path in run.plan.uploads:
+        name = path.rsplit("/", 1)[-1]
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        f = run.canvas.upload_course_file(run.cid, name, read_media(run.plan.request.draft,
+                                                                     path), ctype, folder)
+        run.b["media"][path] = {"sha256": run.plan.hashes[path], "file_id": f.get("id"),
+                                "url": f"{run.plan.base_url}/courses/{run.cid}/files/"
+                                       f"{f.get('id')}/preview"}
+        run.save()
+        run.did(f"image {name} uploaded to the course's files ({folder})")
+        run.tick(name)
+
+
+def _upload_hotspot_images(run: _Run) -> None:
+    for path in run.plan.hot_uploads:
+        name = path.rsplit("/", 1)[-1]
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        url = run.canvas.quiz_media_upload(run.cid, run.aid,
+                                           read_media(run.plan.request.draft, path), ctype)
+        run.b["hotspot_media"][path] = {"sha256": run.plan.hashes[path], "url": url}
+        run.save()
+        run.did(f"hot spot image {name} uploaded")
+        run.tick(name)
+
+
+def _push_quiz(run: _Run) -> None:
+    plan = run.plan
+    if not plan.quiz_selected:
+        return
+    payload = quiz_payload(plan.doc, run.b, plan.hashes)
+    if plan.diff.quiz == ADD:
+        q = run.canvas.create_new_quiz(run.cid, payload)
+        run.b.update(assignment_id=int(q.get("assignment_id") or q["id"]), items={},
+                     quiz={"pushed": payload, "remote": None})
+        run.result.assignment_id = run.aid
+        run.save()
+        run.did(f"quiz made in Canvas (assignment {run.aid}, unpublished)")
+    else:
+        run.canvas.update_new_quiz(run.cid, run.aid, payload)
+        run.b["quiz"] = {**(run.b.get("quiz") or {}), "pushed": payload}
+        run.save()
+        run.did("quiz settings updated")
+    run.tick("quiz")
+
+
+def _push_items(run: _Run) -> None:
+    plan = run.plan
+    cards = {i["id"]: i for i in plan.doc["items"]}
+    position = {i["id"]: n for n, i in enumerate(plan.doc["items"], start=1)}
+    for d in plan.diff.items:
+        if not d.selected or d.state not in PUSHABLE:
+            continue
+        try:
+            _push_one(run, d, cards, position)
+        except (CanvasHTTPError, requests.ConnectionError, requests.Timeout) as exc:
+            if not (d.state in (ADD, DELETED_IN_CANVAS) and _made_anyway(run, d, cards)):
+                run.failed(d.label, exc)
+        run.tick(d.label)
+
+
+def _made_anyway(run: _Run, d, cards: dict) -> bool:
+    """After an add failed: an error doesn't prove Canvas didn't make the item
+    (adds are never retried). Look for it among the items no card is bound to;
+    if it's there, record it rather than make it again next time."""
+    payload = item_payload(cards[d.item_id], run.b, run.plan.hashes)
+    bound = {str(s.get("canvas_id")) for s in run.b["items"].values()}
+    try:
+        remote = run.canvas.new_quiz_items(run.cid, run.aid)
+    except CanvasHTTPError:
+        return False
+    hit = next((q for q in remote if str(q.get("id")) not in bound and
+                covers(payload, remote_item_payload(q))), None)
+    if hit is None:
+        return False
+    run.b["items"][d.item_id] = {"canvas_id": str(hit["id"]), "pushed": payload,
+                                 "remote": None}
+    run.pushed.add(d.item_id)
+    run.save()
+    run.did(f"{d.label} added (Canvas answered with an error but had made it)")
+    return True
+
+
+def _push_one(run: _Run, d, cards: dict, position: dict) -> None:
+    if d.state == DELETE:
+        run.canvas.delete_quiz_item(run.cid, run.aid, d.canvas_id)
+        run.b["items"].pop(d.item_id, None)
+        run.save()
+        run.did(f"{d.label} removed")
+        return
+    payload = item_payload(cards[d.item_id], run.b, run.plan.hashes)
+    if d.state in (ADD, DELETED_IN_CANVAS):
+        made = run.canvas.create_quiz_item(run.cid, run.aid,
+                                           {**payload, "position": position[d.item_id]})
+        run.b["items"][d.item_id] = {"canvas_id": str(made["id"]), "pushed": payload,
+                                     "remote": None}
+        run.pushed.add(d.item_id)
+        run.save()
+        run.did(f"{d.label} added")
+    else:
+        run.canvas.update_quiz_item(run.cid, run.aid, d.canvas_id, payload)
+        run.b["items"][d.item_id]["pushed"] = payload
+        run.pushed.add(d.item_id)
+        run.save()
+        run.did(f"{d.label} updated")
+
+
+def _order(run: _Run) -> None:
+    """Put the questions in the draft's order; items Canvas has that the draft
+    doesn't (passages, bank entries, questions added in Canvas) go after them."""
+    remote = sorted(run.canvas.new_quiz_items(run.cid, run.aid),
+                    key=lambda q: q.get("position") or 0)
+    current = [str(q["id"]) for q in remote]
+    wanted = [c for c in desired_order(run.plan.doc, run.b) if c in current]
+    target = wanted + [c for c in current if c not in wanted]
+    moved = 0
+    for n, cid in enumerate(target, start=1):
+        if current.index(cid) + 1 != n:
+            run.canvas.update_quiz_item(run.cid, run.aid, cid, {"position": n})
+            current.remove(cid)
+            current.insert(n - 1, cid)
+            moved += 1
+    if moved:
+        run.did(f"questions put in order ({moved} moved)")
+    if run.plan.diff.moved:
+        run.tick("order")
+
+
+def _verify(run: _Run) -> None:
+    """Read back what was pushed; the next push compares against what Canvas holds."""
+    quiz = run.canvas.new_quiz(run.cid, run.aid)
+    remote = {str(q["id"]): q for q in run.canvas.new_quiz_items(run.cid, run.aid)}
+    snap = run.b.get("quiz") or {}
+    if snap.get("pushed") and run.plan.quiz_selected:
+        view = {k: quiz.get(k) for k in snap["pushed"]}
+        off = differences(snap["pushed"], view)
+        if off:
+            run.result.unverified.append(f"quiz settings: Canvas has different "
+                                         f"{', '.join(off)}")
+        run.b["quiz"] = {"pushed": snap["pushed"], "remote": view}
+    for item_id, s in run.b["items"].items():
+        qi = remote.get(str(s.get("canvas_id")))
+        if qi is None or not s.get("pushed") or item_id not in run.pushed:
+            continue
+        mine = remote_item_payload(qi)
+        off = differences(s["pushed"], mine)
+        if off:
+            run.result.unverified.append(f"question {item_id[:8]}: Canvas has different "
+                                         f"{', '.join(off[:4])}")
+        s["remote"] = mine
+    run.save()
+    run.tick("verify")
+
+
+def _republish(run: _Run) -> None:
+    if not run.plan.published:
+        return
+    if not run.canvas.assignment(run.cid, run.aid).get("published"):
+        run.canvas.set_assignment_published(run.cid, run.aid, True)
+        run.result.notes.append("Canvas unpublished the quiz when it was updated (a known "
+                                "Canvas issue); Painter published it again.")
+
+
+def execute_push(canvas: Canvas, plan: PushPlan,
+                 reporter: Reporter | None = None) -> PushResult:
+    """Make the planned changes, then verify. Never called with plan.errors."""
+    if plan.errors:
+        raise QuizFileError("the draft has problems to fix before it can be pushed")
+    run = _Run(canvas, plan, reporter or NullReporter())
+    _make_group(run)
+    _upload_text_images(run)
+    _push_quiz(run)
+    if not run.b.get("assignment_id"):
+        return run.result
+    _upload_hotspot_images(run)
+    _push_items(run)
+    _order(run)
+    _verify(run)
+    _republish(run)
+    if plan.manual:
+        run.result.notes.append("Set these in the quiz's Settings tab in Canvas: " +
+                                "; ".join(plan.manual))
+    return run.result
+
+
+# ---- describing --------------------------------------------------------------------------
+STATE_TEXT = {ADD: "add", CHANGE: "update", CONFLICT: "changed in both",
+              CANVAS_CHANGED: "changed in Canvas", DELETE: "remove",
+              DELETED_IN_CANVAS: "deleted in Canvas", CANVAS_ONLY: "only in Canvas",
+              CANT_CREATE: "can't be created through the API"}
+
+
+def plan_lines(plan: PushPlan) -> list[str]:
+    """The plan as text (the CLI prints it; the window shows the same rows)."""
+    d = plan.diff
+    where = f"course {plan.request.course_id}" + (
+        f", assignment {plan.binding['assignment_id']}" if plan.binding.get("assignment_id")
+        else " (a new quiz)")
+    lines = [f"{plan.doc.get('title')} → {where}"]
+    if plan.group_to_create:
+        lines.append(f"  + make gradebook group {plan.group_to_create!r}")
+    for p in plan.uploads + plan.hot_uploads:
+        lines.append(f"  + upload image {p}")
+    quiz_word = {ADD: "+ make the quiz", CHANGE: "~ update the quiz's settings"}.get(d.quiz)
+    if quiz_word and plan.quiz_selected:
+        lines.append(f"  {quiz_word}" + (f" ({', '.join(d.quiz_fields)})"
+                                         if d.quiz_fields else ""))
+    for x in d.items:
+        if x.state == "unchanged":
+            continue
+        mark = ("+" if x.state in (ADD, DELETED_IN_CANVAS) else "-" if x.state == DELETE
+                else "~") if x.selected else " "
+        extra = f" ({', '.join(x.fields[:4])})" if x.fields else ""
+        lines.append(f"  {mark} {x.label}: {STATE_TEXT.get(x.state, x.state)}"
+                     f"{'' if x.selected else ' — not pushed'}{extra}")
+    if d.moved:
+        lines.append("  ~ put the questions in the draft's order")
+    lines += [f"  note: {n}" for n in plan.notes]
+    return lines

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from painter.quiz.fields import Field
 from painter.quiz.types._shared import (
-    Encoded, as_bool, check_choices, choices_data, new_id, shuffle_of, shuffle_rules,
-    sorted_by_position,
+    Encoded, as_bool, check_choices, check_locks, choices_data, new_id, shuffle_of,
+    shuffle_rules, sorted_by_position,
 )
 
 SLUG = "choice"
@@ -15,7 +15,9 @@ FIELDS = (
     Field("choices", "choice_list", "Choices",
           "Mark the one correct choice. Each choice can have its own feedback.",
           required=True),
-    Field("shuffle", "bool", "Shuffle the choices"),
+    Field("shuffle", "bool", "Shuffle the choices",
+          "Tick \"Stay in place\" on a choice (such as \"All of the above\") to keep it "
+          "where it is."),
     Field("vary_points_by_answer", "bool", "Different points for each choice",
           "Give partial credit by choice instead of right or wrong."),
 )
@@ -30,6 +32,7 @@ def default_body() -> dict:
 def check(body: dict, points, problems) -> None:
     choices = body.get("choices") or []
     check_choices(choices, problems)
+    check_locks(body, problems)
     correct = [c for c in choices if c.get("correct")]
     if len(correct) != 1:
         problems("choices", "mark exactly one correct choice")

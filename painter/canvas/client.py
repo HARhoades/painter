@@ -570,3 +570,73 @@ class Canvas:
     def file(self, file_id) -> dict:
         """File metadata, including a pre-signed download url."""
         return self.get_json(f"{self.base}/api/v1/files/{file_id}")
+
+    # ---- quiz authoring (push) ---------------------------------------------------
+    # Quizzes and items are sent as JSON ({"quiz": {...}} / {"item": {...}}):
+    # item data nests freely (interaction_data, scoring_data), which form fields
+    # can't carry cleanly. POSTs create something and are never retried on a
+    # 5xx; PATCH and DELETE set a state, so repeating one does no harm.
+    def _quiz_url(self, course_id: int, assignment_id: int | None = None) -> str:
+        url = f"{self.base}/api/quiz/v1/courses/{course_id}/quizzes"
+        return url if assignment_id is None else f"{url}/{assignment_id}"
+
+    def create_new_quiz(self, course_id: int, quiz: dict) -> dict:
+        return self._request("POST", self._quiz_url(course_id), json={"quiz": quiz},
+                             retry_server_errors=False).json()
+
+    def update_new_quiz(self, course_id: int, assignment_id: int, quiz: dict) -> dict:
+        return self._request("PATCH", self._quiz_url(course_id, assignment_id),
+                             json={"quiz": quiz}).json()
+
+    def create_quiz_item(self, course_id: int, assignment_id: int, item: dict) -> dict:
+        return self._request("POST", self._quiz_url(course_id, assignment_id) + "/items",
+                             json={"item": item}, retry_server_errors=False).json()
+
+    def update_quiz_item(self, course_id: int, assignment_id: int, item_id,
+                         item: dict) -> dict:
+        return self._request("PATCH", self._quiz_url(course_id, assignment_id) +
+                             f"/items/{item_id}", json={"item": item}).json()
+
+    def delete_quiz_item(self, course_id: int, assignment_id: int, item_id) -> None:
+        self._request("DELETE", self._quiz_url(course_id, assignment_id) + f"/items/{item_id}")
+
+    def quiz_media_upload(self, course_id: int, assignment_id: int, data: bytes,
+                          content_type: str) -> str:
+        """A hot spot image: ask for a pre-signed URL, PUT the bytes there, and
+        return the URL without its signature (what interaction_data.image_url takes)."""
+        signed = self.get_json(self._quiz_url(course_id, assignment_id) +
+                               "/items/media_upload_url")["url"]
+        self._request("PUT", signed, auth=False, data=data,
+                      headers={"Content-Type": content_type}, retry_server_errors=False)
+        return signed.split("?", 1)[0]
+
+    def upload_course_file(self, course_id: int, name: str, data: bytes,
+                           content_type: str, folder: str) -> dict:
+        """Upload a file to the course's files (Files API: announce, upload,
+        confirm) and return the File object."""
+        ticket = self._request(
+            "POST", f"{self.base}/api/v1/courses/{course_id}/files",
+            data={"name": name, "size": str(len(data)), "content_type": content_type,
+                  "parent_folder_path": folder, "on_duplicate": "rename"},
+            retry_server_errors=False).json()
+        resp = self._request("POST", ticket["upload_url"], auth=False,
+                             data=ticket.get("upload_params") or {},
+                             files={"file": (name, data, content_type)},
+                             allow_redirects=False, retry_server_errors=False)
+        if resp.status_code in (301, 302, 303) and resp.headers.get("Location"):
+            return self._request("GET", resp.headers["Location"]).json()
+        return resp.json()
+
+    def assignment_groups(self, course_id: int) -> list[dict]:
+        return list(self.paginate(f"/courses/{course_id}/assignment_groups"))
+
+    def create_assignment_group(self, course_id: int, name: str) -> dict:
+        return self._request("POST", f"{self.base}/api/v1/courses/{course_id}/"
+                             "assignment_groups", data={"name": name},
+                             retry_server_errors=False).json()
+
+    def set_assignment_published(self, course_id: int, assignment_id: int,
+                                 published: bool) -> dict:
+        return self._request(
+            "PUT", f"{self.base}/api/v1/courses/{course_id}/assignments/{assignment_id}",
+            data={"assignment[published]": "true" if published else "false"}).json()

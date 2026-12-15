@@ -1,0 +1,310 @@
+"""Draft vs Canvas: what a push would do (plan section 3). No I/O here.
+
+Three versions are compared, per question and for the quiz itself:
+- local: the draft now, as Painter would send it;
+- remote: what Canvas holds now;
+- the binding's snapshot from the last push: "pushed" (what Painter sent)
+  and "remote" (what Canvas held right after, once verified).
+
+local != pushed means the draft changed; remote != the snapshot's remote means
+someone changed it in Canvas. Comparing like with like (Painter's payload with
+Painter's, Canvas's with Canvas's) keeps keys Canvas adds on save from looking
+like edits.
+
+Images: a draft refers to media/<file>. For a course, images already uploaded
+(the binding's "media") are swapped for their Canvas address; one not uploaded
+yet becomes "painter-media:<path>", which never matches anything, so the
+question shows as changed until the push uploads it.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import copy
+import re
+
+from painter.quiz.document import quiz_to_canvas
+from painter.quiz.items import SERVER_ITEM_KEYS, item_to_canvas, read_only
+from painter.quiz.media import is_local
+
+PENDING = "painter-media:"
+SRC = re.compile(r'(<img\b[^>]*?\bsrc=")([^"]*)(")')
+
+# Item states (plan section 3.3)
+UNCHANGED, ADD, CHANGE, CANVAS_CHANGED, CONFLICT = (
+    "unchanged", "add", "change", "changed in Canvas", "conflict")
+DELETE, DELETED_IN_CANVAS, CANVAS_ONLY, CANT_CREATE = (
+    "delete", "deleted in Canvas", "Canvas only", "can't be created")
+
+
+# What a push can do to a question when it's selected (changed in Canvas,
+# conflict: the draft replaces it; deleted in Canvas: added again).
+PUSHABLE = (ADD, CHANGE, CONFLICT, CANVAS_CHANGED, DELETE, "deleted in Canvas")
+
+
+# ---- normalizing ----------------------------------------------------------------
+def _norm_html(s: str) -> str:
+    return " ".join(s.split())
+
+
+def canon(value):
+    """A payload compared as values: whitespace in text collapsed, 2.0 == 2,
+    server-only keys and empty feedback dropped."""
+    if isinstance(value, dict):
+        return {k: canon(v) for k, v in sorted(value.items())
+                if k not in SERVER_ITEM_KEYS and v not in (None, "", {}, [])}
+    if isinstance(value, list):
+        return [canon(v) for v in value]
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        text = _norm_html(value)
+        return int(text) if text.isdigit() and len(text) < 16 else text   # "657980" == 657980
+    return value
+
+
+def covers(sent, got) -> bool:
+    """Every value Painter sent is what Canvas has (Canvas may add keys).
+    Both sides are compared after canon()."""
+    sent, got = canon(sent), canon(got)
+    return _covers(sent, got)
+
+
+def _covers(sent, got) -> bool:
+    if isinstance(sent, dict):
+        return isinstance(got, dict) and all(_covers(v, got.get(k)) for k, v in sent.items())
+    if isinstance(sent, list):
+        return isinstance(got, list) and len(sent) == len(got) and \
+            all(_covers(a, b) for a, b in zip(sent, got))
+    return sent == got
+
+
+def differences(sent, got, where: str = "") -> list[str]:
+    """Where got doesn't cover sent, as dotted paths (for the verify report)."""
+    sent, got = canon(sent), canon(got)
+    if isinstance(sent, dict) and isinstance(got, dict):
+        out = []
+        for k, v in sent.items():
+            out += differences(v, got.get(k), f"{where}.{k}" if where else k)
+        return out
+    return [] if covers(sent, got) else [where or "(value)"]
+
+
+# ---- images -------------------------------------------------------------------------
+def local_media(obj) -> set[str]:
+    """Every media/ path an item (or the quiz) uses: in HTML and as a hot spot image."""
+    found: set[str] = set()
+
+    def walk(v, key=""):
+        if isinstance(v, str):
+            found.update(m.group(2) for m in SRC.finditer(v) if is_local(m.group(2)))
+            if key == "image_file" and is_local(v):
+                found.add(v)
+        elif isinstance(v, dict):
+            for k, x in v.items():
+                if k not in ("canvas_extra", "canvas_item"):
+                    walk(x, k)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x, key)
+    walk(obj)
+    return found
+
+
+def with_media(obj, media: dict, hashes: dict | None = None, hotspot: dict | None = None):
+    """A copy of obj with media/ images swapped for their Canvas copies.
+    media: path -> {"url", "sha256"} for images in text (course files);
+    hotspot: the same for hot spot images (uploaded through the quiz API);
+    hashes: path -> the file's sha256 now (an upload of an older version of the
+    file doesn't count)."""
+    def url(path: str, uploads: dict) -> str:
+        up = uploads.get(path) or {}
+        same = hashes is None or up.get("sha256") == hashes.get(path)
+        return up["url"] if up.get("url") and same else PENDING + path
+
+    def walk(v):
+        if isinstance(v, str):
+            return SRC.sub(lambda m: m.group(1) + (url(m.group(2), media)
+                                                   if is_local(m.group(2)) else m.group(2))
+                           + m.group(3), v)
+        if isinstance(v, dict):
+            out = {k: (x if k in ("canvas_extra", "canvas_item") else walk(x))
+                   for k, x in v.items()}
+            if is_local(out.get("image_file")):        # hot spot
+                out["image_url"] = url(out["image_file"], hotspot or {})
+            return out
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        return v
+    return walk(copy.deepcopy(obj))
+
+
+def hotspot_media(obj) -> set[str]:
+    """media/ paths used as hot spot images (uploaded through the quiz API)."""
+    found: set[str] = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            if is_local(v.get("image_file")):
+                found.add(v["image_file"])
+            for k, x in v.items():
+                if k not in ("canvas_extra", "canvas_item"):
+                    walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+    walk(obj)
+    return found
+
+
+def item_payload(item: dict, binding: dict, hashes: dict | None = None) -> dict:
+    """The item as Painter sends it to this course (images swapped)."""
+    return item_to_canvas(with_media(item, binding.get("media") or {}, hashes,
+                                     binding.get("hotspot_media") or {}))
+
+
+def quiz_payload(doc: dict, binding: dict, hashes: dict | None = None) -> dict:
+    """The quiz (no items) as Painter sends it to this course."""
+    bare = with_media({k: v for k, v in doc.items() if k != "items"},
+                      binding.get("media") or {}, hashes)
+    bare["items"] = doc.get("items") or []           # the points total is their sum
+    return quiz_to_canvas(bare, binding.get("assignment_group_id"))
+
+
+def remote_item_payload(qi: dict) -> dict:
+    """A Canvas item, as compared (no id, position or status)."""
+    return {k: copy.deepcopy(v) for k, v in qi.items() if k not in SERVER_ITEM_KEYS}
+
+
+# ---- the comparison -------------------------------------------------------------------
+@dataclass
+class ItemDiff:
+    state: str
+    item_id: str | None             # the draft card's id (None: Canvas only)
+    canvas_id: str | None           # Canvas's id (None: not in Canvas yet)
+    label: str = ""
+    fields: list[str] = field(default_factory=list)   # what differs, for showing
+    selected: bool = True           # what a push does by default
+
+
+@dataclass
+class QuizDiff:
+    quiz: str                        # ADD / CHANGE / UNCHANGED / CANVAS_CHANGED / CONFLICT
+    quiz_fields: list[str]
+    items: list[ItemDiff]
+    moved: bool                      # the questions' order differs in Canvas
+    media: list[str]                 # media/ paths to upload first
+
+    def doing(self) -> list[ItemDiff]:
+        return [d for d in self.items if d.selected and d.state in PUSHABLE]
+
+    @property
+    def same(self) -> bool:
+        return self.quiz == UNCHANGED and not self.moved and \
+            all(d.state in (UNCHANGED, CANVAS_ONLY) for d in self.items)
+
+
+def _changed(a, b) -> bool:
+    return canon(a) != canon(b)
+
+
+def _fields(new: dict, old: dict) -> list[str]:
+    """Top-level parts of a payload that differ (entry parts one level down)."""
+    new, old = canon(new or {}), canon(old or {})
+    out = []
+    for k in sorted(set(new) | set(old)):
+        if k == "entry" and isinstance(new.get(k), dict):
+            out += [f"entry.{x}" for x in sorted(set(new[k]) | set(old.get(k) or {}))
+                    if new[k].get(x) != (old.get(k) or {}).get(x)]
+        elif new.get(k) != old.get(k):
+            out.append(k)
+    return out
+
+
+def classify(local, pushed, remote, remote_base) -> str:
+    """One question or the quiz: what changed since the last push."""
+    if remote is None:
+        return DELETED_IN_CANVAS
+    mine = _changed(local, pushed)
+    theirs = _changed(remote, remote_base)
+    return CONFLICT if mine and theirs else CHANGE if mine else \
+        CANVAS_CHANGED if theirs else UNCHANGED
+
+
+def creatable(item: dict) -> bool:
+    """Canvas's API creates only question items: not stimuli or bank entries."""
+    return not read_only(item) or (item.get("body") or {}).get(
+        "canvas_item", {}).get("entry_type") == "Item"
+
+
+# ---- building the comparison ------------------------------------------------------------
+def _remote_quiz_view(remote_quiz: dict | None, local: dict) -> dict | None:
+    """Canvas's quiz, limited to what Painter sends (it returns more)."""
+    if remote_quiz is None:
+        return None
+    return {k: copy.deepcopy(remote_quiz.get(k)) for k in local}
+
+
+def _quiz_state(doc, binding, remote_quiz, hashes, overwrite) -> tuple[str, list, bool]:
+    local = quiz_payload(doc, binding, hashes)
+    snap = binding.get("quiz") or {}
+    if not binding.get("assignment_id") or remote_quiz is None:
+        return ADD, [], True
+    remote = _remote_quiz_view(remote_quiz, local)
+    state = classify(local, snap.get("pushed"), remote, snap.get("remote"))
+    fields = _fields(local, snap.get("pushed") or {}) if state in (CHANGE, CONFLICT) else \
+        _fields(remote, snap.get("remote") or {}) if state == CANVAS_CHANGED else []
+    return state, fields, state == CHANGE or (state == CONFLICT and overwrite)
+
+
+def _item_diff(n, item, binding, remote_items, hashes, overwrite, recreate) -> ItemDiff:
+    from painter.quiz.validate import card_label
+    label = card_label(n, item)
+    snap = (binding.get("items") or {}).get(item["id"])
+    if not snap:
+        ok = creatable(item)
+        return ItemDiff(ADD if ok else CANT_CREATE, item["id"], None, label, selected=ok)
+    remote = remote_items.get(str(snap.get("canvas_id")))
+    if remote is None:
+        return ItemDiff(DELETED_IN_CANVAS, item["id"], snap.get("canvas_id"), label,
+                        selected=recreate and creatable(item))
+    local = item_payload(item, binding, hashes)
+    mine = remote_item_payload(remote)
+    state = classify(local, snap.get("pushed"), mine, snap.get("remote"))
+    fields = _fields(local, snap.get("pushed") or {}) if state in (CHANGE, CONFLICT) else \
+        _fields(mine, snap.get("remote") or {}) if state == CANVAS_CHANGED else []
+    sel = state == CHANGE or (state in (CONFLICT, CANVAS_CHANGED) and overwrite)
+    return ItemDiff(state, item["id"], snap.get("canvas_id"), label, fields, sel)
+
+
+def desired_order(doc: dict, binding: dict) -> list[str]:
+    """Canvas ids of the draft's questions that are in Canvas, in the draft's order."""
+    items = binding.get("items") or {}
+    return [str(items[i["id"]]["canvas_id"]) for i in doc.get("items") or []
+            if i["id"] in items and items[i["id"]].get("canvas_id") is not None]
+
+
+def compare(doc: dict, binding: dict, remote_quiz: dict | None, remote_items: list[dict],
+            hashes: dict, overwrite: bool = False, recreate: bool = False) -> QuizDiff:
+    """What a push of doc to the binding's course would do."""
+    by_id = {str(qi.get("id")): qi for qi in remote_items or []}
+    state, qfields, _ = _quiz_state(doc, binding, remote_quiz, hashes, overwrite)
+    diffs = [_item_diff(n, it, binding, by_id, hashes, overwrite, recreate)
+             for n, it in enumerate(doc.get("items") or [], start=1)]
+    present = {i["id"] for i in doc.get("items") or []}
+    bound = set()
+    for item_id, snap in (binding.get("items") or {}).items():
+        cid = str(snap.get("canvas_id"))
+        bound.add(cid)
+        if item_id not in present and cid in by_id:
+            diffs.append(ItemDiff(DELETE, item_id, cid, f"removed from the draft (Canvas "
+                                  f"item {cid})"))
+    for cid, qi in by_id.items():
+        if cid not in bound:
+            title = ((qi.get("entry") or {}).get("title") or qi.get("entry_type") or "")
+            diffs.append(ItemDiff(CANVAS_ONLY, None, cid, f"Canvas item {cid} {title}".strip(),
+                                  selected=False))
+    order = [cid for cid in desired_order(doc, binding) if cid in by_id]
+    remote_order = [str(qi.get("id")) for qi in sorted(
+        remote_items or [], key=lambda q: q.get("position") or 0) if str(qi.get("id")) in order]
+    media = sorted(p for p in local_media(doc) if p in hashes)
+    return QuizDiff(state, qfields, diffs, order != remote_order, media)

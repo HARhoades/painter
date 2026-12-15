@@ -6,15 +6,47 @@ type's FIELDS, so a new type needs at most one new widget kind here.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont, QKeySequence, QShortcut, QTextCharFormat, QTextListFormat
+from pathlib import Path
+
+from PySide6.QtCore import QDateTime, Qt, QUrl, Signal
+from PySide6.QtGui import (
+    QFont, QImage, QKeySequence, QShortcut, QTextCharFormat, QTextFormat, QTextImageFormat,
+    QTextListFormat,
+)
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFrame, QLineEdit, QPlainTextEdit, QSpinBox,
-    QTextEdit, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFileDialog, QFrame, QInputDialog,
+    QLineEdit, QPlainTextEdit, QSpinBox, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from painter.gui.rich_text import doc_to_html, is_simple_html
+from painter.gui.rich_text import doc_to_html, image_html, is_simple_html
 from painter.gui.widgets import button, hbox, label, restyle
+from painter.storage.quizlib import add_media
+
+IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.gif *.webp *.svg *.bmp)"
+MAX_IMAGE_WIDTH = 600           # wider images are shown (and sent) at this width
+
+
+def media_folder(widget: QWidget) -> Path | None:
+    """The draft folder of the form a widget sits in (its media_folder), if any."""
+    w = widget
+    while w is not None:
+        folder = getattr(w, "media_folder", None)
+        if folder is not None:
+            return Path(folder)
+        w = w.parentWidget()
+    return None
+
+
+def ask_image(parent, start: Path) -> tuple[Path, str] | None:
+    """The image file to insert and its alt text, or None. Tests replace it."""
+    path, _ = QFileDialog.getOpenFileName(parent, "Insert an image", str(start), IMAGE_FILTER)
+    if not path:
+        return None
+    alt, ok = QInputDialog.getText(
+        parent, "Describe the image",
+        "Alt text: what a screen reader says in place of the image.\n"
+        "Leave empty only if the image is decoration.")
+    return (Path(path), alt.strip()) if ok else None
 
 
 class FieldWidget(QWidget):
@@ -32,18 +64,21 @@ class RichField(FieldWidget):
     """Rich text for simple HTML; the HTML source otherwise, so nothing is lost.
     The stored HTML only changes when the user changes the text."""
 
+    ask_image = staticmethod(ask_image)
+
     def __init__(self, name: str, compact: bool = False):
         super().__init__()
-        self._html, self._loading = "", False
+        self._html, self._loading, self._base = "", False, None
         self.rich = QTextEdit()
         self.rich.setAccessibleName(name)
         self.rich.setTabChangesFocus(True)
         self.source = QPlainTextEdit()
         self.source.setAccessibleName(f"{name} (HTML)")
         self.source.setObjectName("comment")
+        self._heights = (52, 90) if compact else (96, 220)
         for ed in (self.rich, self.source):
-            ed.setMinimumHeight(52 if compact else 96)
-            ed.setMaximumHeight(90 if compact else 220)
+            ed.setMinimumHeight(self._heights[0])
+            ed.setMaximumHeight(self._heights[1])
         self.rich.setObjectName("comment")
         self.rich.textChanged.connect(self._rich_changed)
         self.source.textChanged.connect(self._source_changed)
@@ -65,9 +100,11 @@ class RichField(FieldWidget):
         if not compact:
             acts += [("• List", "Bulleted list", lambda: self._list(QTextListFormat.ListDisc)),
                      ("1. List", "Numbered list", lambda: self._list(QTextListFormat.ListDecimal))]
+        acts.append(("＋ Image", "Insert an image", self.insert_image))
         btns = [button(t, "icon", slot, tip) for t, tip, slot in acts]
         for b in btns:
             b.setAccessibleName(b.toolTip())
+        self.image_btn = btns[-1]
         self.html_btn = button("HTML", "icon", self._toggle_source, "Edit the HTML source")
         bar.setLayout(hbox(*btns, None, self.html_btn, spacing=4))
         for key, fn in (("Ctrl+B", self._bold), ("Ctrl+I", self._italic),
@@ -112,13 +149,61 @@ class RichField(FieldWidget):
             cur.createList(style)
         self.rich.setFocus()
 
+    # images
+    def _ensure_base(self) -> Path | None:
+        """Let the editor find media/ images in the draft's folder."""
+        folder = media_folder(self)
+        if folder is not None and folder != self._base:
+            self._base = folder
+            self.rich.document().setBaseUrl(QUrl.fromLocalFile(str(folder) + "/"))
+            if "<img" in self._html:
+                self._loading = True
+                self.rich.setHtml(self._html if is_simple_html(self._html) else "")
+                self._loading = False
+        return folder
+
+    def showEvent(self, e):                       # noqa: N802 (Qt name)
+        self._ensure_base()
+        self._fit_images()
+        super().showEvent(e)
+
+    def _fit_images(self) -> None:
+        """Room for images: a box holding one grows (to a limit)."""
+        tall = "<img" in self._html
+        lo, hi = self._heights
+        self.rich.setMinimumHeight(lo * 3 if tall else lo)
+        self.rich.setMaximumHeight(hi * 2 if tall else hi)
+
+    def insert_image(self) -> None:
+        """Copy an image into the draft's media folder and put it at the cursor."""
+        folder = self._ensure_base()
+        if folder is None:
+            self.note.setText("Images can be added once the quiz is saved in the library.")
+            return
+        picked = self.ask_image(self, folder)
+        if not picked:
+            return
+        src = add_media(folder, picked[0])
+        fmt = QTextImageFormat()
+        fmt.setName(src)
+        fmt.setProperty(QTextFormat.ImageAltText, picked[1])
+        width = QImage(str(folder / src)).width()
+        if width > MAX_IMAGE_WIDTH:
+            fmt.setWidth(MAX_IMAGE_WIDTH)
+        if not self.source.isVisible():
+            self.rich.textCursor().insertImage(fmt)
+            self.rich.setFocus()
+            self._fit_images()
+        else:
+            self.source.insertPlainText(image_html(fmt))
+
     # modes and values
     def _mode(self, rich: bool):
         self.rich.setVisible(rich)
         self.source.setVisible(not rich)
         for i in range(self.tools.layout().count() - 1):
             w = self.tools.layout().itemAt(i).widget()
-            if w is not None and w is not self.html_btn:
+            if w is not None and w not in (self.html_btn, self.image_btn):
                 w.setEnabled(rich)
         self.html_btn.setText("HTML" if rich else "Rich text")
         self.html_btn.setToolTip("Edit the HTML source" if rich else "Back to rich text")
@@ -126,8 +211,9 @@ class RichField(FieldWidget):
     def _toggle_source(self):
         to_rich = self.source.isVisible()
         if to_rich and not is_simple_html(self._html):
-            self.note.setText("This text uses HTML the rich-text editor can't show "
-                              "(images, tables, links, styles…), so it stays as HTML.")
+            self.note.setText("This text uses HTML the rich-text editor can't show (images "
+                              "already in Canvas, tables, links, styles…), so it stays as "
+                              "HTML.")
             return
         self.set_value(self._html)
         self._mode(rich=to_rich)
@@ -155,8 +241,8 @@ class RichField(FieldWidget):
         self._loading = False
         if not simple:
             self._mode(rich=False)
-            self.note.setText("Shown as HTML: it uses things the rich-text editor "
-                              "can't show (images, tables, links, styles…).")
+            self.note.setText("Shown as HTML: it uses things the rich-text editor can't "
+                              "show (images already in Canvas, tables, links, styles…).")
         elif not self.source.isVisible():
             self.note.setText("")
 
@@ -240,6 +326,45 @@ class NumberField(FieldWidget):
         self.spin.blockSignals(True)
         self.spin.setValue(value or 0)
         self.spin.blockSignals(False)
+
+
+class DateTimeField(FieldWidget):
+    """A date and time, or none: a tick box and a date-time input in local time.
+    The value is the draft's form, UTC text ("2026-12-01T05:00:00Z"), or None."""
+
+    def __init__(self, name: str):
+        super().__init__()
+        self.on = QCheckBox(name)
+        self.when = QDateTimeEdit()
+        self.when.setCalendarPopup(True)
+        self.when.setDisplayFormat("ddd d MMM yyyy  HH:mm")
+        self.when.setAccessibleName(f"{name}: date and time")
+        self.when.setKeyboardTracking(False)
+        self.when.dateTimeChanged.connect(lambda _: self.on.isChecked() and self.edited.emit())
+        self.on.clicked.connect(self._toggled)
+        self.setLayout(hbox(self.on, self.when, None, spacing=8))
+
+    def _toggled(self, _=None):
+        self.when.setEnabled(self.on.isChecked())
+        self.edited.emit()
+
+    def value(self):
+        if not self.on.isChecked():
+            return None
+        return self.when.dateTime().toUTC().toString("yyyy-MM-ddTHH:mm:ssZ")
+
+    def set_value(self, value):
+        d = QDateTime.fromString(str(value or ""), Qt.ISODate) if value else QDateTime()
+        self.when.blockSignals(True)
+        if d.isValid():
+            self.when.setDateTime(d.toLocalTime())
+        else:
+            now = QDateTime.currentDateTime()
+            self.when.setDateTime(QDateTime(now.date().addDays(7), now.time().fromString(
+                "23:59", "HH:mm")))
+        self.when.blockSignals(False)
+        self.on.setChecked(d.isValid())
+        self.when.setEnabled(d.isValid())
 
 
 class WordLimitField(FieldWidget):

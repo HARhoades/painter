@@ -25,7 +25,7 @@ CHOICE = {
         "interaction_data": {"choices": [
             {"id": "c-b", "position": 2, "item_body": "<p>Claudius</p>"},
             {"id": "c-a", "position": 1, "item_body": "<p>Hamlet</p>"}]},
-        "properties": {"shuffle_rules": {"choices": {"to_lock": [2], "shuffled": True}},
+        "properties": {"shuffle_rules": {"choices": {"to_lock": [1], "shuffled": True}},
                        "vary_points_by_answer": False},
         "scoring_data": {"value": "c-a"}, "scoring_algorithm": "Equivalence",
         "feedback": {"incorrect": "<p>Re-read scene 1.</p>"},
@@ -78,19 +78,21 @@ NUMERIC = {"id": "39", "position": 5, "entry_type": "Item", "points_possible": 2
                          {"id": "n4", "type": "preciseResponse", "value": "9.81",
                           "precision": "2", "precision_type": "significantDigits"}]},
                      "scoring_algorithm": "Numeric", "feedback": {}}}
-MATCHING = {"id": "40", "position": 6, "entry_type": "Item", "points_possible": 4,
+# The deprecated fill-blank type: Canvas still returns it, Painter keeps it as it is.
+OLD_FILL = {"id": "40", "position": 6, "entry_type": "Item", "points_possible": 4,
             "entry": {"title": "Pairs", "item_body": "<p>Match</p>",
-                      "interaction_type_slug": "matching",
-                      "interaction_data": {"questions": [{"id": "q", "item_body": "x"}],
-                                           "answers": ["y"]},
-                      "scoring_data": {"value": {"q": "y"}},
-                      "scoring_algorithm": "DeepEquals"}}
+                      "interaction_type_slug": "fill-blank",
+                      "interaction_data": {"blanks": [{"id": "b", "answer_type": "openEntry"}],
+                                           "stem_items": [{"type": "blank", "blank_id": "b"}]},
+                      "scoring_data": {"value": [{"id": "b", "scoring_data": {"value": "y"},
+                                                  "scoring_algorithm": "TextContainsAnswer"}]},
+                      "scoring_algorithm": "MultipleMethods"}}
 STIMULUS = {"id": "41", "position": 7, "entry_type": "Stimulus", "points_possible": None,
             "entry": {"title": "Passage", "body": "<p>Read this</p>"}}
 BANK = {"id": "42", "position": 8, "entry_type": "Bank", "points_possible": 1,
         "properties": {"sample_num": 2}, "entry": {"title": "Pool", "item_entry_count": 9}}
 EDITABLE = [CHOICE, VARY, MULTI, TF, ESSAY, NUMERIC]
-KEPT_WHOLE = [MATCHING, STIMULUS, BANK]
+KEPT_WHOLE = [OLD_FILL, STIMULUS, BANK]
 
 
 def without_server_keys(qi):
@@ -112,11 +114,13 @@ def canonical(qi):
 
 # ---- the registry --------------------------------------------------------------
 def test_registry_and_picker():
-    assert list(types.PICKER) == ["choice", "multi-answer", "true-false", "essay", "numeric"]
+    assert list(types.PICKER) == ["choice", "multi-answer", "true-false", "essay", "numeric",
+                                  "rich-fill-blank", "matching", "ordering", "categorization",
+                                  "file-upload", "formula", "hot-spot"]
     for slug in types.PICKER:
         mod = types.get(slug)
         assert mod.SLUG == slug and mod.LABEL and mod.DESCRIPTION and mod.FIELDS
-    assert types.get("matching") is None and not types.editable("rich-fill-blank")
+    assert types.get("fill-blank") is None and not types.editable("fill-blank")
 
 
 def test_new_cards_need_filling_in():
@@ -126,7 +130,7 @@ def test_new_cards_need_filling_in():
         wheres = {p.where for p in blocking(check_item(item))}
         assert "stem_html" in wheres, slug
     with pytest.raises(ValueError):
-        new_item("matching")
+        new_item("fill-blank")
 
 
 # ---- Canvas -> card -> Canvas --------------------------------------------------
@@ -166,7 +170,7 @@ def test_what_the_cards_say():
     c = item_from_canvas(CHOICE)
     assert [(x["html"], x["correct"]) for x in c["body"]["choices"]] == \
         [("<p>Hamlet</p>", True), ("<p>Claudius</p>", False)]
-    assert c["body"]["shuffle"] and c["body"]["locked"] == [2]
+    assert c["body"]["shuffle"] and c["body"]["locked"] == [1]
     assert c["body"]["choices"][1]["feedback_html"] == "<p>He's listening.</p>"
     assert c["feedback"] == {"correct": None, "incorrect": "<p>Re-read scene 1.</p>",
                              "neutral": None}
@@ -204,7 +208,7 @@ def test_types_painter_cannot_edit_go_back_unchanged(qi):
 
 
 def test_kept_whole_names():
-    assert item_from_canvas(MATCHING)["type"] == "matching"
+    assert item_from_canvas(OLD_FILL)["type"] == "fill-blank"
     assert item_from_canvas(STIMULUS)["type"] == "stimulus"
     assert item_from_canvas(BANK)["type"] == "bank"
 
@@ -232,6 +236,22 @@ def test_choice_problems(change, where, words):
     change(item)
     found = blocking(check_item(item))
     assert any(p.where == where and words in p.message for p in found), found
+
+
+def test_choices_that_stay_in_place():
+    from painter.quiz.types._shared import locks_after_move, locks_after_remove
+    item = _ok(CHOICE)                                   # B stays in place (0-based 1)
+    assert item_to_canvas(item)["entry"]["properties"]["shuffle_rules"] == \
+        {"choices": {"to_lock": [1], "shuffled": True}}
+    item["body"]["locked"] = [2]
+    assert any("no longer exists" in p.message for p in blocking(check_item(item)))
+    item["body"]["locked"] = [0, 1]
+    assert any("nothing is shuffled" in p.message for p in check_item(item) if not p.blocking)
+    assert locks_after_move([0, 3], 0, 1) == [1, 3]
+    assert locks_after_remove([0, 2, 3], 2) == [0, 2]
+    m = _ok(MULTI)
+    m["body"]["locked"] = [5]
+    assert any("no longer exists" in p.message for p in blocking(check_item(m)))
 
 
 def test_vary_points_problems():
@@ -290,7 +310,7 @@ def test_quiz_checks():
 
 # ---- quiz settings and the whole quiz ----------------------------------------------
 QS = {"calculator_type": "basic", "filter_ip_address": True,
-      "filters": {"ips": ["10.0.0.0/8"]}, "one_at_a_time_type": "question",
+      "filters": {"ips": [["10.0.0.0", "10.255.255.255"]]}, "one_at_a_time_type": "question",
       "allow_backtracking": False, "shuffle_answers": True, "shuffle_questions": False,
       "require_student_access_code": True, "student_access_code": "elsinore",
       "has_time_limit": True, "session_time_limit_in_seconds": 1800,
@@ -305,7 +325,7 @@ def test_settings_round_trip():
     assert s == {"time_limit_minutes": 30, "shuffle_questions": False,
                  "shuffle_answers": True, "one_at_a_time": "question",
                  "allow_backtracking": False, "calculator": "basic",
-                 "access_code": "elsinore", "ip_filter": ["10.0.0.0/8"],
+                 "access_code": "elsinore", "ip_filter": [["10.0.0.0", "10.255.255.255"]],
                  "attempts": {"allowed": 2, "score_to_keep": "latest", "wait_minutes": 60},
                  "results": {"result_view_restricted": True, "display_items": True}}
     assert settings_to_canvas(s) == QS
@@ -342,12 +362,15 @@ def test_quiz_from_and_to_canvas():
     assert doc["schema"] == SCHEMA and doc["title"] == "Hamlet Act 3"
     assert [i["type"] for i in doc["items"]] == ["choice", "numeric", "bank"]   # by position
     assert doc["gradebook"] == {"assignment_group": "Quizzes", "grading_type": "points",
+                                "target_points": None,
                                 "points_possible": 19}        # differs from the item sum (5)
     assert doc["canvas_extra"] == {"quiz": {"shiny": "new"},
                                    "quiz_settings": {"brand_new_setting": 1}}
     out = quiz_to_canvas(doc, assignment_group_id=44)
     assert out["title"] == "Hamlet Act 3" and out["points_possible"] == 19
-    assert out["assignment_group_id"] == 44 and "due_at" not in out
+    assert out["assignment_group_id"] == 44
+    assert (out["due_at"], out["unlock_at"], out["lock_at"]) == ("2026-12-01T05:00:00Z", None, None)
+    assert doc["dates"]["due_at"] == "2026-12-01T05:00:00Z"
     assert out["quiz_settings"] == QS
     assert [i["position"] for i in items_to_canvas(doc)] == [1, 2, 3]
     doc["gradebook"]["points_possible"] = "auto"
@@ -429,7 +452,7 @@ def write_export(tmp_path, items=None):
         "assignment_name": "Hamlet", "course_id": 100, "assignment_id": 7003,
         "quiz": {"title": "Hamlet Act 3", "quiz_settings": {
             "has_time_limit": True, "session_time_limit_in_seconds": 1200}},
-        "items": items if items is not None else [CHOICE, ESSAY, MATCHING]}),
+        "items": items if items is not None else [CHOICE, ESSAY, OLD_FILL]}),
         encoding="utf-8")
     return path
 
@@ -444,7 +467,7 @@ def test_quiz_new_blank_and_from_export(run_cli, tmp_path):
                              "--from-export", str(write_export(tmp_path)))
     assert code == 0, err
     doc = load_quiz(lib / "hamlet-act-3")
-    assert [i["type"] for i in doc["items"]] == ["choice", "essay", "matching"]
+    assert [i["type"] for i in doc["items"]] == ["choice", "essay", "fill-blank"]
     assert doc["settings"]["time_limit_minutes"] == 20
 
 
@@ -478,14 +501,14 @@ def test_quiz_validate_exit_status(run_cli, tmp_path):
 
 def test_quiz_show(run_cli, tmp_path):
     folder = QuizLibrary(tmp_path).create("Hamlet", quiz_from_canvas(
-        {"title": "Hamlet Act 3"}, [CHOICE, ESSAY, NUMERIC, MATCHING]))
+        {"title": "Hamlet Act 3"}, [CHOICE, ESSAY, NUMERIC, OLD_FILL]))
     code, out, _ = run_cli("quiz", "show", str(folder))
     assert code == 0
     lines = out.splitlines()
     assert lines[0] == "Hamlet Act 3  (18 points, 4 question(s))"
     assert lines[2].split()[:4] == ["Q1", "Multiple", "choice", "2"]
     assert "Q2 'Soliloquy'" in lines[3] and "Discuss." in lines[3]
-    assert "matching (kept as is)" in lines[5]
+    assert "fill-blank (kept as is)" in lines[5]
 
 
 # ---- card operations --------------------------------------------------------------
@@ -503,5 +526,111 @@ def test_copy_insert_move():
     assert insert_item(items, new_item("essay"), 99) == 4
     assert move_item(items, b["id"], 1) == 1 and items[0] is b
     assert move_item(items, b["id"], 0) == 1
-    k = copy_item(item_from_canvas(MATCHING))
-    assert read_only(k) and k["body"] == item_from_canvas(MATCHING)["body"]
+    k = copy_item(item_from_canvas(OLD_FILL))
+    assert read_only(k) and k["body"] == item_from_canvas(OLD_FILL)["body"]
+
+
+def test_settings_canvas_cannot_take_stay_in_the_draft():
+    from painter.quiz.document import default_set_in_canvas, set_in_canvas_on
+    doc = new_quiz("Act 3")
+    doc["items"] = [_ok(CHOICE)]
+    assert doc["settings"]["set_in_canvas"] == default_set_in_canvas()
+    assert not [p for p in check_quiz(doc) if "Settings tab" in p.message]
+    h = doc["settings"]["set_in_canvas"]
+    h.update(detect_multiple_sessions=True, allow_clear_choice=True,
+             results_feedback_html="<p>Thanks!</p>",
+             default_font={"family": "Arial", "size_pt": 14}, disable_document_uploads=True)
+    assert set_in_canvas_on(doc["settings"]) == list(
+        __import__("painter.quiz.document", fromlist=["x"]).SET_IN_CANVAS.values())
+    soft = [p for p in check_quiz(doc) if "Settings tab" in p.message]
+    assert len(soft) == 1 and not soft[0].blocking and "Detect multiple sessions" in \
+        soft[0].message
+    # never sent to Canvas, never read back
+    sent = quiz_to_canvas(doc)["quiz_settings"]
+    assert sent == settings_to_canvas({k: v for k, v in doc["settings"].items()
+                                       if k != "set_in_canvas"})
+    assert "set_in_canvas" not in settings_from_canvas(sent)
+    assert quiz_from_canvas({"title": "x", "quiz_settings": sent}, [])["settings"][
+        "set_in_canvas"] == default_set_in_canvas()
+    from painter.cli.quiz_drafts import outline
+    assert any(line.startswith("  set in Canvas by hand: Detect multiple sessions;")
+               for line in outline(doc))
+    h.update(default_font={"family": " ", "size_pt": 14}, results_feedback_html="<p></p>")
+    msgs = " ".join(p.message for p in check_quiz(doc))
+    assert "no font chosen" in msgs and "custom feedback with results is empty" in msgs
+    h["default_font"] = {"family": "Arial", "size_pt": 200}
+    assert any("6 to 72" in p.message for p in check_quiz(doc))
+
+
+# ---- IP ranges, grading types, dates, result view --------------------------------
+@pytest.mark.parametrize("typed, stored", [
+    ("10.0.0.0/8", ["10.0.0.0", "10.255.255.255"]),
+    ("10.0.0.0 - 10.10.0.0", ["10.0.0.0", "10.10.0.0"]),
+    ("12.1.2.3", ["12.1.2.3", "12.1.2.3"]),
+    (["1.1.1.1", "1.1.1.3"], ["1.1.1.1", "1.1.1.3"]),
+    ("lab 3", "lab 3"),
+])
+def test_ip_filter_is_stored_and_sent_as_canvas_ranges(typed, stored):
+    from painter.quiz.document import ip_range, ip_range_text
+    assert ip_range(typed) == stored
+    s = {**new_quiz("x")["settings"], "ip_filter": [typed]}
+    assert settings_to_canvas(s)["filters"] == {"ips": [stored]}
+    assert ip_range_text(["12.1.2.3", "12.1.2.3"]) == "12.1.2.3"
+
+
+def test_ip_filter_problems():
+    doc = new_quiz("x")
+    doc["settings"]["ip_filter"] = ["lab 3", ["10.0.0.9", "10.0.0.1"], ["1.1.1.1", "::1"]]
+    found = [p.message for p in blocking(check_quiz(doc)) if "IP filter" in p.message]
+    assert len(found) == 3 and "'lab 3'" in found[0]
+    # an old draft's CIDR strings are read as ranges
+    doc["settings"]["ip_filter"] = ["10.0.0.0/8"]
+    assert settings_to_canvas(doc["settings"])["filters"]["ips"] == [["10.0.0.0",
+                                                                      "10.255.255.255"]]
+
+
+def test_only_documented_grading_types():
+    from painter.quiz.document import GRADING_TYPES
+    assert GRADING_TYPES == ("points", "percent", "pass_fail", "letter_grade", "gpa_scale")
+    doc = new_quiz("x")
+    doc["gradebook"]["grading_type"] = "not_graded"
+    assert any(p.where == "gradebook" for p in blocking(check_quiz(doc)))
+
+
+def test_dates():
+    doc = new_quiz("x")
+    assert doc["dates"] == {"unlock_at": None, "due_at": None, "lock_at": None}
+    doc["dates"] = {"unlock_at": "2026-12-01T13:00:00Z", "due_at": "2026-12-03T04:59:00Z",
+                    "lock_at": "2026-12-05T04:59:00Z"}
+    assert not [p for p in check_quiz(doc) if p.where == "dates"]
+    out = quiz_to_canvas(doc)
+    assert out["unlock_at"] == "2026-12-01T13:00:00Z" and out["lock_at"] == "2026-12-05T04:59:00Z"
+    back = quiz_from_canvas({"title": "x", "due_at": "2026-12-02T23:59:00-05:00"}, [])
+    assert back["dates"] == {"unlock_at": None, "due_at": "2026-12-03T04:59:00Z",
+                             "lock_at": None}
+    doc["dates"]["due_at"] = "2026-12-06T04:59:00Z"
+    msgs = " ".join(p.message for p in check_quiz(doc) if p.where == "dates")
+    assert "due after it closes" in msgs
+    doc["dates"]["unlock_at"] = "2026-12-07T00:00:00Z"
+    msgs = " ".join(p.message for p in check_quiz(doc) if p.where == "dates")
+    assert "due before it is available" in msgs and "closes before it opens" in msgs
+    doc["dates"]["due_at"] = "next Tuesday"
+    assert any("not a date" in p.message for p in check_quiz(doc))
+
+
+def test_result_view_qualifiers_and_dates():
+    doc = new_quiz("x")
+    r = doc["settings"]["results"] = {
+        "result_view_restricted": True, "display_item_response": True,
+        "display_item_response_qualifier": "once_after_last_attempt",
+        "show_item_responses_at": "2026-12-10T05:00:00Z",
+        "hide_item_responses_at": "2026-12-20T05:00:00Z",
+        "display_item_response_correctness": True,
+        "display_item_response_correctness_qualifier": "after_last_attempt"}
+    assert not [p for p in check_quiz(doc) if p.where == "results"]
+    assert settings_to_canvas(doc["settings"])["result_view_settings"] == r
+    r["display_item_response_correctness_qualifier"] = "once_per_attempt"   # responses only
+    r["hide_item_responses_at"] = "2026-12-01T05:00:00Z"
+    msgs = " ".join(p.message for p in check_quiz(doc) if p.where == "results")
+    assert "right and wrong is not one Canvas knows" in msgs
+    assert "hidden before they are shown" in msgs

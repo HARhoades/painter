@@ -7,7 +7,7 @@ import sys
 from painter.cli import exit_codes
 from painter.qti.builder import strip_html
 from painter.quiz import types
-from painter.quiz.document import points_possible
+from painter.quiz.document import points_possible, set_in_canvas_on
 from painter.quiz.items import read_only
 from painter.quiz.validate import card_label
 from painter.services.quiz_authoring import check_drafts, create_draft
@@ -56,8 +56,11 @@ def outline(doc: dict) -> list[str]:
              f"{' min' if s.get('time_limit_minutes') else ''}; attempts: "
              f"{'unlimited' if allowed is None else allowed}; shuffle questions: "
              f"{'yes' if s.get('shuffle_questions') else 'no'}"]
+    by_hand = set_in_canvas_on(s)
+    if by_hand:
+        lines.append(f"  set in Canvas by hand: {'; '.join(by_hand)}")
     for n, item in enumerate(doc["items"], start=1):
-        mod = types.get(item.get("type") or "")
+        mod = None if read_only(item) else types.get(item.get("type") or "")
         kind = mod.LABEL if mod else f"{item.get('type')} (kept as is)"
         pts = item.get("points")
         lines.append(f"  {card_label(n, item):<14} {kind:<24} "
