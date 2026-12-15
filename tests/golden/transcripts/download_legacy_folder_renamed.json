@@ -47,9 +47,9 @@
    "main.py": "caf026f25d714020"
   },
   "o/manifest.csv": [
-   "﻿assignment,assignment_id,student,user_id,section,all_sections,due_at,due_source,submitted_at,attempt,late,late_by,late_policy_status,missing,graded_at,score,workflow_state,filename,status,path,extracted_to",
-   "DATE Scenario,7001,\"Doe, Jane\",501,,,2026-09-01 03:59,everyone,2026-08-31 20:00,1,False,,,False,,,submitted,essay.pdf,downloaded,<TMP>/o/DATE-Scenario_7001/Doe-Jane_501/essay.pdf,",
-   "DATE Scenario,7001,\"Roe, Rick\",502,,,2026-09-01 03:59,everyone,2026-09-04 03:59,2,True,1d,,False,,,submitted,analysis.zip,downloaded,<TMP>/o/DATE-Scenario_7001/Roe-Rick_502/analysis.zip,"
+   "﻿assignment,assignment_id,student,user_id,section,all_sections,due_at,due_source,submitted_at,attempt,late,late_by,seconds_late,timezone,late_policy_status,missing,graded_at,score,workflow_state,filename,status,path,extracted_to",
+   "DATE Scenario,7001,\"Doe, Jane\",501,,,2026-09-01 03:59,everyone,2026-08-31 20:00,1,False,,0,UTC,,False,,,submitted,essay.pdf,downloaded,<TMP>/o/DATE-Scenario_7001/Doe-Jane_501/essay.pdf,",
+   "DATE Scenario,7001,\"Roe, Rick\",502,,,2026-09-01 03:59,everyone,2026-09-04 03:59,2,True,1d,86400,UTC,,False,,,submitted,analysis.zip,downloaded,<TMP>/o/DATE-Scenario_7001/Roe-Rick_502/analysis.zip,"
   ]
  }
 }

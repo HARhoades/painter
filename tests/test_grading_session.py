@@ -386,3 +386,29 @@ def test_a_record_from_another_rubric_version_falls_back_to_the_file(setup, tmp_
     report = rebuild_session(t)
     assert report.warnings and "another version of the rubric" in report.warnings[0]
     assert report.from_file == ["id:501", "id:502", "id:503"]
+
+
+def test_a_late_decision_is_one_adjustment_and_is_kept(setup):
+    """G11: Apply adds one late adjustment (replacing an earlier one); No penalty keeps
+    the reason; both are saved and written to the record."""
+    from painter.services.grading_session import (
+        APPLIED, WAIVED, decide_late, late_decision, save_session,
+    )
+    s = opened(setup[0])
+    key = s.keys[0]
+    basis = {"submitted_at": "2026-11-03 23:58", "seconds_late": 86340}
+    assert late_decision(s.state(key)) is None
+    decide_late(s, key, APPLIED, "-7.50", "Late 1 day", basis)
+    decide_late(s, key, APPLIED, "-5.00", "Late 1 day (less)", basis)
+    st = s.state(key)
+    assert [a["points"] for a in st.adjustments] == ["-5.00"] and late_decision(st) == APPLIED
+    assert "Late 1 day (less): -5.00" in comment_for(s, key)
+    save_session(s)
+    again = opened(setup[0])
+    assert again.state(key).late["basis"] == basis
+    decide_late(again, key, WAIVED, "", "Extension by email", basis)
+    st = again.state(key)
+    assert st.adjustments == [] and late_decision(st) == WAIVED
+    decide_late(again, key, APPLIED, "-7.50", "Late", basis)
+    st.adjustments.clear()                                    # the adjustment taken out by hand
+    assert late_decision(st) is None

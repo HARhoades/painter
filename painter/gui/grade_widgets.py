@@ -5,14 +5,27 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPoint, QStringListModel, Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSizePolicy, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QCompleter, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
+    QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from painter.gui.widgets import badge, button, clear, hbox, label, restyle
 from painter.rubric.model import INSTRUCTOR, PER, fmt
+
+
+def saved_completer(edit: QLineEdit) -> QCompleter:
+    """Suggestions from saved notes as you type (any part of a note, any capitals)."""
+    comp = QCompleter(QStringListModel([], edit), edit)      # parented: Qt keeps the model
+    comp.setCaseSensitivity(Qt.CaseInsensitive)
+    comp.setFilterMode(Qt.MatchContains)
+    edit.setCompleter(comp)
+    return comp
+
+
+def popup_below(menu, w: QWidget) -> None:
+    menu.popup(w.mapToGlobal(QPoint(0, w.height())))
 
 
 @dataclass
@@ -31,6 +44,7 @@ class CodeRow(QFrame):
     toggled = Signal(str, bool)
     counted = Signal(str, int)
     entered = Signal(str, str, str)          # code, points, note
+    note_used = Signal(str, str)             # code, a saved note picked as you typed
 
     def __init__(self, code, describe_text: str):
         super().__init__()
@@ -101,8 +115,35 @@ class CodeRow(QFrame):
         for e in (self.p_edit, self.n_edit):
             e.textEdited.connect(lambda _t: self.entered.emit(self.code, self.p_edit.text(),
                                                               self.n_edit.text()))
-        w.setLayout(hbox(self.p_edit, self.n_edit, spacing=6))
+        # Saved notes (G10): suggestions as you type, and a menu (built by the screen).
+        self.completer = saved_completer(self.n_edit)
+        self.completer.activated.connect(self._completed)
+        self.saved_points: dict[str, str] = {}
+        self.notes_menu = None                       # set by the screen: () -> QMenu
+        self.saved_btn = button("★", "icon", self._show_notes, f"Saved notes for {self.code}")
+        self.saved_btn.setAccessibleName(f"Saved notes for {self.code}")
+        w.setLayout(hbox(self.p_edit, self.n_edit, self.saved_btn, spacing=6))
         return w
+
+    def set_saved(self, notes) -> None:
+        """The saved notes offered as you type (SavedNote list, most used first)."""
+        self.saved_points = {n.text: n.points for n in notes}
+        self.completer.model().setStringList([n.text for n in notes])
+
+    def fill(self, points: str, note: str) -> None:
+        """A saved note chosen: as if typed. Its points only fill an empty field."""
+        if points and not self.p_edit.text().strip():
+            self.p_edit.setText(points)
+        self.n_edit.setText(note)
+        self.entered.emit(self.code, self.p_edit.text(), note)
+
+    def _completed(self, text: str) -> None:
+        self.fill(self.saved_points.get(text, ""), text)
+        self.note_used.emit(self.code, text)
+
+    def _show_notes(self) -> None:
+        if self.notes_menu is not None:
+            popup_below(self.notes_menu(), self.saved_btn)
 
     def mousePressEvent(self, ev):                    # noqa: N802 - Qt name
         if ev.button() == Qt.LeftButton:
@@ -189,6 +230,7 @@ class CategoryBox(QWidget):
 class AdjustmentsBox(QFrame):
     """Points taken off or added for one student, each with a reason."""
     changed = Signal()
+    reason_used = Signal(str)                # a saved reason picked as you typed
 
     def __init__(self):
         super().__init__()
@@ -205,6 +247,13 @@ class AdjustmentsBox(QFrame):
         col.addLayout(self.grid)
         col.addLayout(hbox(self.add_btn, None))
         self.items: list[dict] = []
+        self.saved: list = []                    # saved reasons (G10), most used first
+        self.notes_menu = None                   # set by the screen: (reason, points, fill) -> QMenu
+
+    def set_saved(self, notes) -> None:
+        self.saved = list(notes)
+        for comp in self.findChildren(QCompleter):
+            comp.model().setStringList([n.text for n in self.saved])
 
     def show_items(self, who: str, items: list[dict]) -> None:
         """items is the student's list itself: edits change it in place."""
@@ -232,11 +281,31 @@ class AdjustmentsBox(QFrame):
             it["points"] = (("-" if sign.currentIndex() == 0 else "+") + n) if n else ""
             it["reason"] = reason.text()
             self.changed.emit()
+
+        def fill(points: str, text: str):
+            """A saved reason chosen; its signed points fill an empty amount."""
+            p = str(points or "").strip()
+            if p and not amount.text().strip():
+                sign.setCurrentIndex(1 if p.startswith("+") else 0)
+                amount.setText(p.lstrip("+-"))
+            reason.setText(text)
+            update()
+
+        def completed(text: str):
+            fill(next((n.points for n in self.saved if n.text == text), ""), text)
+            self.reason_used.emit(text)
         sign.currentIndexChanged.connect(update)
         amount.textEdited.connect(update)
         reason.textEdited.connect(update)
+        comp = saved_completer(reason)
+        comp.model().setStringList([n.text for n in self.saved])
+        comp.activated.connect(completed)
+        star = button("★", "icon", None, "Saved reasons")
+        star.setAccessibleName("Saved reasons")
+        star.clicked.connect(lambda: self.notes_menu and popup_below(
+            self.notes_menu(reason.text(), it.get("points") or "", fill), star))
         remove = button("✕", "icon", lambda: self._remove(it), "Remove this adjustment")
-        for col, w in enumerate((sign, amount, reason, remove)):
+        for col, w in enumerate((sign, amount, reason, star, remove)):
             self.grid.addWidget(w, k, col)
         self.grid.setColumnStretch(2, 1)
 

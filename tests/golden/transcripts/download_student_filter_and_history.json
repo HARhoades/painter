@@ -47,9 +47,9 @@
   "o/DATE-Scenario_7001/Doe-Jane_501/essay__a1.pdf": "133a886b08c03607",
   "o/DATE-Scenario_7001/Doe-Jane_501/essay__a3.pdf": "7743ce348d9284d6",
   "o/manifest.csv": [
-   "﻿assignment,assignment_id,student,user_id,section,all_sections,due_at,due_source,submitted_at,attempt,late,late_by,late_policy_status,missing,graded_at,score,workflow_state,filename,status,path,extracted_to",
-   "DATE Scenario,7001,\"Doe, Jane\",501,A1-8,A1-8,2026-09-01 03:59,everyone,2026-08-31 20:00,1,False,,,False,,,submitted,essay__a1.pdf,downloaded,<TMP>/o/DATE-Scenario_7001/Doe-Jane_501/essay__a1.pdf,",
-   "DATE Scenario,7001,\"Doe, Jane\",501,A1-8,A1-8,2026-09-01 03:59,everyone,2026-08-31 20:00,1,False,,,False,,,submitted,essay__a3.pdf,downloaded,<TMP>/o/DATE-Scenario_7001/Doe-Jane_501/essay__a3.pdf,"
+   "﻿assignment,assignment_id,student,user_id,section,all_sections,due_at,due_source,submitted_at,attempt,late,late_by,seconds_late,timezone,late_policy_status,missing,graded_at,score,workflow_state,filename,status,path,extracted_to",
+   "DATE Scenario,7001,\"Doe, Jane\",501,A1-8,A1-8,2026-09-01 03:59,everyone,2026-08-31 20:00,1,False,,0,UTC,,False,,,submitted,essay__a1.pdf,downloaded,<TMP>/o/DATE-Scenario_7001/Doe-Jane_501/essay__a1.pdf,",
+   "DATE Scenario,7001,\"Doe, Jane\",501,A1-8,A1-8,2026-09-01 03:59,everyone,2026-08-31 20:00,1,False,,0,UTC,,False,,,submitted,essay__a3.pdf,downloaded,<TMP>/o/DATE-Scenario_7001/Doe-Jane_501/essay__a3.pdf,"
   ]
  }
 }

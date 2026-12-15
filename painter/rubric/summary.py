@@ -43,6 +43,30 @@ class Summary:
     categories: list[CategoryAverage] = field(default_factory=list)    # rubric order
 
 
+PACE_AFTER = 3                        # done units needed before a time-left estimate
+
+
+@dataclass
+class Pace:
+    """Time left at the grader's pace. A unit is what is graded at once: a student
+    on their own, or a whole group (its members' time added up)."""
+    units_done: int                   # done units with time recorded
+    units_left: int
+    unit_seconds: float | None        # median time per done unit; None below PACE_AFTER
+    seconds_left: float | None        # unit_seconds x units_left
+
+
+def time_left(done_seconds: list[float], units_left: int, least: int = PACE_AFTER) -> Pace:
+    """done_seconds: the active time of each unit marked done (units with no time
+    recorded, e.g. rebuilt from a record, left out). A median, so one long
+    interruption doesn't skew it; nothing until `least` units are done."""
+    times = [s for s in done_seconds if s and s > 0]
+    if len(times) < least:
+        return Pace(len(times), units_left, None, None)
+    per = median(times)
+    return Pace(len(times), units_left, per, per * units_left)
+
+
 def _natural(code: str):
     return [int(t) if t.isdigit() else t.casefold() for t in re.split(r"(\d+)", code)]
 

@@ -9,6 +9,7 @@ project; when one changes, update both.
 | [painter-refactor-status.md](painter-refactor-status.md) | **Start here.** Decisions, the status of every phase, known gaps, and how work is moved onto the Windows machine. |
 | [painter-rubric-grading-roadmap.md](painter-rubric-grading-roadmap.md) | Rubric grading G0-G6, as built (complete), and what is still to check on Windows. |
 | [painter-rubric-authoring-plan.md](painter-rubric-authoring-plan.md) | Rubric authoring R1-R4: **next**. |
+| [painter-rubric-authoring-design.md](painter-rubric-authoring-design.md) | Rubric authoring in detail: the structure, the screens, the modules. Draft for review. |
 | [painter-rubric-model-proposal.md](painter-rubric-model-proposal.md) | Why the rubric format (`painter.rubric/1`) is the way it is. The format itself is in the manual's "Rubric files". |
 | [painter-code-review-and-architecture.md](painter-code-review-and-architecture.md) | The original review and target architecture (phases 0-4). |
 

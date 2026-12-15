@@ -442,6 +442,12 @@ class Canvas:
             {"include[]": include},
         ))
 
+    def late_policy(self, course_id: int) -> dict:
+        """The course's own automatic late policy (Canvas's "late_policy")."""
+        return self._request(
+            "GET", f"{self.base}/api/v1/courses/{course_id}/late_policy").json().get(
+            "late_policy") or {}
+
     # ---- grading -----------------------------------------------------------
     def section(self, section_id: int) -> dict:
         """A single section; carries course_id, so a grade file needs no --course."""

@@ -386,3 +386,26 @@ def test_rubric_check_reports_ready_problems_and_unreadable(run_cli, tmp_path):
     assert code == 1 and "  x Category caps total 20.00" in out
     code, out, err = run_cli("rubric", "check", str(tmp_path / "missing.json"))
     assert code == 2 and "no such file" in err
+
+
+def test_time_left_is_the_median_done_unit_times_those_left():
+    """G7: nothing until three are done; units with no time recorded don't count."""
+    from painter.rubric import time_left
+    p = time_left([300.0, 0.0, 240.0], 10)
+    assert (p.units_done, p.unit_seconds, p.seconds_left) == (2, None, None)
+    p = time_left([300.0, 240.0, 3600.0, 0.0], 10)             # one long interruption
+    assert p.units_done == 3 and p.unit_seconds == 300.0 and p.seconds_left == 3000.0
+    assert time_left([60.0] * 4, 0).seconds_left == 0.0
+
+
+def test_time_left_reads_as_an_estimate():
+    pytest.importorskip("PySide6")
+    from painter.gui.grade_summary import about, pace_figure
+    from painter.rubric import Pace
+    assert about(30) == "under 1 min" and about(1500) == "≈ 25 min"
+    assert about(4210) == "≈ 1 h 10 min" and about(3550) == "≈ 59 min"
+    assert pace_figure(Pace(1, 5, None, None))[0] == "—"
+    assert pace_figure(Pace(3, 0, 60.0, 0.0))[1] == "left · all done"
+    big, caption, tip = pace_figure(Pace(3, 14, 300.0, 4200.0))
+    assert big == "≈ 1 h 10 min" and caption == "left at your pace · 14 to go"
+    assert "median" in tip and "a group counting once" in tip

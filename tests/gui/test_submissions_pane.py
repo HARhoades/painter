@@ -244,16 +244,27 @@ def test_back_and_forward_10_seconds_stay_within_the_recording(qtbot):
     assert media.slider.objectName() == "mediabar"
 
 
-def test_the_player_controls_fit_the_narrowest_pane(qtbot):
+def test_the_player_controls_fit_the_narrowest_pane(painter_qapp, qtbot):
     if not fv.has_multimedia():
         pytest.skip("QtMultimedia isn't installed")
     from painter.gui.views.grade_session import PANE_MIN
     media = fv.MediaView()
     qtbot.addWidget(media)
     assert media.minimumSizeHint().width() <= PANE_MIN[1] - 20     # the pane's 10 px padding
+    media.set_rate(1.25)                                             # the widest speed label
+    media.show()
+    media.resize(180, 200)
+    qtbot.wait(20)
+    assert not media.rate_btn.isVisible() and media.slider.width() >= fv.BAR_LEAST
+    media.resize(240, 200)
+    qtbot.wait(20)
+    assert media.rate_btn.isVisible() and media.slider.width() >= fv.BAR_LEAST
+    assert media.rate_btn.width() >= media.rate_btn.fontMetrics().horizontalAdvance("1.25×")
+    media.set_rate(1.0)
     row = media.layout().itemAt(1).layout()                          # one row, buttons first
     assert [row.itemAt(i).widget() for i in range(row.count())] == [
-        media.back_btn, media.play_btn, media.fwd_btn, media.slider, media.time]
+        media.back_btn, media.play_btn, media.fwd_btn, media.rate_btn, media.slider,
+        media.time]
     assert media.back_btn.sizeHint().height() <= 24                  # the bar's height, about
     media.show()
     media.resize(180, 200)
@@ -268,6 +279,115 @@ def test_the_player_controls_fit_the_narrowest_pane(qtbot):
     from painter.gui.style import build_qss
     assert "QSlider#mediabar::sub-page:horizontal" in build_qss()
     assert "#F4BE4F" in build_qss().split("QSlider#mediabar::sub-page:horizontal", 1)[1][:90]
+
+
+class FakePlayer:
+    """Stands in for QMediaPlayer: records seeks, rate and play/pause."""
+
+    def __init__(self, at=0, end=60_000, playing=False):
+        self.at, self.end, self.playing, self.seeks, self.rate = at, end, playing, [], 1.0
+
+    def position(self):
+        return self.at
+
+    def duration(self):
+        return self.end
+
+    def setPosition(self, ms):                       # noqa: N802 - Qt name
+        self.at = ms
+        self.seeks.append(ms)
+
+    def setPlaybackRate(self, r):                    # noqa: N802 - Qt name
+        self.rate = r
+
+    def pitchCompensationAvailability(self):         # noqa: N802 - Qt name
+        from PySide6.QtMultimedia import QMediaPlayer
+        return QMediaPlayer.PitchCompensationAvailability.Available
+
+    def setPitchCompensation(self, on):              # noqa: N802 - Qt name
+        self.pitch = on
+
+    def playbackState(self):                         # noqa: N802 - Qt name
+        from PySide6.QtMultimedia import QMediaPlayer
+        return QMediaPlayer.PlayingState if self.playing else QMediaPlayer.PausedState
+
+    def play(self):
+        self.playing = True
+
+    def pause(self):
+        self.playing = False
+
+
+def media_view(qtbot, **kw):
+    if not fv.has_multimedia():
+        pytest.skip("QtMultimedia isn't installed")
+    media = fv.MediaView()
+    qtbot.addWidget(media)
+    media.real_player, media.player = media.player, FakePlayer(**kw)
+    media.slider.setRange(0, media.player.end)
+    return media
+
+
+def test_dragging_the_bar_seeks_at_most_every_120_ms_and_where_it_is_let_go(qtbot):
+    """G8: a seek per mouse move piled up behind the pointer; now the latest wins."""
+    media = media_view(qtbot, at=5_000, playing=True)
+    media.slider.setSliderDown(True)                 # pressed: pauses
+    assert media.player.playing is False
+    for ms in range(10_000, 35_000, 500):            # 50 moves at once
+        media.slider.setValue(ms)
+        media.slider.sliderMoved.emit(ms)
+    media._moved(1_000)                              # the player reports where it was
+    assert media.slider.value() == 34_500            # the handle stays with the drag
+    assert len(media.player.seeks) == 0              # none yet: coalesced
+    qtbot.wait(fv.SEEK_EVERY_MS + 60)
+    assert media.player.seeks == [34_500]            # one seek, the latest position
+    media.slider.setValue(40_000)
+    media.slider.setSliderDown(False)                # released: exactly there, plays on
+    assert media.player.seeks[-1] == 40_000 and media.player.playing is True
+    assert media.time.text().startswith("0:")
+
+
+def test_a_click_on_the_bar_goes_there(painter_qapp, qtbot):
+    from PySide6.QtCore import QPoint
+    media = media_view(qtbot)
+    media.resize(400, 200)
+    media.show()
+    qtbot.wait(20)
+    bar = media.slider
+    qtbot.mousePress(bar, Qt.LeftButton, pos=QPoint(bar.width() * 3 // 4, bar.height() // 2))
+    assert 0.65 * 60_000 < bar.value() < 0.85 * 60_000          # near three quarters, not a step
+    qtbot.mouseRelease(bar, Qt.LeftButton, pos=QPoint(bar.width() * 3 // 4, bar.height() // 2))
+    assert media.player.seeks and media.player.seeks[-1] == bar.value()
+
+
+def test_speed_menu_and_keys(qtbot):
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QKeyEvent
+    media = media_view(qtbot, at=20_000)
+    chosen = []
+    media.rate_changed.connect(chosen.append)
+    menu = media.speed_menu()
+    assert [a.text() for a in menu.actions()] == ["1×", "1.25×", "1.5×", "2×"]
+    menu.actions()[2].trigger()
+    assert media.player.rate == 1.5 and media.rate_btn.text() == "1.5×" and chosen == [1.5]
+    assert media.player.pitch is True                # voices keep their pitch
+    for key, at in ((Qt.Key_Right, 25_000), (Qt.Key_Left, 20_000)):
+        media.keyPressEvent(QKeyEvent(QEvent.KeyPress, key, Qt.NoModifier))
+        assert media.player.at == at
+    media.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Space, Qt.NoModifier))
+    assert media.player.playing is True
+    assert all(w.focusPolicy() == Qt.NoFocus for w in (media.play_btn, media.rate_btn,
+                                                      media.slider))
+
+
+def test_the_speed_is_remembered_for_the_next_recording_and_run(window, setup, downloads):
+    from painter.config import load_settings
+    g = start(window, setup)
+    g.files.viewer.set_media_rate(1.0)
+    g.files.viewer._rate_chosen(2.0)                 # as the player's menu does
+    assert window.session.settings.media_rate == 2.0
+    assert load_settings(window.session.settings_path).media_rate == 2.0
+    assert g.files.viewer.media_rate == 2.0
 
 
 def test_open_terminal_starts_one_in_the_file_s_folder(tmp_path, qtbot, opened, monkeypatch):
@@ -497,3 +617,60 @@ def test_grid_fits_narrower_windows(window, setup, downloads, qtbot, size):
     g.bottom.setSizes([900, 300])                                       # dragged wider
     qtbot.wait(50)
     assert (g.files.split.orientation() == Qt.Horizontal) == (g.files.width() >= WIDE_FROM)
+
+
+
+# ---- which file opens first (G9) ---------------------------------------------------
+def shown_name(g):
+    return g.files.tree.currentItem().data(0, Qt.UserRole).name
+
+
+def test_the_default_rule_opens_its_file_first_and_says_why(window, setup, downloads):
+    window.session.settings.open_first_default = [{"kind": "table"}]
+    g = start(window, setup)
+    assert shown_name(g) == "data.csv"
+    assert g.files.first_note.text() == "Opened first: data.csv (rule: CSV and TSV tables)"
+    window.session.settings.open_first_default = []
+    g._apply_open_rules()
+    g.files.open_first()
+    assert shown_name(g) != "data.csv" and not g.files.first_note.isVisibleTo(g)
+
+
+def test_right_click_makes_a_rule_for_this_assignment(window, setup, downloads):
+    from painter.config import load_settings
+    from painter.services.submission_files import OpenRule
+    window.session.settings.open_first_default = [{"kind": "table"}]
+    g = start(window, setup)
+    node = next(n for n in g.files.index.for_student(502).nodes if n.name == "game.py")
+    choices = g.files.rule_choices(node)
+    assert [c.describe() for c in choices] == ["Text and code", "Files named like *game*",
+                                               "Text and code named like *game*"]
+    g.files.add_rule(choices[0])                    # tried before the default
+    assert shown_name(g) == "game.py"
+    saved = load_settings(window.session.settings_path).open_first
+    assert saved == {"7001": [{"kind": "text"}]}
+    g.step(1)                                        # Ana: only a zip with main.py
+    assert shown_name(g) == "src/main.py"           # a member of her archive
+    g.step(-1)
+    assert shown_name(g) == "game.py"                # still the rule, for every student
+    g.files.ask_rules = lambda dlg: dlg.editor.set_rules([OpenRule(kind="image")]) or True
+    g.files.edit_rules()
+    assert shown_name(g) == "chart.png"
+    assert window.session.settings.open_first["7001"] == [{"kind": "image"}]
+
+
+def test_settings_edits_the_default_rules(window):
+    prefs = window.views["connect"].rubric_prefs
+    prefs.load()
+    ed = prefs.open_rules
+    ed.kind.setCurrentIndex(ed.kind.findData("video"))
+    ed._add()
+    ed.pattern.setText("*report*")
+    ed._add()
+    assert window.session.settings.open_first_default == [{"kind": "video"},
+                                                          {"pattern": "*report*"}]
+    ed.list.setCurrentRow(1)
+    ed._move(-1)
+    assert window.session.settings.open_first_default[0] == {"pattern": "*report*"}
+    ed._remove()
+    assert window.session.settings.open_first_default == [{"kind": "video"}]

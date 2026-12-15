@@ -2,6 +2,8 @@
 
 Status (12 Dec 2026): **next; questions answered.** The rubric grading track (`painter-rubric-grading-roadmap.md`, G0-G6) is complete, so this starts now, before quiz phase 10. Phases **R1-R4**.
 
+The detailed design (structure, screens, modules, open decisions) is in `painter-rubric-authoring-design.md`.
+
 ## What it is
 
 A **Rubrics** screen for writing, checking and trying out the deduction rubrics that the Grade screen uses, instead of hand-editing JSON.

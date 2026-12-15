@@ -173,3 +173,16 @@ def test_regroup_is_refused_and_undone_if_a_comment_would_change(setup):
     with pytest.raises(GroupError, match="same codes"):
         regroup(t, ["id:502", "id:503"])
     assert t.groups == groups and t.group_of("id:503").members == ["id:503"]
+
+
+def test_time_left_counts_a_group_once(setup):
+    """G7: a group is graded at once, so it's one unit, its members' time added up."""
+    from painter.services.grading_session import grading_units
+    s = opened(setup[0])
+    g = create_group(s, ["id:501", "id:502"]).group
+    for k, secs in zip(K, (100.0, 100.0, 300.0, 50.0)):
+        s.state(k).active_seconds = secs
+    assert grading_units(s) == ([], 3)                         # the group, 503, 504
+    g.done = True
+    s.state("id:503").done = True
+    assert grading_units(s) == ([200.0, 300.0], 1)            # the group took 100 + 100

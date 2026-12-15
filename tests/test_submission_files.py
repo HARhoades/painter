@@ -143,3 +143,43 @@ def test_a_chosen_folder_is_used_as_it_is(tmp_path, pick):
     inner = index.for_student(25246).nodes[0].children[0]
     assert [c.name for c in inner.children] == ["azizi.docx", "azizi.mp4", "Azizi.pdf",
                                                "azizi.py", "cadetsync_data.json"]
+
+
+
+# ---- which file opens first (G9) ---------------------------------------------------
+def test_open_first_rules_in_order_then_nearest_largest_by_name(tmp_path):
+    from painter.services.submission_files import Node, OpenRule, pick_first
+    def f(name, size=10, path=None):
+        return Node(name, path or tmp_path / name, size=size)
+    nested = Node("final", tmp_path / "final", is_dir=True,
+                  children=[f("Final Report.pdf", 900), f("talk.mp4", 5000)])
+    nodes = [f("notes.pdf", 100), f("draft report.pdf", 50), f("b.mp4", 300),
+             f("a.mp4", 300), nested]
+    pdf, video = OpenRule(kind="pdf"), OpenRule(kind="video")
+    report = OpenRule(pattern="*REPORT*")
+    assert pick_first(nodes, [video]) == (nodes[3], video)      # nearest; same size: by name
+    assert pick_first(nodes, [pdf])[0] is nodes[0]              # nearest, then the largest
+    assert pick_first(nodes, [OpenRule("pdf", "*report*")])[0] is nodes[1]   # capitals ignored
+    assert pick_first(nodes, [OpenRule(kind="word"), report])[1] == report    # first that matches
+    assert pick_first(nodes, [OpenRule(kind="word")]) == (None, None)        # none: fallback
+    assert pick_first(nodes, []) == (None, None)
+
+
+def test_open_first_rules_read_back_and_skip_what_they_cant_read():
+    from painter.services.submission_files import OpenRule, rules_from
+    rules = [OpenRule("pdf", "*report*"), OpenRule(kind="video"), OpenRule(pattern="*.ipynb")]
+    assert rules_from([r.to_data() for r in rules]) == rules
+    assert rules_from([{"kind": "nonsense"}, {"pattern": "  "}, "x", {}]) == []
+    assert rules_from(None) == []
+    assert rules[0].describe() == "PDF files named like *report*"
+    assert rules[2].describe() == "Files named like *.ipynb"
+    word = OpenRule(kind="word")
+    assert word.matches("Essay.DOCX") and not word.matches("a.xlsx")
+    assert not OpenRule().matches("anything.pdf")
+
+
+def test_a_pattern_suggested_from_one_student_s_file():
+    from painter.services.submission_files import suggest_pattern
+    assert suggest_pattern("Roe-Rick_502_Final Report.pdf", "Roe, Rick") == "*report*"
+    assert suggest_pattern("lab4_notebook.ipynb") == "*notebook*"
+    assert suggest_pattern("Roe_502.pdf", "Roe, Rick") is None   # nothing but the student

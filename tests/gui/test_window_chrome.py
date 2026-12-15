@@ -96,3 +96,56 @@ def test_before_connecting_settings_is_the_screen_itself(window):
     assert window.current is window.views["connect"]
     window.open_settings()
     assert window.settings_dialog is None and window.current is window.views["connect"]
+
+
+# ---- where the window opens ------------------------------------------------------------
+def free_space():
+    from PySide6.QtGui import QGuiApplication
+    return QGuiApplication.primaryScreen().availableGeometry()
+
+
+def test_a_first_launch_fits_the_screen_and_is_centred(window):
+    window.session.settings.window_geometry = ""
+    window.place_on_screen()
+    free, g = free_space(), window.geometry()
+    assert g.width() <= free.width() * 0.9 + 1 and g.height() <= free.height() * 0.9 + 1
+    assert free.contains(g)
+    assert abs(g.center().x() - free.center().x()) <= 1
+    assert abs(g.center().y() - free.center().y()) <= 1
+
+
+def test_the_window_reopens_where_it_was_closed(window, qtbot):
+    from PySide6.QtCore import QRect
+    from painter.gui.app import MainWindow
+    free = free_space()
+    window.setGeometry(QRect(free.x() + 20, free.y() + 40, 500, 450))
+    window.show()
+    window.close()                                        # remembers it
+    assert window.session.settings.window_geometry
+    again = MainWindow(window.session)
+    qtbot.addWidget(again)
+    again.place_on_screen()
+    assert again.geometry().size().toTuple() == (500, 450)
+    assert again.geometry().topLeft().toTuple() == (free.x() + 20, free.y() + 40)
+
+
+def test_a_place_no_longer_on_any_screen_comes_back_onto_one(window, qtbot):
+    from PySide6.QtCore import QRect
+    from painter.gui.app import MainWindow
+    window.setGeometry(QRect(9000, 9000, 500, 450))       # on a monitor since unplugged
+    window._remember_geometry()
+    again = MainWindow(window.session)
+    qtbot.addWidget(again)
+    again.place_on_screen()
+    assert free_space().contains(again.geometry())        # whole, on the screen there is
+
+
+def test_once_shown_it_is_pulled_fully_onto_the_screen(window, qtbot):
+    from PySide6.QtCore import QRect
+    free = free_space()
+    window.setGeometry(QRect(free.right() - 200, free.bottom() - 100,
+                             free.width() + 300, free.height() + 300))
+    window.show()
+    qtbot.wait(20)
+    window.keep_on_screen()
+    assert free.contains(window.frameGeometry())

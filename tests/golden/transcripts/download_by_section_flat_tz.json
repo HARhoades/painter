@@ -52,8 +52,8 @@
    "main.py": "caf026f25d714020"
   },
   "o/manifest.csv": [
-   "﻿assignment,assignment_id,student,user_id,section,all_sections,due_at,due_source,submitted_at,attempt,late,late_by,late_policy_status,missing,graded_at,score,workflow_state,filename,status,path,extracted_to",
-   "DATE Scenario,7001,\"Roe, Rick\",502,A2-8,A2-8,2026-09-02 23:59,section override,2026-09-03 23:59,2,True,1d,,False,,,submitted,Roe-Rick_502__analysis.zip,downloaded,<TMP>/o/DATE-Scenario_7001/A2-8/Roe-Rick_502__analysis.zip,"
+   "﻿assignment,assignment_id,student,user_id,section,all_sections,due_at,due_source,submitted_at,attempt,late,late_by,seconds_late,timezone,late_policy_status,missing,graded_at,score,workflow_state,filename,status,path,extracted_to",
+   "DATE Scenario,7001,\"Roe, Rick\",502,A2-8,A2-8,2026-09-02 23:59,section override,2026-09-03 23:59,2,True,1d,86400,America/New_York,,False,,,submitted,Roe-Rick_502__analysis.zip,downloaded,<TMP>/o/DATE-Scenario_7001/A2-8/Roe-Rick_502__analysis.zip,"
   ]
  }
 }

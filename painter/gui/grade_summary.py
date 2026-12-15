@@ -20,7 +20,7 @@ from painter.gui.style import PAINTER
 from painter.gui.widgets import (
     Card, button, clear, hbox, label, lay_out_parents_now, show_now,
 )
-from painter.rubric import CategoryAverage, Summary
+from painter.rubric import PACE_AFTER, CategoryAverage, Pace, Summary
 
 QWIDGETSIZE_MAX = (1 << 24) - 1      # Qt's "no maximum" size; PySide6 doesn't export it
 
@@ -31,6 +31,7 @@ class StripFigures:
     total: int
     summary: Summary
     seconds: list[float] = field(default_factory=list)    # active time per student graded
+    pace: Pace | None = None                              # time left at the grader's pace
 
 
 def points(c: float) -> str:
@@ -53,6 +54,32 @@ def span(seconds: float) -> str:
     return f"{minutes} min" if minutes < 60 else f"{minutes // 60} h {minutes % 60:02d} min"
 
 
+def about(seconds: float) -> str:
+    """Time left, rounded as an estimate deserves: to 5 min above an hour, else to the
+    minute. 4210 -> '≈ 1 h 10 min'; 1500 -> '≈ 25 min'."""
+    if seconds < 60:
+        return "under 1 min"
+    minutes = round(seconds / 60)
+    if minutes < 60:
+        return f"≈ {minutes} min"
+    minutes = 5 * round(minutes / 5)
+    return f"≈ {minutes // 60} h {minutes % 60:02d} min"
+
+
+def pace_figure(p: Pace | None) -> tuple[str, str, str]:
+    """The time-left figure. Always one, so the strip's height holds while grading."""
+    if p is not None and not p.units_left:
+        return ("0 min", "left · all done", "Every student is marked done.")
+    if p is None or p.seconds_left is None:
+        return ("—", f"time left · after {PACE_AFTER} done",
+                f"Painter estimates the time left once {PACE_AFTER} students (or groups) "
+                "are marked done.")
+    return (about(p.seconds_left), f"left at your pace · {p.units_left} to go",
+            f"The median time of the {p.units_done} students marked done "
+            f"({span(p.unit_seconds)} each, a group counting once), times the "
+            f"{p.units_left} still to grade.")
+
+
 def overall_figures(f: StripFigures) -> list[tuple[str, str, str]]:
     """(big text, caption, tooltip) for the left panel."""
     sm, out = f.summary, []
@@ -68,7 +95,10 @@ def overall_figures(f: StripFigures) -> list[tuple[str, str, str]]:
     if f.seconds:
         out.append((span(sum(f.seconds)), f"{span(median(f.seconds))} each",
                     "Time with the window active; median per student graded"))
+    elif sm.students:                       # a slot kept, so the strip doesn't grow later
+        out.append(("—", "time so far", "Time with the window active, once some is recorded"))
     if sm.students:
+        out.append(pace_figure(f.pace))
         top = sm.codes[0] if sm.codes else None
         out.append((f"{top.code} ×{top.students}" if top else "—",
                     "most common code" if top else "no codes yet",
@@ -85,6 +115,8 @@ def folded_line(f: StripFigures) -> str:
              f"range {points(sm.low_c)} – {points(sm.high_c)}"]
     if sm.flagged:
         parts.append(f"{len(sm.flagged)} flagged")
+    if f.pace is not None and f.pace.seconds_left is not None and f.pace.units_left:
+        parts.append(f"{about(f.pace.seconds_left)} left")
     return " · ".join(parts)
 
 

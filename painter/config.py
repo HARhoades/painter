@@ -110,6 +110,7 @@ SETTINGS_FILE = "settings.json"
 # with the submissions full width underneath (for narrower screens); or a grid,
 # students and rubric in a row with the submissions and score underneath.
 GRADE_LAYOUTS = ("columns", "stacked", "grid")
+MEDIA_RATES = (1.0, 1.25, 1.5, 2.0)          # playback speeds (gui/file_viewers.RATES)
 
 @dataclass
 class Settings:
@@ -135,6 +136,11 @@ class Settings:
     grade_files_open: bool = True                       # the Grade screen's submissions pane
     grade_layout: str = "columns"                       # "columns", "stacked" or "grid" (GRADE_LAYOUTS)
     sidebar_collapsed: bool = False                     # the task pane folded to icons
+    media_rate: float = 1.0                             # playback speed of recordings (RATES)
+    open_first: dict = field(default_factory=dict)      # assignment id -> [{"kind", "pattern"}]
+    open_first_default: list = field(default_factory=list)  # tried after the assignment's
+    late_policies: dict = field(default_factory=dict)   # course id -> {"default", "assignments"}
+    window_geometry: str = ""                           # the main window's, when last closed
     submission_roots: dict = field(default_factory=dict)  # course id -> folder downloaded to
     submission_folders: dict = field(default_factory=dict)  # assignment id -> folder graded from
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
@@ -173,6 +179,16 @@ def load_settings(path: Path | None = None) -> Settings:
         s.grade_layout = "columns"
     if not isinstance(s.sidebar_collapsed, bool):
         s.sidebar_collapsed = False
+    if s.media_rate not in MEDIA_RATES:
+        s.media_rate = 1.0
+    if not isinstance(s.open_first, dict):
+        s.open_first = {}
+    if not isinstance(s.open_first_default, list):
+        s.open_first_default = []
+    if not isinstance(s.late_policies, dict):
+        s.late_policies = {}
+    if not isinstance(s.window_geometry, str):
+        s.window_geometry = ""
     if not isinstance(s.submission_roots, dict):
         s.submission_roots = {}
     if not isinstance(s.submission_folders, dict):

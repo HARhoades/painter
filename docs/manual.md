@@ -231,7 +231,10 @@ any rate limiting), so each run's log is a record you can compare later.
 
 `manifest.csv` has one row per attachment, including failures, with a
 `status` column: `downloaded`, `cached`, `failed: <reason>`, or with
-`; extract failed` added. Each run merges its rows into the existing manifest
+`; extract failed` added. Each row also has the student's effective due date
+(`due_at`, `due_source`), `submitted_at`, `attempt`, `late`, `late_by`,
+`seconds_late` (Canvas's own figure) and the `timezone` the times are shown
+in; the Grade screen reads these for late penalties. Each run merges its rows into the existing manifest
 (a file fetched again replaces its row), so a run of one assignment doesn't
 erase the others. If any file fails, the run still finishes and exits with
 status 1.
@@ -952,11 +955,27 @@ Post grades. It works without connecting; the course comes from the file.
      temporary folder).
      - Shown in the pane: PDF; images (fit to the pane, or actual size);
        audio and video (click the picture, or ▶, to play or pause; **−10**
-       and **+10**, left of the bar, go back or forward ten seconds; drag the
-       bar to move anywhere; the time is beside the bar, or on its tooltip in
-       a narrow pane); text and code, read only (the first 5 MB); CSV and
+       and **+10**, left of the bar, go back or forward ten seconds; the
+       speed button plays at 1×, 1.25×, 1.5× or 2×, voices at their pitch,
+       and Painter keeps the speed for the next recording and the next time;
+       click the bar to go there, or drag it: playback pauses while you drag
+       and plays on where you let go; with the player clicked, space plays or
+       pauses and ←/→ go back or forward five seconds; in a narrow pane the
+       time moves to the bar's tooltip and the speed button hides, the speed
+       still applied); text and code, read only (the first 5 MB); CSV and
        TSV (the first 5,000 rows). **Open terminal**, beside **Open folder**,
        opens a terminal in the file's folder.
+     - **Which file opens first:** the first file in the list, unless a rule
+       says otherwise. Right-click a file › **Open files like this first**
+       for this assignment: by its type (PDF files, Videos, Word documents…),
+       by its name (Painter suggests a pattern such as `*report*`, leaving out
+       the student's name and numbers), or both. **Open first…** under the
+       list orders or removes this assignment's rules; Settings › Rubrics ›
+       **Submissions: open first** holds the default for all assignments,
+       tried after the assignment's own. The first rule that matches one of
+       the student's files wins; among several matches, the one nearest the
+       student's folder, then the largest, then by name. Under the list,
+       "Opened first: … (rule: …)" says which rule chose it.
      - **Open in default app** is offered only for Word, Excel and
        PowerPoint files (which open in Protected View, macros blocked, since
        downloads are marked), and for PDF, images, audio and video. Scripts,
@@ -985,6 +1004,38 @@ Post grades. It works without connecting; the course comes from the file.
      one go: `A4` ticks (or adds one occurrence), `A4x2` sets a count, `-F6`
      removes; former codes work too. **Adjustments** take points off (a late
      penalty) or add them (a bump), each with a reason.
+   - **Saved notes.** An instructor-entered code's note, and an adjustment's
+     reason, suggest saved notes as you type; **★** beside it lists them (with
+     their points), then **☆ Save this note** and **Manage…** (change or
+     delete). Choosing one fills it in as if typed; its points fill the
+     points only when they're empty. Saved notes are kept by rubric and code
+     in `_notes/<rubric id>.json` beside the rubric file, not in a session, so
+     a note saved in one section is offered in every section and assignment
+     graded with that rubric (and travels with the rubric on OneDrive or in
+     git). Saving a note that names a student in the grade file asks first.
+     Saving never changes the rubric or its version.
+   - **Late penalties.** For a student who submitted late, a **Late** card in
+     the score pane shows when they submitted (and which attempt), when it was
+     due and whose due date that is (everyone's, a section's, the student's
+     own), how late, and what the late policy suggests. **Nothing is taken
+     off until you choose:** **Apply −7.50** adds it as an adjustment ("Late 1
+     day (submitted …, due …)"), **Other amount…** asks for the points and a
+     reason, **No penalty…** asks why (kept with the grading record, not in
+     the comment). The decision and the times it was based on are kept with
+     the student and in the grading record. In "Whole group" scope a decision
+     goes to each late member, each with their own lateness.
+     - The times come from the download's `manifest.csv`, offline. **Check
+       Canvas** (when connected) reads them again, read only, to catch a
+       resubmission; a decision made before a new attempt is flagged.
+     - **Policy…** sets the policy for the course, or for this assignment
+       only: none, a percent of the rubric's total or points per day (or
+       hour) late, at most so much, a grace period, whether part of a day
+       counts as a whole one, and a zero after so many days.
+     - If the course has **Canvas's own late policy** turned on, Check Canvas
+       says so: Canvas may take points off again when grades are posted.
+     - **Late (N)…** above the panes lists every late student with the times,
+       the suggestion and the decision; each row is decided on its own (there
+       is no "apply to all"). A late student shows "late 1 day" in the list.
    - **Score:** the total, a bar per category, problems to fix, review flags
      and warnings (such as a total above the rubric's), the comment exactly
      as it will be written (Copy), and the note at its end.
@@ -1009,22 +1060,26 @@ Post grades. It works without connecting; the course comes from the file.
      every member's comment stays exactly as it is in the file. A rebuild from
      a grading record restores the groups as they were.
 4. **Mark done and go to next** (Ctrl+Enter) refuses while the student has a
-   problem, including a comment line the grade file would misread. Alt+↓ and
+   problem, including a comment line the grade file would misread. For a late
+   student with no penalty decided, it asks first: apply the suggestion,
+   another amount, or no penalty. Alt+↓ and
    Alt+↑ move between students; `/` jumps to quick entry.
 5. Everything is saved as you go (in `grade-files/_sessions/`, which git
    ignores), with the time spent on each student while the window is active
    (it stops after 2 minutes without a key press or click). The **section
    summary** across the top counts the students marked done. On the left:
    the average, median, standard deviation and range, each in points and as
-   a percentage of the rubric's total; the time spent (all students); and the
-   most common code (hover for the full list). On the right, a row per
+   a percentage of the rubric's total; the time spent (all students); the
+   **time left at your pace** (the median time of the students marked done,
+   a group counting once, times those still to grade; shown after three are
+   done); and the most common code (hover for the full list). On the right, a row per
    category: its letter and name, the average in points (the category with
    the smallest share of its points in rose), the code most students got
    there, and a dot per student from 0 to the category's points with a tick
    at the average. An off-the-top category shows the average taken off (for
    example −2.5, or 0) and how many students it was taken off for. Hover a category for its
    subcategories. **Hide** folds it to one line (average, SD, range,
-   flagged); Painter remembers the choice.
+   flagged, time left); Painter remembers the choice.
 6. **Export grades…** writes the done students' grades and comments into the
    grade file; everyone else is left exactly as they are, and nothing is
    written while a done student has a problem. If another program changed the

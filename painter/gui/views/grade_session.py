@@ -21,18 +21,21 @@ from PySide6.QtWidgets import (
 
 from painter.gui.grade_summary import StripFigures, SummaryStrip
 from painter.gui.views.grade_grouping import GroupingMixin
+from painter.gui.views.grade_late import LateCard, LateMixin
+from painter.gui.views.grade_notes import NotesMixin
 from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
 from painter.gui.views import View
 from painter.gui.views.grade_setup import ask, rebuild_text, tell
 from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label
-from painter.rubric import fmt, fmt_grade, summarize
+from painter.rubric import fmt, fmt_grade, summarize, time_left
 from painter.rubric.model import INSTRUCTOR, PER
 from painter.services.grade_edits import FileChanged
 from painter.services.grading_actions import GROUP, INDIVIDUAL, Editor, describe
-from painter.services.submission_files import find_root
+from painter.services.submission_files import find_root, rules_from
 from painter.services.grading_session import (
-    TimeKeeper, comment_for, export_grades, is_done, mark_done, result_for, save_session,
+    TimeKeeper, comment_for, export_grades, grading_units, is_done, mark_done, result_for,
+    save_session,
 )
 
 
@@ -63,7 +66,7 @@ def column() -> tuple[QWidget, QVBoxLayout]:
 
 # Side by side: the four panes fit a 1366-pixel-wide window beside the sidebar, the
 # content inside wrapping to fit. Narrower windows: the stacked or grid layout.
-PANE_MIN = (180, 200, 330, 250)
+PANE_MIN = (180, 260, 330, 250)      # submissions: room for Open folder and Open terminal
 COLUMNS_MIN_HEIGHT = 640
 STACKED_TOP_MIN = 480          # stacked: the row of students, rubric and score
 STACKED_FILES_MIN = 360        # stacked: the submissions underneath
@@ -72,7 +75,7 @@ GRID_BOTTOM_MIN = 400          # grid: the row of submissions and score
 TOP_MIN = {"columns": COLUMNS_MIN_HEIGHT, "stacked": STACKED_TOP_MIN, "grid": GRID_TOP_MIN}
 
 
-class GradeSessionView(GroupingMixin, View):
+class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
     name = "grade_session"
     section = "grading"
     title = "Grade with a rubric"
@@ -85,9 +88,12 @@ class GradeSessionView(GroupingMixin, View):
         self.export_btn = button("Export grades…", "primary", self.export)
         self.files_btn = button("", "secondary", self.toggle_files,
                                 "Show or hide the student's downloaded files")
+        self.late_btn = button("", "secondary", self.review_late,
+                               "Late submissions: decide each penalty")
+        self.late_btn.hide()                             # shown when someone is late (G11)
         self.page.addLayout(hbox(button("‹ Change file or rubric", "link",
                                         lambda: self.win.go("grade_setup")), None,
-                                 self.files_btn, self.export_btn))
+                                 self.late_btn, self.files_btn, self.export_btn))
         self.page.addWidget(self._summary_strip())
         self.banner = Banner()
         self.page.addWidget(self.banner)
@@ -99,6 +105,9 @@ class GradeSessionView(GroupingMixin, View):
         self.files = SubmissionsPane()
         self.files.folder_chosen.connect(self._folder_chosen)
         self.files.popout_requested.connect(self.toggle_popout)
+        self.files.viewer.set_media_rate(self.session.settings.media_rate)
+        self.files.viewer.rate_changed.connect(self._rate_chosen)
+        self.files.rules_edited.connect(self._rules_edited)
         self.files_window: FilesWindow | None = None
         split.addWidget(self.files)
         split.addWidget(self._rubric_pane())
@@ -160,6 +169,26 @@ class GradeSessionView(GroupingMixin, View):
         window.closed.disconnect(self.dock_files)
         window.deleteLater()
         self._show_files_pane()
+
+    def _apply_open_rules(self) -> None:
+        """Which file opens first: this assignment's rules, then the default (G9)."""
+        st = self.session.settings
+        own = (st.open_first or {}).get(str(self.s.assignment_id)) if self.s else None
+        self.files.set_rules(rules_from(own), rules_from(st.open_first_default))
+
+    def _rules_edited(self, rules: list) -> None:
+        if self.s is None:
+            return
+        st = self.session.settings
+        if rules:
+            st.open_first[str(self.s.assignment_id)] = [r.to_data() for r in rules]
+        else:
+            st.open_first.pop(str(self.s.assignment_id), None)
+        self.session.save()
+
+    def _rate_chosen(self, rate: float) -> None:
+        self.session.settings.media_rate = rate          # kept for the next recording and run
+        self.session.save()
 
     def toggle_files(self) -> None:
         if self.files_window is not None:
@@ -255,7 +284,7 @@ class GradeSessionView(GroupingMixin, View):
         done = [k for k in s.keys if is_done(s, k)]
         sm = summarize(s.rubric, [(s.name_of(k), result_for(s, k)) for k in done])
         seconds = [s.state(k).active_seconds for k in s.keys if s.state(k).active_seconds]
-        return StripFigures(len(done), len(s.keys), sm, seconds)
+        return StripFigures(len(done), len(s.keys), sm, seconds, time_left(*grading_units(s)))
 
     def refresh_summary(self) -> None:
         if self.s is not None:
@@ -321,6 +350,9 @@ class GradeSessionView(GroupingMixin, View):
         self.group_members = QVBoxLayout()
         self.group_box.body.addLayout(self.group_members)
         lay.addWidget(self.group_box)
+        self.late_card = LateCard(self)                  # a late student's penalty (G11)
+        self.late_card.hide()
+        lay.addWidget(self.late_card)
         self.bars = QVBoxLayout()
         lay.addLayout(self.bars)
         self.errors, self.flags, self.warnings = Banner(), Banner(), Banner()
@@ -410,6 +442,7 @@ class GradeSessionView(GroupingMixin, View):
             s.rubric.title, s.grade_file.name) if x))
         self.head_sub.setVisible(True)
         self._build_rubric()
+        self.open_notes()                            # saved notes for this rubric (G10)
         self.arrange()
         self.key = s.current if s.current in s.keys else (s.keys[0] if s.keys else None)
         self.scope = GROUP
@@ -417,7 +450,10 @@ class GradeSessionView(GroupingMixin, View):
         st = self.session.settings
         root = submissions_folder(st, s.course_id, s.assignment_id)
         self.files.student = (None, "")           # a new session: list its first student
+        self.files.title = s.assignment_title or f"Assignment {s.assignment_id}"
+        self._apply_open_rules()
         self.files.set_root(root, s.assignment_id, s.host or st.base_url)
+        self.open_late()                             # submission times, from the download
         self.refresh_list()
         self.show_student()
 
@@ -442,6 +478,10 @@ class GradeSessionView(GroupingMixin, View):
             self.timekeeper.window_active(True)
         if self.layout_now != self.session.settings.grade_layout:
             self.arrange()                           # changed in Settings
+        if "open_first_default" in changed:
+            self._apply_open_rules()
+            if self.files.index is not None and self.files.student[0] is not None:
+                self.files.open_first()
 
     def stop(self) -> None:
         """Leaving the screen: stop the clock and save now."""
@@ -593,6 +633,8 @@ class GradeSessionView(GroupingMixin, View):
     def done_next(self) -> None:
         if self.s is None or self.key is None:
             return
+        if not self.late_ok_to_finish(self.key):     # a late student needs a decision
+            return
         problems = mark_done(self.s, self.key)
         if problems:
             self.banner.set("error", "Fix these before marking done", "\n".join(problems))
@@ -647,7 +689,8 @@ class GradeSessionView(GroupingMixin, View):
 
     def _set_item(self, item: QListWidgetItem, key: str) -> None:
         score, status = self.status_of(key)
-        item.setText(f"{self.s.name_of(key)}    {score}\n{status}")
+        late = self.late_list_text(key)
+        item.setText(f"{self.s.name_of(key)}    {score}\n{status}" + (f" · {late}" if late else ""))
 
     def refresh_list_row(self, key: str | None) -> None:
         g = self.s.group_of(key) if key else None
@@ -749,6 +792,7 @@ class GradeSessionView(GroupingMixin, View):
                          "for this student; exporting after marking done replaces it.")
         self.warnings.set("info", "", "\n".join(notes)) if notes else self.warnings.set("info")
         self.comment.setPlainText(comment_for(s, key, res))
+        self.refresh_late_card()
 
     def _group_box(self, g) -> None:
         self.group_box.setVisible(g is not None)

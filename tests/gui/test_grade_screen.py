@@ -415,6 +415,23 @@ def test_typing_and_ticking_never_move_the_panes(window, setup, qtbot):
     assert g.strip.shown != before and moves.ys == []
 
 
+def test_the_strip_shows_time_left_at_your_pace(window, setup):
+    """G7: after three are done, the median done student's time times those left."""
+    five = STUDENTS + [("Kim, Jo", 504), ("Lee, Al", 505), ("Moe, Bo", 506)]
+    write_grade_file(window.session.grades_root, students=five)
+    g = start(window, setup)
+    for i, secs in enumerate((240.0, 300.0, 3600.0)):          # one long interruption
+        key = g.s.keys[i]
+        g.s.state(key).active_seconds = secs
+        g.s.state(key).done = True
+    g.refresh_summary()
+    figures = {cap: big for big, cap, _ in overall_figures(g.summary_figures())}
+    assert figures["left at your pace · 2 to go"] == "≈ 10 min"           # 300 s x 2
+    window.session.settings.grade_summary_open = False
+    g.refresh_summary()
+    assert g.strip.line.text().endswith("· ≈ 10 min left")
+
+
 def test_the_lowest_category_is_tagged_only_when_one_fell_short():
     from painter.rubric import CategoryAverage as CA
     full = [CA("A", "Alpha", False, 800, 800), CA("B", "Beta", False, 700, 700)]

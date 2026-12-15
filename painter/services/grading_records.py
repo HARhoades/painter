@@ -71,6 +71,7 @@ def student_record(s: Session, key: str) -> dict:
         "flags": [code for code, _ in res.flags],
         "done_at": g.done_at if g else st.done_at,
         "active_seconds": None if st.active_seconds is None else round(st.active_seconds, 1),
+        "late": st.late or None,                     # the late-penalty decision (G11)
     }
 
 

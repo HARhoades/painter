@@ -6,8 +6,8 @@ from dataclasses import asdict
 import copy
 import sys
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QByteArray, QRect, QSize, Qt, QTimer
+from PySide6.QtGui import QCursor, QGuiApplication, QIcon
 from PySide6.QtWidgets import (
     QApplication, QButtonGroup, QDialog, QHBoxLayout, QMainWindow, QMessageBox, QPushButton,
     QStackedWidget, QToolButton, QVBoxLayout, QWidget,
@@ -25,6 +25,10 @@ TASKS = (("download", "Download submissions", "download_setup", "Downloading…"
          ("grading", "Grade with a rubric", "grade_setup", "Grading…"),
          ("grades", "Post grades", "grades_pick", "Working on grades…"),
          ("quizzes", "Quiz drafts", "quizzes_library", "Working on quizzes…"))
+DEFAULT_SIZE = QSize(1240, 860)            # logical pixels; never more than FIT of the screen
+FIT = 0.9                                  # of the screen's free space, on a first launch
+TITLE_SEEN = QSize(120, 30)                # how much of the title bar must be on a screen
+
 SIDEBAR_WIDE, SIDEBAR_NARROW = 240, 64     # narrow: 40-pixel square buttons, 12 each side
 NAV_ICON = 40
 QWIDGETSIZE_MAX = (1 << 24) - 1
@@ -62,7 +66,7 @@ class MainWindow(QMainWindow):
         self._close_when_done = False
         self.settings_dialog: SettingsDialog | None = None
         self.setWindowTitle("Painter")
-        self.resize(1240, 860)
+        self.resize(DEFAULT_SIZE)                  # place_on_screen() fits it before showing
 
         root = QWidget()
         root.setObjectName("page")
@@ -384,6 +388,55 @@ class MainWindow(QMainWindow):
         elif self.current is not None:
             self.current.settings_closed(changed)
 
+    # ---- where the window opens ----
+    def place_on_screen(self) -> None:
+        """Before showing: where it was when last closed, if that's still on a screen;
+        else at most FIT of the free space (taskbar left out) of the screen the
+        mouse is on, centred. A fixed 1240x860 left to Windows' cascading
+        default position used to run off scaled laptop screens."""
+        saved = self.session.settings.window_geometry
+        if saved and self.restoreGeometry(QByteArray.fromBase64(saved.encode("ascii"))) \
+                and self._title_visible():
+            return
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        free = screen.availableGeometry()
+        size = DEFAULT_SIZE.boundedTo(QSize(int(free.width() * FIT), int(free.height() * FIT)))
+        self.setGeometry(QRect(free.x() + (free.width() - size.width()) // 2,
+                               free.y() + (free.height() - size.height()) // 2,
+                               size.width(), size.height()))
+
+    def _title_visible(self) -> bool:
+        """Enough of the top edge (where the title bar is) on some screen to drag it."""
+        g = self.geometry()
+        top = QRect(g.x(), g.y() - TITLE_SEEN.height(), g.width(), TITLE_SEEN.height() * 2)
+        for screen in QGuiApplication.screens():
+            seen = screen.availableGeometry().intersected(top)
+            if seen.width() >= TITLE_SEEN.width() and seen.height() >= TITLE_SEEN.height():
+                return True
+        return False
+
+    def keep_on_screen(self) -> None:
+        """Once shown (the frame's size is known): pull the whole frame, title bar
+        included, inside its screen's free space, shrinking it if it's bigger."""
+        if self.isMaximized() or self.isFullScreen():
+            return
+        screen = self.screen() or QGuiApplication.primaryScreen()
+        free, frame = screen.availableGeometry(), self.frameGeometry()
+        extra_w, extra_h = frame.width() - self.width(), frame.height() - self.height()
+        w = min(frame.width(), free.width()) - extra_w
+        h = min(frame.height(), free.height()) - extra_h
+        if (w, h) != (self.width(), self.height()):
+            self.resize(max(w, self.minimumWidth()), max(h, self.minimumHeight()))
+            frame = self.frameGeometry()
+        x = min(max(frame.x(), free.x()), free.right() - frame.width() + 1)
+        y = min(max(frame.y(), free.y()), free.bottom() - frame.height() + 1)
+        if (x, y) != (frame.x(), frame.y()):
+            self.move(x, y)
+
+    def _remember_geometry(self) -> None:
+        self.session.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
+        self.session.save()
+
     # ---- closing during a run ----
     def closeEvent(self, ev):
         if self.grade_jobs.running:
@@ -404,6 +457,7 @@ class MainWindow(QMainWindow):
             if self.current is not None and not self.current.unsaved_ok(closing=True):
                 ev.ignore()                     # grade file edits kept; nothing closes
                 return
+            self._remember_geometry()
             ev.accept()
             return
         if self.runner.cancellable:
@@ -419,6 +473,7 @@ class MainWindow(QMainWindow):
             return
         self.runner.cancel()
         self.runner.wait(120)
+        self._remember_geometry()
         ev.accept()
 
 
@@ -428,7 +483,9 @@ def main(argv=None) -> int:
     load_fonts()
     app.setStyleSheet(build_qss())
     win = MainWindow()
+    win.place_on_screen()
     win.show()
+    QTimer.singleShot(0, win.keep_on_screen)     # the frame's size is known once shown
     return app.exec()
 
 

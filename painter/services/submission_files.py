@@ -10,6 +10,7 @@ An archive is unpacked beside itself into a folder named after it (its stem).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import fnmatch
 from pathlib import Path, PurePosixPath
 import re
 import tempfile
@@ -50,6 +51,100 @@ def kind_of(path: Path | str) -> str:
         if ext in exts:
             return kind
     return "other"
+
+
+# ---- which file opens first (G9) ------------------------------------------------------
+WORD = {".doc", ".docx", ".docm", ".dot", ".dotx", ".rtf", ".odt"}
+EXCEL = {".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".ods"}
+POWERPOINT = {".ppt", ".pptx", ".pptm", ".pps", ".ppsx", ".odp"}
+RULE_KINDS = {                                 # kind -> how a rule names it
+    "pdf": "PDF files", "video": "Videos", "audio": "Audio", "image": "Images",
+    "word": "Word documents", "excel": "Excel workbooks", "powerpoint": "PowerPoint files",
+    "text": "Text and code", "table": "CSV and TSV tables",
+}
+
+
+def rule_kind_of(name: str) -> str:
+    """kind_of, with Office split into word, excel and powerpoint."""
+    ext = PurePosixPath(name).suffix.lower()
+    for kind, exts in (("word", WORD), ("excel", EXCEL), ("powerpoint", POWERPOINT)):
+        if ext in exts:
+            return kind
+    return kind_of(name)
+
+
+@dataclass(frozen=True)
+class OpenRule:
+    """Open first a file of this kind, named like this pattern (a glob on the file
+    name, any capitals), or both. A rule with neither matches nothing."""
+    kind: str | None = None
+    pattern: str | None = None
+
+    def matches(self, name: str) -> bool:
+        if not (self.kind or self.pattern):
+            return False
+        if self.kind and rule_kind_of(name) != self.kind:
+            return False
+        return not self.pattern or fnmatch.fnmatchcase(name.lower(), self.pattern.lower())
+
+    def describe(self) -> str:
+        kind = RULE_KINDS.get(self.kind or "", "Files")
+        return f"{kind} named like {self.pattern}" if self.pattern else kind
+
+    def to_data(self) -> dict:
+        return {k: v for k, v in (("kind", self.kind), ("pattern", self.pattern)) if v}
+
+    @classmethod
+    def from_data(cls, data) -> "OpenRule | None":
+        if not isinstance(data, dict):
+            return None
+        kind = data.get("kind") if data.get("kind") in RULE_KINDS else None
+        pattern = str(data.get("pattern") or "").strip() or None
+        return cls(kind, pattern) if kind or pattern else None
+
+
+def rules_from(data) -> list[OpenRule]:
+    """Rules from Settings; anything unreadable is skipped."""
+    rules = [OpenRule.from_data(d) for d in (data if isinstance(data, list) else [])]
+    return [r for r in rules if r is not None]
+
+
+def _openable(nodes: list["Node"], depth: int = 0):
+    """(node, depth) for every file the pane can open: not folders, not an archive
+    that wasn't unpacked (its members are listed under it)."""
+    for n in nodes:
+        if n.is_dir or (n.kind == "zip" and n.member is None):
+            yield from _openable(n.children, depth + 1)
+        else:
+            yield n, depth
+
+
+def pick_first(nodes: list["Node"],
+               rules: list[OpenRule]) -> tuple["Node | None", "OpenRule | None"]:
+    """The file to open first and the rule that chose it, or (None, None) when no rule
+    matches. Rules are tried in order; among the files one rule matches, the one
+    nearest the student's folder, then the largest, then by name."""
+    files = list(_openable(nodes))
+    for rule in rules:
+        hits = [(n, d) for n, d in files if rule.matches(n.name)]
+        if hits:
+            best = min(hits, key=lambda h: (h[1], -(h[0].size or 0), h[0].name.casefold()))
+            return best[0], rule
+    return None, None
+
+
+_WORD = re.compile(r"[A-Za-z]{3,}")
+
+
+def suggest_pattern(name: str, student: str = "") -> str | None:
+    """A name pattern from one student's file that should match the others':
+    'Roe-Rick_502_Final Report.pdf' (student 'Roe, Rick') -> '*report*'. The
+    student's name, numbers and the extension are left out; the last word left
+    is used, as in "Final Report" or "Lab4 Notebook"."""
+    stem = PurePosixPath(name).stem
+    own = {w.casefold() for w in re.findall(r"[A-Za-z]+", student)}
+    words = [w for w in _WORD.findall(stem) if w.casefold() not in own]
+    return f"*{words[-1].casefold()}*" if words else None
 
 
 def may_open_externally(path: Path | str) -> bool:

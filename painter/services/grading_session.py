@@ -45,9 +45,10 @@ class StudentState:
     done: bool = False                               # on their own (a group has its own)
     done_at: str | None = None
     active_seconds: float | None = None              # time in the Grade screen
+    late: dict = field(default_factory=dict)         # G11: the late-penalty decision, if any
 
     def has_work(self) -> bool:
-        return bool(self.done or self.sel or self.individual or self.note.strip()
+        return bool(self.done or self.sel or self.individual or self.note.strip() or self.late
                     or self.own_note.strip()
                     or any(str(a.get("points") or "").strip() or a.get("reason")
                            for a in self.adjustments))
@@ -116,7 +117,7 @@ def _state_data(s: StudentState) -> dict:
                         "adjustments": s.adjustments, "note": s.note, "own_note": s.own_note,
                         "done": s.done, "done_at": s.done_at,
                         "active_seconds": None if s.active_seconds is None
-                        else round(s.active_seconds, 1)})
+                        else round(s.active_seconds, 1), "late": s.late})
 
 
 def session_to_data(s: Session) -> dict:
@@ -143,7 +144,7 @@ def _apply_data(s: Session, data: dict) -> None:
         s.students[key] = StudentState(
             v.get("sel") or {}, v.get("individual") or {}, v.get("adjustments") or [],
             v.get("note") or "", v.get("own_note") or "", bool(v.get("done")),
-            v.get("done_at"), v.get("active_seconds"))
+            v.get("done_at"), v.get("active_seconds"), v.get("late") or {})
     for gid, g in (data.get("groups") or {}).items():
         s.groups[gid] = Group(gid, g.get("name") or gid, list(g.get("members") or []),
                               g.get("sel") or {}, g.get("note") or "", bool(g.get("done")),
@@ -329,6 +330,58 @@ def result_for(s: Session, key: str) -> Result:
     if why:
         res.errors.append(why)
     return res
+
+
+# ---- late penalties (G11) ------------------------------------------------------------
+APPLIED, WAIVED = "applied", "waived"
+
+
+def late_adjustment(st: StudentState) -> dict | None:
+    """The adjustment a late decision added, if it's still there."""
+    return next((a for a in st.adjustments if a.get("late")), None)
+
+
+def late_decision(st: StudentState) -> str | None:
+    """applied, waived, or None (undecided, or its adjustment was removed since)."""
+    d = (st.late or {}).get("decision")
+    if d == APPLIED and late_adjustment(st) is None:
+        return None
+    return d if d in (APPLIED, WAIVED) else None
+
+
+def decide_late(s: Session, key: str, decision: str, points: str, reason: str,
+                basis: dict) -> None:
+    """Record the instructor's decision for one student: Apply puts the penalty in
+    as an adjustment (replacing an earlier late one), No penalty keeps the reason.
+    Either way the facts it was based on are kept, for the record."""
+    st = s.state(key)
+    st.adjustments[:] = [a for a in st.adjustments if not a.get("late")]
+    if decision == APPLIED:
+        st.adjustments.append({"points": points, "reason": reason, "late": True})
+    st.late = {"decision": decision, "points": points if decision == APPLIED else "",
+               "reason": reason, "basis": basis, "decided_at": now_text()}
+
+
+def grading_units(s: Session) -> tuple[list[float], int]:
+    """(the active time of each unit marked done, how many units are left). A unit
+    is graded at once: a student on their own, or a group (its members' time,
+    which the TimeKeeper splits evenly among them, added up)."""
+    done, left, seen = [], 0, set()
+    for key in s.keys:
+        g = s.group_of(key)
+        if g is not None:
+            if g.id in seen:
+                continue
+            seen.add(g.id)
+            secs = sum(s.state(k).active_seconds or 0.0 for k in g.members if k in s.keys)
+            finished = g.done
+        else:
+            secs, finished = s.state(key).active_seconds or 0.0, s.state(key).done
+        if finished:
+            done.append(secs)
+        else:
+            left += 1
+    return done, left
 
 
 def is_done(s: Session, key: str) -> bool:

@@ -6,7 +6,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QButtonGroup, QRadioButton
 
+from painter.gui.open_rules import OpenRulesEditor
 from painter.gui.widgets import Card, FolderPicker, button, hbox, label
+from painter.services.submission_files import rules_from
 
 LAYOUTS = (
     ("columns", "Side by side",
@@ -56,6 +58,16 @@ class RubricPrefs(Card):
             rb.toggled.connect(lambda on, v=value: on and self._save_layout(v))
             self.body.addWidget(rb)
             self.body.addWidget(label(text, "muted", wrap=True))
+        self.body.addWidget(label("<b>Submissions: open first</b>"))
+        self.body.addWidget(label(
+            "Which of a student's files opens first in the Grade screen, for every "
+            "assignment: the first rule that matches one of their files wins (nearest "
+            "their folder, then the largest). An assignment's own rules, set by "
+            "right-clicking a file in the submissions pane, are tried before these.",
+            "muted", wrap=True))
+        self.open_rules = OpenRulesEditor()
+        self.open_rules.changed.connect(self._save_rules)
+        self.body.addWidget(self.open_rules)
 
     def load(self) -> None:
         self.folder.blockSignals(True)
@@ -68,6 +80,7 @@ class RubricPrefs(Card):
         rb.blockSignals(True)
         rb.setChecked(True)
         rb.blockSignals(False)
+        self.open_rules.set_rules(rules_from(self.session.settings.open_first_default))
         self._show_suggestion()
 
     def _show_suggestion(self):
@@ -85,6 +98,11 @@ class RubricPrefs(Card):
         self.session.settings.rubric_library = str(Path(text)) if text else ""
         self.session.save()
         self._show_suggestion()
+
+    def _save_rules(self) -> None:
+        self.session.settings.open_first_default = [r.to_data() for r in
+                                                    self.open_rules.rules()]
+        self.session.save()
 
     def _save_layout(self, value: str) -> None:
         self.session.settings.grade_layout = value

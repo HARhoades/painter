@@ -11,13 +11,16 @@ import zipfile
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QComboBox, QFileDialog, QSplitter, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
+    QComboBox, QDialog, QFileDialog, QMenu, QSplitter, QTreeWidget, QTreeWidgetItem,
+    QTreeWidgetItemIterator, QVBoxLayout, QWidget,
 )
 
 from painter.gui.file_viewers import FileViewer
+from painter.gui.open_rules import OpenRulesDialog
 from painter.gui.widgets import button, hbox, label
 from painter.services.submission_files import (
-    Node, SubmissionIndex, extract_member, index_submissions, other_assignments,
+    RULE_KINDS, Node, OpenRule, SubmissionIndex, extract_member, index_submissions,
+    other_assignments, pick_first, rule_kind_of, suggest_pattern,
 )
 
 ICONS = {"folder": "", "pdf": "PDF", "image": "IMG", "audio": "♪", "video": "▶",
@@ -69,6 +72,7 @@ class SubmissionsPane(QWidget):
     folder_chosen = Signal(str, bool)         # a folder picked; True: it holds this
                                               # assignment's own folder (a course folder)
     popout_requested = Signal()               # to its own window, or back
+    rules_edited = Signal(list)               # this assignment's open-first rules, changed
 
     def __init__(self):
         super().__init__()
@@ -95,8 +99,24 @@ class SubmissionsPane(QWidget):
         self.tree.setHeaderHidden(True)
         self.tree.setColumnCount(2)
         self.tree.itemSelectionChanged.connect(self._picked)
+        self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._tree_menu)
         self.viewer = FileViewer()
-        self.split.addWidget(self.tree)
+        # The list, and under it which file opened first and why (G9).
+        files = QWidget()
+        col = QVBoxLayout(files)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(4)
+        col.addWidget(self.tree, 1)
+        self.first_note = label("", "muted", wrap=True)
+        self.rules_btn = button("Open first…", "link", self.edit_rules,
+                                "Which file opens first for this assignment")
+        col.addWidget(self.first_note)
+        col.addLayout(hbox(self.rules_btn, None))
+        self.title = ""                           # the assignment's, for the rules dialog
+        self.rules: list[OpenRule] = []           # this assignment's
+        self.default_rules: list[OpenRule] = []   # then these
+        self.split.addWidget(files)
         self.split.addWidget(self.viewer)
         self.split.setSizes([150, 500])
         lay.addWidget(self.split, 1)
@@ -199,9 +219,78 @@ class SubmissionsPane(QWidget):
             self.tree.addTopLevelItem(self._item(node))
         self.tree.expandAll()
         self.tree.resizeColumnToContents(0)
-        first = self._first_file(self.tree.invisibleRootItem())
-        if first is not None:
-            self.tree.setCurrentItem(first)
+        self.open_first()
+
+    # ---- which file opens first (G9) ----------------------------------------------
+    def set_rules(self, rules: list[OpenRule], default: list[OpenRule]) -> None:
+        self.rules, self.default_rules = list(rules), list(default)
+
+    def open_first(self) -> None:
+        """Open the file the rules choose (this assignment's, then the default), else
+        the first in the list; say which and why under the list."""
+        nodes = self.index.for_student(self.student[0]).nodes if self.index else []
+        node, rule = pick_first(nodes, self.rules + self.default_rules)
+        item = self._item_for(node) if node is not None else None
+        if item is None:
+            item, rule = self._first_file(self.tree.invisibleRootItem()), None
+        if item is not None:
+            self.tree.setCurrentItem(item)
+        name = item.data(0, Qt.UserRole).name if item is not None else ""
+        self.first_note.setText(f"Opened first: {name} (rule: {rule.describe()})" if rule
+                                else "")
+        self.first_note.setVisible(bool(rule))
+
+    def _item_for(self, node: Node) -> QTreeWidgetItem | None:
+        it = QTreeWidgetItemIterator(self.tree)
+        while it.value() is not None:
+            if it.value().data(0, Qt.UserRole) is node:
+                return it.value()
+            it += 1
+        return None
+
+    def rule_choices(self, node: Node) -> list[OpenRule]:
+        """What "Open files like this first" offers for a file: its type, its name
+        pattern, and both together (as far as each can be told)."""
+        kind = rule_kind_of(node.name)
+        kind = kind if kind in RULE_KINDS else None
+        pattern = suggest_pattern(node.name, self.student[1])
+        out = [OpenRule(kind=kind)] if kind else []
+        if pattern:
+            out.append(OpenRule(pattern=pattern))
+            if kind:
+                out.append(OpenRule(kind=kind, pattern=pattern))
+        return out
+
+    def add_rule(self, rule: OpenRule) -> None:
+        """A rule from the right-click menu: tried first for this assignment."""
+        self.rules = [rule] + [r for r in self.rules if r != rule]
+        self.rules_edited.emit(list(self.rules))
+        self.open_first()
+
+    def _tree_menu(self, pos) -> None:
+        item = self.tree.itemAt(pos)
+        node: Node | None = item.data(0, Qt.UserRole) if item is not None else None
+        if node is None or node.is_dir or (node.kind == "zip" and node.member is None):
+            return
+        menu = QMenu(self)
+        sub = menu.addMenu("Open files like this first")
+        for rule in self.rule_choices(node):
+            sub.addAction(rule.describe()).triggered.connect(
+                lambda _=False, r=rule: self.add_rule(r))
+        menu.addAction("Open first…").triggered.connect(self.edit_rules)
+        menu.popup(self.tree.viewport().mapToGlobal(pos))
+
+    def edit_rules(self) -> None:
+        dlg = OpenRulesDialog(self, self.title or "this assignment", self.rules,
+                              self.default_rules)
+        if self.ask_rules(dlg):
+            self.rules = dlg.editor.rules()
+            self.rules_edited.emit(list(self.rules))
+            self.open_first()
+
+    @staticmethod
+    def ask_rules(dlg: QDialog) -> bool:                # replaced in tests
+        return dlg.exec() == QDialog.Accepted
 
     def _item(self, node: Node) -> QTreeWidgetItem:
         mark = ICONS.get(node.kind, "·")

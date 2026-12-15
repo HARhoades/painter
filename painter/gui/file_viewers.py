@@ -15,13 +15,14 @@ import shutil
 import subprocess
 import sys
 
-from PySide6.QtCore import QEvent, QSize, QUrl, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QSize, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QFontDatabase, QIcon, QImageReader, QPixmap
 from PySide6.QtWidgets import (
-    QLabel, QPlainTextEdit, QScrollArea, QSlider, QStackedWidget, QTableWidget,
-    QTableWidgetItem, QVBoxLayout, QWidget,
+    QLabel, QMenu, QPlainTextEdit, QScrollArea, QSizePolicy, QSlider, QStackedWidget, QStyle,
+    QStyleOptionSlider, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+from painter.config import MEDIA_RATES
 from painter.gui.grade_summary import Elided
 from painter.gui.widgets import button, hbox, label
 from painter.services.submission_files import kind_of, may_open_externally
@@ -162,16 +163,54 @@ class ImageView(QWidget):
 
 
 SKIP_MS = 10_000                    # the back and forward buttons: 10 seconds
+KEY_SKIP_MS = 5_000                 # the arrow keys
+SEEK_EVERY_MS = 120                 # while dragging: at most one seek this often
+RATES = MEDIA_RATES                 # playback speeds offered (painter.config)
 TIME_FROM = 260                     # pixels wide: room for the time beside the bar
+RATE_FROM = 230                     # pixels wide: room for the speed button too
+BAR_LEAST = 40                      # the bar never narrower than this
 ICON_DIR = Path(__file__).resolve().parent / "icons"
+
+
+def rate_text(rate: float) -> str:
+    """1.0 -> '1×', 1.25 -> '1.25×'."""
+    return f"{rate:g}×"
+
+
+class SeekSlider(QSlider):
+    """A progress bar that goes where it's clicked (a plain QSlider steps a page
+    towards the click), and then follows the drag from there."""
+
+    def mousePressEvent(self, ev):                      # noqa: N802 - Qt name
+        if ev.button() == Qt.LeftButton and self.maximum() > self.minimum():
+            opt = QStyleOptionSlider()
+            self.initStyleOption(opt)
+            handle = self.style().subControlRect(QStyle.CC_Slider, opt,
+                                                 QStyle.SC_SliderHandle, self)
+            pos = ev.position().toPoint()
+            if not handle.contains(pos):
+                groove = self.style().subControlRect(QStyle.CC_Slider, opt,
+                                                     QStyle.SC_SliderGroove, self)
+                room = max(groove.width() - handle.width(), 1)
+                x = pos.x() - groove.x() - handle.width() // 2
+                self.setValue(QStyle.sliderValueFromPosition(
+                    self.minimum(), self.maximum(), max(0, min(x, room)), room))
+        super().mousePressEvent(ev)                     # the handle is under it now: a drag
 
 
 class MediaView(QWidget):
     """Audio and video. A file the codecs can't play reports `failed`. Under the
-    picture, one row: back 10 s, play/pause and forward 10 s (small marigold
-    buttons, the bar's height), the progress bar, and the time when there's room
-    (always on the bar's tooltip)."""
+    picture, one row: back 10 s, play/pause, forward 10 s and the speed (small
+    marigold buttons, the bar's height), the progress bar, and the time when
+    there's room (always on the bar's tooltip). With the player focused, space
+    plays or pauses and ←/→ go back or forward 5 s.
+
+    Dragging the bar pauses playback, seeks at most every SEEK_EVERY_MS (the
+    latest position wins) and exactly where it's let go, then plays on if it
+    was playing; the player's own position updates don't move the handle
+    meanwhile. Seeking on every mouse move queued up seeks behind the pointer."""
     failed = Signal(str)
+    rate_changed = Signal(float)
 
     def __init__(self):
         super().__init__()
@@ -190,10 +229,18 @@ class MediaView(QWidget):
         self.player, self.audio = QMediaPlayer(self), QAudioOutput(self)
         self.player.setAudioOutput(self.audio)
         self.player.setVideoOutput(self.video)
-        self.slider = QSlider(Qt.Horizontal)
+        self.slider = SeekSlider(Qt.Horizontal)
         self.slider.setObjectName("mediabar")         # marigold as it fills (style.py)
         self.slider.setAccessibleName("Position in the recording")
-        self.slider.sliderMoved.connect(self.player.setPosition)
+        self.slider.sliderPressed.connect(self._drag_start)
+        self.slider.sliderMoved.connect(self._drag_to)
+        self.slider.sliderReleased.connect(self._drag_end)
+        self.seek_timer = QTimer(self)
+        self.seek_timer.setSingleShot(True)
+        self.seek_timer.setInterval(SEEK_EVERY_MS)
+        self.seek_timer.timeout.connect(self._seek_pending)
+        self._pending: int | None = None
+        self._resume = False
         self.time = label("", "muted")
         self.time.setMinimumWidth(1)                  # hidden, not squeezing, when narrow
         self.back_btn = button("−10", "media", lambda: self.skip(-SKIP_MS), "Back 10 seconds")
@@ -202,9 +249,23 @@ class MediaView(QWidget):
         self.fwd_btn = button("+10", "media", lambda: self.skip(SKIP_MS), "Forward 10 seconds")
         self.back_btn.setAccessibleName("Back 10 seconds")
         self.fwd_btn.setAccessibleName("Forward 10 seconds")
+        self.rate_btn = button("1×", "media", self._rate_menu, "Playback speed")
+        self.rate_btn.setAccessibleName("Playback speed")
+        # As wide as its widest label, so choosing a speed never re-lays the row out.
+        widest = max(self.rate_btn.fontMetrics().horizontalAdvance(rate_text(r)) for r in RATES)
+        self.rate_btn.setFixedWidth(widest + 12)
+        self.rate_btn.hide()                          # shown by width (resizeEvent)
+        self.slider.setMinimumWidth(BAR_LEAST)
+        self.rate = 1.0
         self._show_playing(False)
-        lay.addLayout(hbox(self.back_btn, self.play_btn, self.fwd_btn, self.slider, self.time,
-                           spacing=6))
+        # The keys belong to the player, not to whichever button was clicked last.
+        self.setFocusPolicy(Qt.StrongFocus)
+        for w in (self.back_btn, self.play_btn, self.fwd_btn, self.rate_btn, self.slider):
+            w.setFocusPolicy(Qt.NoFocus)
+        for b in (self.back_btn, self.play_btn, self.fwd_btn, self.rate_btn):
+            b.setSizePolicy(QSizePolicy.Fixed, QSizePolicy.Fixed)   # the bar gives way, not them
+        lay.addLayout(hbox(self.back_btn, self.play_btn, self.fwd_btn, self.rate_btn,
+                           self.slider, self.time, spacing=4))
         self.player.durationChanged.connect(lambda d: self.slider.setRange(0, d))
         self.player.positionChanged.connect(self._moved)
         self.player.errorOccurred.connect(lambda _e, text: self.failed.emit(text or "error"))
@@ -213,6 +274,76 @@ class MediaView(QWidget):
     def load(self, path: Path, video: bool) -> None:
         self.video.setVisible(video)
         self.player.setSource(QUrl.fromLocalFile(str(path)))
+        self.player.setPlaybackRate(self.rate)
+
+    # ---- speed ----
+    def set_rate(self, rate: float) -> None:
+        """Play at rate (one of RATES), keeping voices at their pitch where Qt can."""
+        self.rate = rate if rate in RATES else 1.0
+        self.rate_btn.setText(rate_text(self.rate))
+        self.rate_btn.setToolTip(f"Playback speed: {rate_text(self.rate)}")
+        try:
+            from PySide6.QtMultimedia import QMediaPlayer
+            if self.player.pitchCompensationAvailability() != \
+                    QMediaPlayer.PitchCompensationAvailability.Unavailable:
+                self.player.setPitchCompensation(True)
+        except AttributeError:                           # Qt before 6.10
+            pass
+        self.player.setPlaybackRate(self.rate)
+
+    def _rate_menu(self) -> None:
+        self.speed_menu().popup(self.rate_btn.mapToGlobal(QPoint(0, self.rate_btn.height())))
+
+    def speed_menu(self) -> QMenu:
+        menu = QMenu(self)
+        for r in RATES:
+            act = menu.addAction(rate_text(r))
+            act.setCheckable(True)
+            act.setChecked(r == self.rate)
+            act.triggered.connect(lambda _=False, r=r: self.choose_rate(r))
+        return menu
+
+    def choose_rate(self, rate: float) -> None:
+        self.set_rate(rate)
+        self.rate_changed.emit(self.rate)
+
+    # ---- dragging the bar ----
+    def _playing(self) -> bool:
+        from PySide6.QtMultimedia import QMediaPlayer
+        return self.player.playbackState() == QMediaPlayer.PlayingState
+
+    def _drag_start(self) -> None:
+        self._resume = self._playing()
+        if self._resume:
+            self.player.pause()
+        self._drag_to(self.slider.value())
+
+    def _drag_to(self, ms: int) -> None:
+        self._pending = ms
+        self._show_time(ms)
+        if not self.seek_timer.isActive():
+            self.seek_timer.start()
+
+    def _seek_pending(self) -> None:
+        if self._pending is not None:
+            self.player.setPosition(self._pending)
+            self._pending = None
+
+    def _drag_end(self) -> None:
+        self.seek_timer.stop()
+        self._pending = None
+        self.player.setPosition(self.slider.value())
+        if self._resume:
+            self.player.play()
+        self._resume = False
+
+    def keyPressEvent(self, ev):                         # noqa: N802 - Qt name
+        if ev.key() == Qt.Key_Space:
+            self.toggle_play()
+        elif ev.key() in (Qt.Key_Left, Qt.Key_Right):
+            self.skip(KEY_SKIP_MS if ev.key() == Qt.Key_Right else -KEY_SKIP_MS)
+        else:
+            super().keyPressEvent(ev)
 
     def stop(self) -> None:
         self.player.stop()
@@ -221,6 +352,7 @@ class MediaView(QWidget):
     def eventFilter(self, obj, ev):                     # noqa: N802 - Qt name
         if ev.type() == QEvent.MouseButtonRelease and ev.button() == Qt.LeftButton \
                 and obj.rect().contains(ev.position().toPoint()):
+            self.setFocus(Qt.MouseFocusReason)           # then the keys work too
             self.toggle_play()
             return True
         if ev.type() in (QEvent.MouseButtonPress, QEvent.MouseButtonDblClick) \
@@ -253,14 +385,22 @@ class MediaView(QWidget):
         self.play_btn.setAccessibleName(what)
 
     def resizeEvent(self, ev):                          # noqa: N802 - Qt name
+        """In a narrow pane the time (then on the bar's tooltip) and the speed button
+        (the speed still applies) give way, so the bar stays wide enough to drag."""
         super().resizeEvent(ev)
         self.time.setVisible(ev.size().width() >= TIME_FROM)
+        self.rate_btn.setVisible(ev.size().width() >= RATE_FROM)
 
     def _moved(self, ms: int) -> None:
+        if self.slider.isSliderDown():
+            return                                       # the drag decides where it is
         self.slider.setValue(ms)
+        self._show_time(ms)
+
+    def _show_time(self, ms: int) -> None:
+        end = self.player.duration()
         self.time.setText(f"{ms // 60000}:{ms // 1000 % 60:02d} / "
-                          f"{self.player.duration() // 60000}:"
-                          f"{self.player.duration() // 1000 % 60:02d}")
+                          f"{end // 60000}:{end // 1000 % 60:02d}")
         self.slider.setToolTip(self.time.text())
 
 
@@ -286,6 +426,7 @@ def has_multimedia() -> bool:
 
 class FileViewer(QWidget):
     """A file's name and actions above whichever view fits it."""
+    rate_changed = Signal(float)               # a playback speed chosen in the player
 
     def __init__(self):
         super().__init__()
@@ -319,6 +460,7 @@ class FileViewer(QWidget):
         for w in (self.message, self.text, self.table, self.image):
             self.stack.addWidget(w)
         self.pdf, self.media = None, None
+        self.media_rate = 1.0                      # every recording plays at this speed
         self.path: Path | None = None
         self.show_message("Choose a file to see it here.")
 
@@ -404,10 +546,21 @@ class FileViewer(QWidget):
         if self.media is None:
             self.media = MediaView()
             self.media.failed.connect(self._media_failed)
+            self.media.rate_changed.connect(self._rate_chosen)
+            self.media.set_rate(self.media_rate)
             self.stack.addWidget(self.media)
         self.media.load(self.path, video)
         self.stack.setCurrentWidget(self.media)
         return "media"
+
+    def set_media_rate(self, rate: float) -> None:
+        self.media_rate = rate if rate in RATES else 1.0
+        if self.media is not None:
+            self.media.set_rate(self.media_rate)
+
+    def _rate_chosen(self, rate: float) -> None:
+        self.media_rate = rate
+        self.rate_changed.emit(rate)
 
     def _media_failed(self, why: str) -> None:
         self._say(f"Painter can't play this file ({why}). Use Open in default app.")
