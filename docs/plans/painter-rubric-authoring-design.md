@@ -1,8 +1,8 @@
 # Painter rubric authoring: design
 
-Status (12 Dec 2026): **design draft, for review before R1 starts.** Fills in `painter-rubric-authoring-plan.md` (the what, the decisions of 10 Dec, phases R1-R4). This doc covers three things: the **structure** of a rubric as the editor sees it, the **interface**, and **how it is built** (modules, data flow, tests). Items marked **(to confirm)** are new decisions that need a yes or no; they are listed together at the end.
+Status (14 Dec 2026): **R1a built** (a patch on `master` at `392b036`, not yet committed; what changed from this design is in 5.3). Next: R1b. Reviewed 14 Dec; every decision recorded in section 5; code checks done against `master` at `392b036`. Fills in `painter-rubric-authoring-plan.md` (the what and the decisions; phases R1a, R1b, R2-R4). This doc covers the **structure** of a rubric as the editor sees it, the **interface**, and **how it is built** (modules, data flow, tests). Checked against the plan on 14 Dec.
 
-Written after reading the engine (`painter/rubric/`), `storage/rubricfile.py`, the quiz editor (`gui/views/quiz_editor.py`, `quiz_card.py`, `quiz_fields.py`, `quiz_picker.History`), the Grade screen widgets and `services/grading_actions.Editor`, and the five golden rubrics.
+Written after reading the engine (`painter/rubric/`), `storage/rubricfile.py`, the quiz editor (`gui/views/quiz_editor.py`, `quiz_card.py`, `quiz_fields.py`, `quiz_picker.History`), the Grade screen widgets and `services/grading_actions.Editor`, and the five golden rubrics. Updated for G10 (saved notes, `_notes/<rubric id>.json`) and G11 (`painter/rubric/late.py`), and after reading `comment.py`, `score.py`, `load.rubric_hash`, `grading_session.py`, `grading_rebuild.py`, `grading_store.py`, `notebank.py`, `tabular.py` and `grade_setup.py` on 14 Dec.
 
 ---
 
@@ -12,7 +12,7 @@ Written after reading the engine (`painter/rubric/`), `storage/rubricfile.py`, t
 
 ```
 Rubric  (id, title, total_points, deduction_rules, notes, derived_from, tests)
-└─ Category  A, B, C…  (name, scoring: capped | off_the_top, cap, tags, objective)
+└─ Category  A, B, C…  (name, scoring: capped | off_the_top, cap, tags, objective, retired)
    ├─ Subcategory  (id, name, cap | shares the category's cap)
    ├─ Code  A1, A2…  (name, sub?, deduction, covers, flags, text, tags, objective, aliases)
    ├─ Exclusive groups   [[A1, A2], [A3, A4, A5]]
@@ -23,19 +23,19 @@ Three kinds of thing live under a category: the subcategories (headings with opt
 
 ### 1.2 Fields: what the editor shows and checks
 
-Points are typed as numbers with at most two decimals and kept in hundredths by the engine; the editor never lets a non-number into the document (see 3.3 for why).
+Points are typed as numbers with at most two decimals and kept in hundredths by the engine; the editor never lets a non-number into the document (3.3).
 
 **Rubric**
 
 | Field | Editor | Default for a new rubric | Checks (E error, W warning) |
 |---|---|---|---|
-| `id` | Shown read-only under the title; editable only while the rubric is unused **(to confirm)** | Suggested from the New dialog: `COURSE-TERM-slug`, e.g. `SI105-AY27-1-create-an-application` | E: empty. W: another file in the rubric folder has the same id (sessions and records are keyed by it) |
+| `id` | Shown read-only under the title; editable while the rubric is unused, locked once in use (1.5). The editor accepts only letters, digits, `.`, `_` and `-` | Suggested from the New dialog: `COURSE-TERM-slug`, e.g. `SI105-AY27-1-create-an-application` | E: empty. W: other characters, or longer than 60 (sessions and saved notes name their files from a cleaned-up id, `slug(id, 60)` and `notes_path`, so two ids could land on the same file). W (overridable): another file in the rubric folder has the same id and a different hash |
 | `title` | Text | From the New dialog | W: empty |
 | `total_points` | Number, with "Categories add up to 92 of 100" beside it until they match | 100 | E: caps don't add up (engine) |
 | `deduction_rules.minimum`, `.increment` | Two numbers under "Instructor-entered points" | 0.25 / 0.25 | E: ≤ 0 (engine). W: instructor codes exist and the rules are empty |
 | `notes` | List of short paragraphs | none | — |
-| `derived_from` | Read-only line: "Copied from *AI105 Digital Footprint* (AY26-2)", with the hash on hover | Set by Duplicate | — |
-| `tests` | Try-it panel only (section 2.5) | none | W: a saved case's totals no longer match |
+| `derived_from` | Read-only line: "Copied from *AI105 Digital Footprint* on 2026-12-14", with the hash on hover | Set by Duplicate | W: `id` or `hash` missing |
+| `tests` | Try-it panel only (2.5) | none | Warnings only (1.3) |
 
 **Category**
 
@@ -46,6 +46,7 @@ Points are typed as numbers with at most two decimals and kept in hundredths by 
 | `scoring` | Two-way switch: **Within its value** / **Off the top** | Within its value | E: off-the-top with a cap or subcategories (engine). The switch refuses to go off-the-top while either exists and says why |
 | `cap` | Number (hidden for off-the-top) | 10 | E: ≤ 0 (engine) |
 | `tags`, `objective` | Under a folded "For reports" | none | — |
+| `retired` | Read-only line "Retired: A7, A9" | none | E: a retired id is still a live code. W: another category's letter; listed twice |
 
 **Subcategory**
 
@@ -59,18 +60,19 @@ Points are typed as numbers with at most two decimals and kept in hundredths by 
 
 | Field | Editor | Default | Checks |
 |---|---|---|---|
-| `code` | Badge, not typed (2.4: "Codes are never renumbered") | Next free in the category | E: duplicate (engine) |
+| `code` | Badge, not typed (2.4) | Next free in the category, skipping `retired` and `aliases` | E: duplicate (engine) |
 | `name` | Text | empty | W: empty; W: same name as another code in the rubric |
 | `sub` | Drop-down of the category's subcategories plus "None (straight in the category)"; hidden when the category has none | The subcategory selected in the outline | E: unknown subcategory (engine) |
 | `deduction.kind` | Three-way switch: **Fixed** / **Per occurrence** / **Instructor enters points** | Fixed | — |
 | Fixed: `points` | Number | 1 | E: ≤ 0. W: more than its cap |
-| Per: `points`, `max_count`, `max_points` | Number; two optional numbers "At most __ times", "At most __ points" | 1, none, none | W: `max_points` less than one deduction; W: `max_count` × points never reaches `max_points` (the limit is unreachable); W: one occurrence exceeds its cap |
+| Per: `points`, `max_count`, `max_points` | Number; two optional numbers "At most __ times", "At most __ points" | 1, none, none | W: `max_points` less than one deduction; W: `max_count` × points never reaches `max_points`; W: one occurrence exceeds its cap |
 | Instructor: `min`, `max`, `default`, `comment_required` | Three optional numbers; tick "A note is required" (on) | none, none, none, on | E: min > max, default outside (engine). W: `max` above the code's cap |
-| `covers` | Chips; typing `B2-B10` previews the codes it expands to | none | E: unknown or other-category code (engine). W: cycle (A covers B covers A); W: covers a code in its own exclusive group |
+| `covers` | Chips; typing `B2-B10` previews the codes it expands to | none | E: unknown or other-category code (engine). W: cycle; W: covers a code in its own exclusive group |
 | `zeroes_category`, `review_flag` | Two ticks under "When chosen" | off | E: zeroes an off-the-top category (engine) |
 | `desc`, `example`, `note` | Three plain multi-line fields; `note` labelled "Note for graders" | empty | W: no `desc` |
 | `aliases` | Read-only list "Formerly: A7" with a remove (×) | none | E: clash with a code (engine) |
 | `tags`, `objective` | Under "For reports" | none | — |
+| Saved notes (G10, not in the rubric file) | Read-only list under the form for instructor codes, "Manage…" as in the Grade screen | — | — |
 
 A one-line **summary** under every code's form and in its outline row says what the deduction does, in the words the Grade screen uses: "−1.50 each, at most 3 times (−4.50)"; "instructor enters 0.25-4.00, note required"; "zeroes the category".
 
@@ -81,16 +83,53 @@ A one-line **summary** under every code's form and in its outline row says what 
 | Exclusive group | A row of code chips; "＋ Group" opens a checklist of the category's codes | E: unknown or other-category code (engine). W: fewer than two codes (engine) |
 | Shared limit | Code chips, "At most __ in total", a note | E: max < 1 (engine). W: fewer than two codes (engine) |
 
-### 1.3 New in R1, precisely
+### 1.3 New in R1a: the engine's model
 
-| Key | Where | Shape |
-|---|---|---|
-| `derived_from` | Rubric | `{"id": "...", "title": "...", "hash": "sha256…"}` |
-| `tests` | Rubric | list of cases (below) |
-| `retired` **(to confirm)** | Category | `["A7", "A9"]`: codes deleted from this rubric, never handed out again. Today nothing in the file remembers a deleted code, so "a deleted code's id isn't reused" needs this |
-| `tags`, `objective` | Category | as on codes |
+**Types.** Additions to `painter/rubric/model.py`, in its style: plain `@dataclass`, lists, points in hundredths (`_c`), unknown keys in `extra`. Today `Category` has no `tags`/`objective` (they sit in `extra`); `Code` has them.
 
-A test case, stored in the same shape the engine already scores (a session's `sel` and `adjustments`):
+```python
+@dataclass
+class DerivedFrom:
+    id: str                 # source rubric's id
+    title: str              # its title when copied (for display; the id is the key)
+    hash: str               # its rubric_hash when copied
+    copied_on: str = ""     # ISO date, set by Duplicate
+    renumbered: dict[str, str] = field(default_factory=dict)  # old -> new code, if gaps
+                                                              # were closed after copying (2.4)
+
+@dataclass
+class Expect:
+    total_c: int
+    categories_c: dict[str, int] = field(default_factory=dict)   # every category
+
+@dataclass
+class RubricCase:                         # not "TestCase": pytest would try to collect it
+    name: str
+    sel: dict = field(default_factory=dict)            # as a session's sel / score() takes
+    adjustments: list[dict] = field(default_factory=list)  # {"points", "reason"}, as sessions
+    expect: Expect | None = None          # None: shown, but can't be checked
+
+# Rubric   + derived_from: DerivedFrom | None = None
+#          + tests: list[RubricCase] = field(default_factory=list)
+# Category + tags: list[str] = field(default_factory=list)
+#          + objective: str = ""
+#          + retired: list[str] = field(default_factory=list)
+# Code, SubCategory: no new fields
+# As built, DerivedFrom and RubricCase also keep an `extra` dict (unknown keys, written back).
+```
+
+**In the file, defaults and checks**
+
+| Field | In the file | Default (left out of the file) | Checks |
+|---|---|---|---|
+| `derived_from` | `{"id", "title", "hash", "copied_on", "renumbered"}` (`renumbered` left out when empty) | absent | W: `id` or `hash` missing |
+| `tests[]` | `{"name", "sel", "adjustments", "expect": {"total", "categories"}}`, points as decimals | absent | Warnings only, each naming the case: empty or duplicate name; unknown or retired code in `sel`; a value of the wrong shape for the code's kind (a count on a fixed code, `true` on an instructor code); an adjustment with no reason; no `expect.total` (can't be checked) |
+| Category `tags` | list of strings | absent | Anything not a string dropped, with a warning |
+| Category `objective` | string | absent | — |
+| Category `retired` | list of code ids | absent | E: still a live code anywhere in the rubric. W: another category's letter; listed twice. Matching an `alias` is expected (a moved code is retired in its old category and aliased in its new one) |
+| Rubric `id` (new checks) | — | — | W: characters other than letters, digits, `.`, `_`, `-`; W: longer than 60 (1.2) |
+
+A test case:
 
 ```json
 {
@@ -101,20 +140,65 @@ A test case, stored in the same shape the engine already scores (a session's `se
 }
 ```
 
-`expect.total` is required; `expect.categories` is filled for every category when the case is saved, so a change inside one category is reported by name. The comment text isn't stored: it's shown in Try it, and the parity tests already lock its format.
+The comment text isn't stored: it's shown in Try it, and the parity tests already lock its format.
+
+**One firm rule:** nothing in `tests`, `derived_from`, `tags`, `objective` or `retired` can stop grading, except a retired id that clashes with a live code. A broken test case is a warning on the case; it never turns the rubric into a Draft.
+
+**Out of `extra`.** Today these keys load into `extra` and are written back unchanged. R1a reads them as fields and removes them from `extra`, so a key is never held twice. A hand-written `tests` key loads as real cases; a case that can't be read stays in `extra` with a warning. Browser grader files have none of these keys and convert to the defaults; `codeMapping` still maps to `aliases`.
+
+**Writing (`rubric_to_data`).**
+- Defaults are left out: empty `tags`, `objective`, `retired`, no `derived_from`, no `tests`. Every existing golden rubric stays byte-identical after R1a (today all seven goldens round-trip exactly, harness of 14 Dec).
+- Key order. Rubric: `schema, id, title, total_points, deduction_rules, notes, derived_from, categories, tests` (tests last, so their diffs sit below the scoring content). Category: `id, name, scoring, cap, tags, objective, subcategories, exclusive, limits, codes, retired`. Code: unchanged.
+- Points: hundredths inside, written as the shortest decimal (`1.5`, `2`, `0.25`), in `expect` and case adjustments too.
 
 ### 1.4 What the editor computes but doesn't store
 
-Shown live, never written: the sum of category caps against `total_points`; each category's sum of subcategory caps against its cap; per-code "largest it can take" (min of its own maximum and its cap); code counts; the hash (the version).
+Shown live, never written: the sum of category caps against `total_points`; each category's sum of subcategory caps against its cap; per-code "largest it can take" (min of its own maximum and its cap); code counts; the version (hash).
 
 ### 1.5 Lifecycle
 
-| State | How it's known | What changes in the editor |
+Shown on two axes, because a rubric in use can still gain errors.
+
+| Axis | State | How it's known | Effect |
+|---|---|---|---|
+| Problems | **Draft** | Has errors | Saves fine; badge "Can't grade with yet: 3 problems"; not offered in Grade setup (as today); saved cases not run ("rubric has errors") |
+| | **Ready** | No errors | Offered in Grade setup |
+| Use | **Unused** | Nothing uses it | Everything editable, including `id`, Renumber and Move to category |
+| | **In use (pinned)** | An assignment's choice (`rubric_choices`) is this file, or a session or record names its id | Banner listing where it's used. `id` locked; Renumber and Move to category refused; deleting a code retires it and removes it from groups, limits and `covers`. Other edits are fine: sessions keep their copy and offer "Use the new rubric?" when the version changed |
+
+Also shown, locking nothing: **Copied** (another rubric's `derived_from` names it: "Copied to *… AY27-2*").
+
+`rubric_choices` (and `last_grading`) store the rubric's **file path**, not its id, and Grade setup writes the choice when you press Start, not when you only pick (`grade_setup.py`). So a pin by choice is matched by path; sessions and records are matched by id.
+
+**Releasing a pin (decided).** A pin that comes only from choices ends by itself: when an assignment's choice moves to another rubric, the replaced rubric is unpinned if no other assignment chooses it and no session or record names its id. Nothing extra is stored; usage is worked out from choices, sessions and records each time (`rubric_usage`).
+
+### 1.6 The version (`rubric_hash`)
+
+**Today** (`load.rubric_hash`): SHA-256 of the whole `rubric_to_data` output, so any edit (a description, the title, a test case, a tag) is a new version. Confirmed on all seven golden rubrics on 14 Dec.
+
+**From R1a** it hashes a canonical copy holding only what scoring and comments read (decision 4 of 14 Dec). Read from `score.py` and `comment.py` at `392b036`:
+
+| In the version | Why | Not in the version |
 |---|---|---|
-| **Draft** | Has errors | Saves fine; badge "Can't grade with yet: 3 problems"; not offered in Grade setup (as today) |
-| **Ready** | No errors, not used | Everything editable, including `id` and Renumber |
-| **In use** | A session, a record or `rubric_choices` names its id | Banner listing where it's used. `id` locked; Renumber refused; deleting a code retires it; moving a code between categories refused (2.4). Other edits are fine: sessions keep their copy and offer "Use the new rubric?" |
-| **Copied** | Another rubric's `derived_from` names it | Shown in the library ("Copied to *… AY27-2*"); nothing locked |
+| `minimum`, `increment` | score checks instructor points against them | `title`, `notes` |
+| `total_points` | decides whether the rubric can be graded with | `tests`, `derived_from`, `retired` |
+| Categories: `id`, `name`, `scoring`, `cap` | category lines in the comment ("… deductions capped at", "category score set to 0") | `tags`, `objective` (categories and codes) |
+| Categories: `exclusive`, `limits` (`codes`, `max`) | selection rules | limit `note` |
+| Subcategories: `id`, `name`, `cap` | "*name* deductions capped at …" | `desc`, `example`, `note` |
+| Codes: `code`, `name`, category, `sub`, `deduction` (all of it) | code lines and points | `extra` at every level |
+| Codes: `covers` (expanded), `zeroes_category`, `review_flag` | scoring and flags | |
+| Codes: `aliases` | `parse_comment` reads former codes (`Rubric.resolve`) | |
+| Rubric `id` | sessions, records and notes are keyed by it | |
+
+`ENGINE_VERSION` stays 1: no scoring or comment rule changes.
+
+**Where hashes are compared** (14 Dec): `open_session` (the rubric file against the session's copy, for "Use the new rubric?"), `grading_rebuild._from_record` (a record's stored hash against the session's), and `_records/_rubrics/<hash>.json` (record snapshots, named by hash).
+
+**Moving over (decided).** No prefix and no index are needed:
+- Sessions already re-hash their stored copy when read (`_saved_session` calls `rubric_hash(check.rubric)`), so they follow the new function by themselves.
+- Rebuild compared the record's stored hash string. R1a (built) changed it to load the record's snapshot (`_records/_rubrics/<stored hash>.json`, found by the old name as today) and compare `rubric_hash` of that copy, falling back to the stored string when the snapshot is missing. New records are written with the new hash and snapshot name.
+- Old snapshot files keep their old names; two old versions that differ only in description text become the same version, which is harmless.
+- Test: a session and a record written before R1a still match after it.
 
 ---
 
@@ -122,7 +206,7 @@ Shown live, never written: the sum of category caps against `total_points`; each
 
 ### 2.1 Where it sits
 
-- A sidebar task **Rubrics**, offline (`needs_canvas = False`), between **Make grade files** and **Grade with a rubric** (you write the rubric before you grade with it) **(to confirm)**; a button for it on the home screen with the others.
+- A sidebar task **Rubrics**, offline (`needs_canvas = False`), between **Make grade files** and **Grade with a rubric**; a button for it on the home screen with the others.
 - From **Grade setup**: "Edit" beside the chosen rubric. From the **Grade screen**: "Edit rubric…" in its menu; on return, the existing "Use the new rubric?" prompt does the rest.
 - If no rubric folder is set, the library shows the Settings › Rubrics folder picker inline, with the suggested `Rubrics` folder beside the quiz library.
 
@@ -142,10 +226,12 @@ Shown live, never written: the sum of category caps against `total_points`; each
 └────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- One row per `.json` file in the folder (not `_deleted/`). A file that isn't a rubric is listed greyed out with the reason, never hidden.
-- Double-click or Open goes to the editor. Rename changes the title and the file name, not the `id`.
-- **Duplicate…** asks for the new title and suggests the id with the term bumped (`AY27-1` → `AY27-2`); sets `derived_from`; copies `tests`; drops `aliases` and `retired` (a new rubric has no history) **(to confirm)**.
-- **Delete** moves the file to `_deleted/` with a time stamp in its name; the confirmation says so and, if the rubric is in use, says that too.
+- One row per `.json` file at the top of the folder (not `_deleted/`, not `_notes/`). A file that isn't a rubric is listed greyed out with the reason, never hidden.
+- Usage ("Used for", "In use") is scanned once when the library opens and refreshed after a save or on Refresh.
+- Two files with the same `id`: same hash → "Same rubric as *…*"; different hashes → a warning on both rows. Grade setup shows the same warning when one is chosen, with **Use it anyway**. The warning says what sharing an id means: sessions are named by assignment, section and rubric id (`session_path`), and saved notes by rubric id, so the two rubrics share the session for the same assignment and section, and share saved notes.
+- Double-click or Open goes to the editor. **Rename** changes the title and the file name, not the `id`; because choices store the file path, Rename also updates every `rubric_choices` entry and `last_grading` that names the old path. (Today Grade setup silently skips a choice whose file is gone.)
+- **Duplicate…** asks for the new title and suggests the id with the term bumped (`AY27-1` → `AY27-2`); sets `derived_from` (id, title, hash, `copied_on` = today); copies `tests` and `retired`; drops `aliases`; copies `_notes/<old id>.json` to the new id.
+- **Delete** moves the file to `_deleted/` with a time stamp in its name; the confirmation says so and, if the rubric is in use, says that too. Choices that named it are left as they are (Grade setup then asks for a rubric, as today). Its saved notes stay where they are.
 
 **New rubric dialog**
 
@@ -156,7 +242,7 @@ Total points    [ 50 ]
 Start from      (•) Blank: deduction codes in capped categories
                 ( ) Blank: instructor-scored categories (like Create an Application)
                 ( ) A copy of… [ choose a rubric ▾ ]
-                ( ) A spreadsheet… (R4)
+                ( ) A workbook… (R4)
                                                      [Cancel] [Create]
 ```
 
@@ -167,9 +253,9 @@ The two blank shapes come from the five rubrics in use: code-based (Footprint, P
 Three panes in a splitter, styled like the Grade screen's (2 px divider in a 14 px gap).
 
 ```
-┌ ← Rubrics   SI105 Strategic Proposal   ● Ready · v3f9a…   [↶][↷] [Try it ▸] [Save] ┐
-│ ⚠ Used by 2 grading sessions and 1 record. Grades already given don't change.    │
-│   Sessions will offer the new version. [Show where]  [Duplicate instead]         │
+┌ ← Rubrics   SI105 Strategic Proposal   ● Ready · In use · v3f9a…  [↶][↷] [Try it ▸] [Save] ┐
+│ ⚠ Chosen for 1 assignment; used by 2 grading sessions and 1 record. Grades already │
+│   given don't change. Sessions will offer the new version. [Show where] [Duplicate instead] │
 │ Total 75 · categories add up to 75 ✓ · instructor points: min 0.25, step 0.25    │
 ├──────────────────────────────┬────────────────────────────────┬───────────────────┤
 │ OUTLINE            [filter]  │  Code B4                       │ TRY IT            │
@@ -194,32 +280,34 @@ Three panes in a splitter, styled like the Grade screen's (2 px divider in a 14 
 **Outline (left).**
 - A tree: Rubric settings, then categories → subcategories → codes; codes straight in a category sit after its subcategories, under a quiet "In the category" label.
 - Each row shows the id, name and points (or kind: "instr.", "off top"). Category rows add "subcaps 12 of 15". A red dot marks errors, an amber triangle warnings.
-- Drag to reorder:
+- Reorder by drag or by keyboard:
   - codes within a category, including onto another subcategory (which changes `sub`);
   - subcategories within their category;
   - categories among themselves (their letters stay).
-- Moving a code to **another category** is not a drag. It's "Move to category…", which gives the code the next id there and keeps the old one in `aliases`, and is refused while the rubric is in use **(to confirm)**.
-- Filter box: by code, name or text. `Alt+↑/↓` moves the selection, `Delete` deletes it (with undo).
+- Keys: `Alt+↑/↓` moves the selection; `Alt+Shift+↑/↓` moves the selected item one place (across a subcategory boundary it changes `sub`, as a drag does); `Delete` deletes it (with undo). Every move is one undo step.
+- Moving a code to **another category** is not a drag: "Move to category…" gives the code the next id there, keeps the old id in its `aliases` and retires it in the source category. Refused while the rubric is in use.
+- Filter box: by code, name or text.
 
-**Form (middle).** The selected item's form (tables in 1.2). Only the fields that apply are shown. Problems appear under the field they're about, as in the quiz editor. The category form has a **Rules** section with the exclusive groups and limits. The rubric settings form has the title, id, total, deduction rules, notes and `derived_from`.
+**Form (middle).** The selected item's form (tables in 1.2). Only the fields that apply are shown. Problems appear under the field they're about, as in the quiz editor. The category form has a **Rules** section with the exclusive groups and limits, and the retired list. The rubric settings form has the title, id, total, deduction rules, notes and `derived_from`.
 
-**Top bar.** Title, the status badge, a short hash ("v3f9a…") so you can tell versions apart, Undo/Redo (whole-document snapshots, `quiz_picker.History`), Try it (shows or hides the right pane), Save (`Ctrl+S`).
+**Top bar.** Title, the two status badges, a short hash ("v3f9a…") so you can tell versions apart, Undo/Redo (whole-document snapshots, `quiz_picker.History`), Try it (shows or hides the right pane), Save (`Ctrl+S`).
 
-**Problems strip (bottom).** Folds open to the full list; clicking a problem selects its item and field.
+**Problems strip (bottom).** Folds open to the full list; clicking a problem selects its item and field (from the problem's location, 3.4).
 
 **Saving.**
 - Explicit, like the quiz editor: Save, "Unsaved changes" on leaving, and the "file changed by another program" check (`_stamp`).
 - A rubric with errors saves; the badge says it can't be graded with.
 - After saving, the saved test cases are re-run; any case whose totals moved shows in a banner: "2 test cases changed: *Missing one item* 66.75 → 65.25. [Review in Try it]".
-- A browser-grader file is saved as a new `.painter.json` beside it; the original isn't overwritten **(to confirm)**.
+- A browser-grader file is saved as a new `.painter.json` beside it; the original isn't overwritten. If an assignment's choice points at the original's path, the editor offers to point it at the new file and move the original to `_deleted/`.
 
 **Widths.** At 1366 px and wider, three panes (outline 300, form at least 420, Try it 360). Below that, Try it becomes a tab beside the form ("Edit | Try it") so the form never squeezes under 420. At 1100 px: outline 260 + form. Checked by a test as the Grade screen is.
 
 ### 2.4 Code numbering
 
-- **+ Code** gives the next number after the highest code in the category *and* its `retired` list: A1…A6 with A7 retired gives A8.
-- **Delete code**: in a Ready rubric the code is simply removed. Undo brings it back; after saving, its id goes to `retired` all the same, so a later code never takes it **(to confirm: or only retire when in use)**. In a rubric in use, the code is retired and also removed from every exclusive group, limit and `covers`. The editor lists what it removed.
-- **Renumber** (rubric settings, Ready only): closes gaps in each category in outline order. A preview lists "A8 → A7, A9 → A8…" before anything changes. Every reference (`covers`, groups, limits, saved test cases) follows. `retired` and `aliases` are cleared.
+- **+ Code** gives the next number after the highest code in the category, its `retired` list and any `aliases` in it: A1…A6 with A7 retired gives A8.
+- **Delete code:** the code is removed and its id goes to `retired`, in any rubric. Undo (before or after a save) brings the code back and takes its id off `retired`. In a rubric in use, the code is also removed from every exclusive group, limit and `covers`; the editor lists what it removed. Saved cases that named it are shown as broken.
+- **Renumber** (rubric settings, unused rubrics only): closes gaps in each category in outline order. A preview lists "A8 → A7, A9 → A8…" before anything changes. Every reference (`covers`, groups, limits, saved test cases, and the codes in `_notes/<id>.json`) follows. `retired` and `aliases` are cleared. In a copied rubric, the mapping is added to `derived_from.renumbered`, so a code can still be followed back to the source term.
+- **Closing gaps at the first pin (decided):** when you press Start in Grade setup with a rubric that is still unused and has gaps in its code numbers, Grade setup offers "Close the gaps in code numbers first?" with the Renumber preview. Choosing **Not now** starts grading as it is (the rubric is then pinned and gaps stay). Never automatic.
 - Renaming a code changes only its `name`. The id never changes outside Renumber and Move to category.
 
 ### 2.5 Try it
@@ -244,17 +332,35 @@ The Grade screen's rubric pane and score pane on a pretend student, built from t
 │ ✓ Perfect paper             75.00            │
 │ ✓ Missing one item          66.75            │
 │ ✗ Late and short            60.00 → 58.50   [Accept] │
+│ ⚠ Old layout                names retired A7          │
 └──────────────────────────────────────────────┘
 ```
 
-- Updates on every edit in the form, not only on save (scoring is cheap). Selections that stop making sense (a deleted code, a code now covered) are dropped with a message, as the Grade screen does.
+- Updates on every edit in the form, debounced (150 ms; measured on Strategic Proposal, 110 codes, before it's settled). Selections that stop making sense (a deleted code, a code now covered) are dropped from the live panel with a message, as the Grade screen does; saved cases are never changed silently, they show as broken.
 - **Save as case…** asks for a name and stores the current `sel`, adjustments and results as `expect`.
 - Clicking a case loads it into the panel. **Accept** takes the new totals as expected; **Delete** removes the case.
-- Cases are part of the rubric, so Undo covers them too.
+- Cases are part of the rubric, so Undo covers them too. They don't change the version (1.6).
 
 ### 2.6 Import and export (R4)
 
-As in the plan: Import… from a browser-grader JSON or a CSV/Excel sheet with the stated columns (a template from "Download template"); Export ▾ → Instructor copy (PDF), Spreadsheet. The import shows a preview (categories, codes, problems) before it writes anything. Sheet rows that can't be read are listed by row number, and the import goes ahead without them only when you say so.
+**Workbook** (Excel; the template from "Download template"):
+
+| Sheet | One row per | Columns |
+|---|---|---|
+| Rubric | field | `field`, `value` (id, title, total_points, minimum, increment, notes) |
+| Categories | category | `category`, `name`, `scoring` (capped / off_the_top), `cap`, `tags`, `objective` |
+| Subcategories | subcategory | `category`, `subcategory` (id), `name`, `cap` (empty: shares the category's cap) |
+| Codes | code | `code`, `name`, `subcategory`, `kind` (fixed / per / instructor), `points`, `max_count`, `max_points`, `min`, `max`, `default`, `note_required`, `covers` (e.g. `B2-B10, B12`), `zeroes_category`, `review_flag`, `aliases`, `description`, `example`, `note`, `tags`, `objective` |
+| Rules | rule | `category`, `type` (exclusive / limit), `codes`, `max` (limits), `note` |
+
+- The category of a code is its letter. `retired` and `tests` aren't in the workbook: an imported rubric starts without them, so the import test compares everything else.
+- **Files:** `storage/tabular.py` is CSV only (14 Dec). The workbook is read and written with openpyxl in a new `storage/rubricbook.py`, as `storage/runlog_xlsx.py` already does. openpyxl is already in the `xlsx`, `gui` and `dev` extras, so no new dependency; the window's Import/Export always has it.
+- **CSV** (decided: Codes only, through `tabular.py`): the Codes sheet's columns, for rubrics kept as a single table today; categories are made from the letters with default caps and flagged for review. No rules, subcategory caps or rubric settings come from a CSV; the preview says so.
+- **Browser grader JSON:** opened as is.
+- The import shows a preview (categories, codes, problems) before it writes anything. Rows that can't be read are listed by sheet and row number, and the import goes ahead without them only when you say so.
+- **Export ▾:** Instructor copy (PDF), Workbook.
+
+**Instructor copy.** `painter/rubric/printout.py` (no Qt, no I/O) builds the HTML: categories, caps, subcategories, exclusive groups, shared limits and coverage, every code with its deduction, limits, description, example and note, headed "Instructor copy". `gui/rubric_print.py` prints it to PDF through Qt. The CLI writes the HTML only (decided).
 
 ---
 
@@ -264,24 +370,28 @@ As in the plan: Import… from a browser-grader JSON or a CSV/Excel sheet with t
 
 | Module | Layer | What it holds |
 |---|---|---|
-| `painter/rubric/model.py`, `load.py` | engine (exists) | R1: `derived_from`, `tests`, category `tags`/`objective`, `retired` as fields; `rubric_to_data` writes them |
-| `painter/rubric/edit.py` | engine, new, no I/O | Pure operations on the **document** (the `painter.rubric/1` dict): `new_rubric`, `add_category`, `add_subcategory`, `add_code`, `next_code`, `move`, `delete_code`, `move_to_category`, `renumber` (returns the plan and the new doc), `duplicate`, `set_field`, `convert` (any file → Painter's format). Each takes a doc, returns a new one plus messages |
-| `painter/rubric/lint.py` | engine, new | The checks beyond the engine (plan, "Checks beyond the engine's validation") as warnings with a location |
-| `painter/rubric/cases.py` | engine, new | `run_cases(rubric, cases) -> [CaseResult]`: score each case with `score_member`, compare with `expect` |
-| `painter/rubric/sheet.py` | engine, R4 | Rows ↔ document, no I/O; CSV/Excel through `storage/tabular.py` |
-| `painter/storage/rubriclib.py` | storage, new | `RubricLibrary(folder)`: `list() -> [RubricSummary]` (path, id, title, points, counts, errors, warnings, mtime), `new`, `duplicate`, `rename`, `delete` (to `_deleted/`), `save(path, doc)` (pretty, stable order, LF, atomic, reads back) |
-| `painter/services/rubric_usage.py` | service, new | `usage(settings, grades_roots, rubric_id) -> Usage` (choices, sessions, records), from `rubric_choices` and `saved_grading` |
-| `painter/services/rubric_authoring.py` | service, new | Requests and results: `open_rubric` (checks, converts, usage), `save_rubric` (writes, re-runs cases, returns which moved), `duplicate_rubric`, `delete_rubric` |
+| `painter/rubric/model.py`, `load.py` | engine (exists) | R1a: the fields in 1.3; `Problem` (3.4); new checks; `rubric_to_data` writes the new fields; `rubric_hash` on the version fields (1.6) |
+| `painter/rubric/edit.py` | engine, new, no I/O | Pure operations on the **document** (the `painter.rubric/1` dict): `new_rubric`, `add_category`, `add_subcategory`, `add_code`, `next_code`, `move`, `delete_code`, `restore_code`, `move_to_category`, `renumber` (returns the plan and the new doc; records the mapping in `derived_from.renumbered` for a copy), `duplicate`, `set_field`, `convert`. Each takes a doc and returns `EditResult(doc, messages)`; the input is never changed |
+| `painter/rubric/lint.py` | engine, new | The checks beyond the engine (plan) as `Problem`s with a location |
+| `painter/rubric/cases.py` | engine, new | `run_cases(rubric, cases) -> list[CaseResult]`: name, state (passed / changed / broken / can't run), expected and actual totals, the categories that moved, the reason |
+| `painter/rubric/sheet.py` | engine, R4 | Workbook and CSV rows ↔ document, no I/O |
+| `painter/rubric/printout.py` | engine, R4 | Instructor copy as HTML |
+| `painter/storage/rubriclib.py` | storage, new | `RubricLibrary(folder)`: `list() -> [RubricSummary]` (path, id, title, points, counts, errors, warnings, hash, gaps, mtime), `new`, `duplicate` (with notes), `rename`, `delete` (to `_deleted/`), `save(path, doc)` (pretty, stable order, LF, atomic, reads back); keeps `_notes/` in step on duplicate, id change and renumber |
+| `painter/storage/rubricbook.py` | storage, R4 | Workbook files with openpyxl (2.6) |
+| `painter/services/grading_rebuild.py` | service (exists) | R1a (built): `record_version` compares a record's rubric by re-hashing its snapshot (1.6) |
+| `painter/services/rubric_usage.py` | service, new | `usage(settings, grades_roots, rubric_file, rubric_id) -> Usage`: choices (by path), sessions and records (by id); same-id files; whether a choice change releases a pin (1.5) |
+| `painter/services/rubric_authoring.py` | service, new | Requests and results: `open_rubric` (checks, converts, usage), `save_rubric` (writes, re-runs cases, returns which moved), `duplicate_rubric`, `rename_rubric` (updates `rubric_choices` and `last_grading`), `delete_rubric`, `close_gaps` (the first-pin offer, 2.4) |
 | `painter/services/rubric_tryit.py` | service, new | `scratch_session(rubric) -> Session`: an in-memory session with one pretend student and no files, so `grading_actions.Editor` is used unchanged |
 | `painter/gui/views/rubrics_library.py` | GUI | Library and New dialog |
 | `painter/gui/views/rubric_editor.py` | GUI | The screen: top bar, splitter, save and undo, problems strip |
-| `painter/gui/rubric_outline.py` | GUI | The tree, drag rules, badges |
+| `painter/gui/rubric_outline.py` | GUI | The tree, drag and keyboard moves, badges |
 | `painter/gui/rubric_forms.py` | GUI | Forms for rubric, category, subcategory, code from field specs, reusing `quiz_fields` widgets (`TextField`, `NumberField`, `BoolField`, `EnumField`, `ProblemLabel`) |
 | `painter/gui/rubric_rules.py` | GUI | Chip editors for exclusive groups, limits, covers |
 | `painter/gui/rubric_tryit.py` | GUI | The Try-it pane from `grade_widgets` |
-| `painter/cli/rubrics.py` | CLI | `rubric new/show/try` (R1), `export` (R4) |
+| `painter/gui/rubric_print.py` | GUI, R4 | Instructor copy HTML → PDF |
+| `painter/cli/rubrics.py` | CLI | Kept thin (decided): `rubric new`, `show`, `try` (R1b); `export` (R4: workbook, or the instructor copy as HTML). `rubric check` exists. No `--json`, no `apply` |
 
-`gui/grade_widgets.py` and the score pane in `views/grade_session.py` may need the score pane pulled into its own widget so both screens use it. That's a move, not a rewrite.
+The score pane in `views/grade_session.py` is moved into its own widget as the first commit of R3, with the Grade screen tests passing, before Try it uses it. A move, not a rewrite.
 
 ### 3.2 Data flow
 
@@ -294,24 +404,28 @@ As in the plan: Import… from a browser-grader JSON or a CSV/Excel sheet with t
  Save: rubriclib.save(path, doc') ─▶ read back ─▶ run_cases ─▶ "cases changed" banner
 ```
 
-- The editor holds the **document**, as the quiz editor does; the `Rubric` model is rebuilt from it after each edit (debounced 150 ms) for checks and Try it.
+- The editor holds the **document**, as the quiz editor does; the `Rubric` model is rebuilt from it after each edit (debounced) for checks and Try it.
 - One source of truth: the form writes to the doc, never to the model.
 
 ### 3.3 Two rules that keep the document safe
 
 1. **No bad values in the document.** `load_rubric` drops a value it can't read (points `"abc"` → `None`), and saving writes what was loaded. So a typo could silently vanish on save. Number fields accept only numbers with at most two decimals, and an empty number field is stored as "absent", never as text.
-2. **Round trip is exact.** For any document the editor writes, `rubric_to_data(load_rubric(doc).rubric) == doc`. Tested on every golden rubric after conversion, and on random documents built with `edit.py`. This is what makes "edit, save, reopen" safe, and what makes the hash a fair version.
+2. **Round trip is exact.** For any document the editor writes, `rubric_to_data(load_rubric(doc).rubric) == doc`. Tested on every golden rubric after conversion, and on random documents built from random sequences of `edit.py` operations with **Hypothesis** (decided; added to the `dev` extra, a fixed profile in CI so runs repeat). This is what makes "edit, save, reopen" safe, and the hash a fair version.
 
-### 3.4 Problems with a place
+### 3.4 Problems with a place (built)
 
-The engine's messages are plain strings, word for word the page's (parity tests compare them). The editor needs to know *where* each problem is.
+```python
+class Problem(str):          # model.py
+    level: str               # "error" | "warning"
+    where: tuple             # ("rubric", field?) · ("category", cid, field?) · ("sub", cid, sid, field?)
+                             # ("code", code, field?) · ("rule", cid, "exclusive"|"limit", i) · ("case", i, field?)
+```
 
-- **Proposed (to confirm):** add a small `Problem(level, text, where)` in `load.py`. `where` is `("rubric",)`, `("category", "A")`, `("sub", "A", "intro")`, `("code", "A7", "deduction")`, and so on. `RubricCheck.errors` and `.warnings` stay lists of strings built from it, so the parity tests and the CLI don't change.
-- The alternative is to read the place back from the text prefix ("A7:", "Category A:"). That needs no engine change but breaks quietly when a message changes.
+A `Problem` **is** its message (a `str` subclass), so it compares equal to the plain text the parity tests, the CLI and every caller use; nothing outside the engine had to change. `RubricCheck.errors` and `.warnings` stay lists (now of `Problem`s), and `RubricCheck.problems` gives both in order with their levels. `lint.py` returns the same type.
 
 ### 3.5 Rules this follows
 
-The project's rules as everywhere: only `gui/` imports Qt; only `cli/` prints; no function over 80 lines; `painter/rubric/` does no I/O; request/result dataclasses for services. Nothing in rubric authoring touches the cache, sessions or records except to read their usage.
+The project's rules as everywhere: only `gui/` imports Qt; only `cli/` prints; no function over 80 lines; `painter/rubric/` does no I/O; request/result dataclasses for services. Rubric authoring writes only the rubric folder (rubrics, `_deleted/`, `_notes/`) and Settings (`rubric_choices`, `last_grading` on rename); it reads sessions and records only to find usage. The one change outside it is the rebuild comparison in `grading_rebuild.py` (1.6).
 
 ---
 
@@ -319,20 +433,80 @@ The project's rules as everywhere: only `gui/` imports Qt; only `cli/` prints; n
 
 | Phase | Build | Tests that say it's done |
 |---|---|---|
-| **R1. Document and folder** | Model fields (1.3); `Problem` with `where` (3.4); `edit.py`; `lint.py`; `cases.py`; `rubriclib.py`; `rubric_usage.py`; `rubric_authoring.py`; CLI `rubric new/show/try`; manual "Rubric files" updated | Round trip exact on all five goldens converted (3.3); each `edit.py` operation; next code skips retired codes; Renumber moves every reference; lint cases, one per warning; `run_cases` flags a moved total; library lists, duplicates (with `derived_from`) and deletes to `_deleted/`; **the SI105 rubric rebuilt with CLI operations saves byte-identical to a hand-written copy** |
-| **R2. Editor** | Sidebar task and home button; library and New dialog; editor with outline, forms, rules chips, problems strip, undo, save, in-use banner; "Edit" from Grade setup and the Grade screen | GUI tests: build a rubric with subcategories, a shared-cap subcategory, an exclusive group, a shared limit and covers without typing JSON; Grade setup accepts it; delete with undo; Move to category refused when in use; fits at 1366 and 1100 |
-| **R3. Try it and cases** | `scratch_session`; Try-it pane (score pane shared with the Grade screen); save, accept and delete cases; re-run on save | Changing a cap flags the case whose total moves; the comment in Try it equals the Grade screen's for the same codes |
-| **R4. Import and export** | `sheet.py`; import preview; template; instructor PDF; spreadsheet export | A rubric kept in Excel today is imported, graded with and printed; export then import gives the same rubric |
+| **R1a. Engine** (built 14 Dec) | Model fields (1.3); `Problem` (3.4); version hash (1.6); `edit.py`; `lint.py`; `cases.py`; rebuild by re-hashed record copies (1.6) | The R1a acceptance tests below; plus: each `edit.py` operation; next code skips retired codes and aliases; restore takes an id off `retired`; Renumber moves every reference and fills `derived_from.renumbered` in a copy; Move to category retires the old id; lint cases, one per warning; `run_cases` flags a moved total and a broken case |
+| **R1b. Folder, services, CLI** | `rubriclib.py`; `rubric_usage.py`; `rubric_authoring.py`; CLI; manual "Rubric files" updated | Library lists, duplicates (with `derived_from`, `copied_on` and notes), renames (choices and last grading follow) and deletes to `_deleted/`; usage finds choices by path and sessions and records by id; a pin is released when the choice moves and nothing else uses the rubric; same-id warning; Renumber rewrites the notes file |
+| **R2. Editor** | Sidebar task and home button; library and New dialog; editor with outline (drag and keys), forms, rules chips, problems strip, undo, save, in-use banner; "Edit" from Grade setup and the Grade screen; the close-gaps offer on Start | GUI tests: build a rubric with subcategories, a shared-cap subcategory, an exclusive group, a shared limit and covers without typing JSON; Grade setup accepts it; reorder by keyboard; delete with undo; Move to category refused when in use; the close-gaps offer appears only for an unused rubric with gaps; fits at 1366 and 1100 |
+| **R3. Try it and cases** | Score pane moved (first); `scratch_session`; Try-it pane; save, accept and delete cases; re-run on save | Changing a cap flags the case whose total moves; a deleted code marks its case broken; the comment in Try it equals the Grade screen's for the same codes |
+| **R4. Import and export** | `sheet.py`; `rubricbook.py`; template; import preview; `printout.py` and `rubric_print.py`; workbook export; CSV (Codes only) import | A rubric kept in Excel today is imported, graded with and printed; export then import gives the same rubric (apart from `retired` and `tests`) |
+
+### 4.1 R1a acceptance tests (decided: based on USMA Dashboard, with additions)
+
+USMA Dashboard is the base because it is a real rubric that was graded with and has recorded page results. What it uses and lacks (feature count on the goldens, 14 Dec):
+
+| Feature | Dashboard | Covered instead by |
+|---|---|---|
+| Subcategories (8), a shared-cap subcategory, exclusive pairs (10), aliases (10), rubric notes, per with max count and max points, an instructor code, grader notes | yes | — |
+| Shared limits, `covers` with ranges, zeroes-category, review flags | no | Digital Footprint (Painter copy) |
+| Off-the-top category, 0.01 increment, all-instructor codes | no | Create an Application |
+| Codes straight in a category beside subcategories, several shared-cap subcategories | no | Strategic Proposal |
+| An exclusive group of three or more | no | Digital Footprint |
+| New R1a fields (`tests`, `derived_from`, category `tags`/`objective`, `retired`) | no | the feature fixture (4) |
+
+The tests:
+1. **Dashboard rebuilt from blank.** A sequence of `edit.py` operations, kept as data in `tests/golden/rubrics/authoring/si105-usma-dashboard.ops.json` and applied by the test, gives a document equal to the converted golden (`rubric_to_data`), with the same version under the new hash.
+2. **Same grading as recorded.** The rebuilt Dashboard scores and comments all 60 recorded page cases (`tests/golden/rubrics/page/si105-usma-dashboard.cases.json`) word for word. Equal documents should already guarantee this; the test proves it end to end.
+3. **Aliases keep old comments readable.** A code from a recorded Dashboard comment is moved to another category; `parse_comment` still reads the old comment to the same selections.
+4. **One feature fixture, built by operations.** A small rubric, `tests/golden/rubrics/authoring/every-feature.painter.json`, built from `every-feature.ops.json`, with what Dashboard lacks: a shared limit, `covers` with a range, zeroes-category, a review flag, an off-the-top category, a three-way exclusive group, codes straight in a category beside a subcategory, instructor min/max/default, an example, and every R1a field (two test cases, one broken; `derived_from` with `copied_on` and `renumbered`; category tags and objective; a retired code; an alias from Move to category). Compared **byte for byte** with the checked-in file, which locks the new key order and the leaving-out of defaults.
+5. **Ops files for the others, as a smoke test.** The same data-driven rebuild for the other four goldens (generated once from them by a helper, then checked in), so every real rubric shape is reachable through `edit.py`. Equality only; their page cases already run in the parity tests.
+6. **The version.** For every golden: unchanged by title, notes, `desc`, `example`, `note`, tags, objective, tests and `extra`; changed by a cap, a code name, a subcategory name, an alias and a deduction.
+7. **Round trip, random.** Hypothesis builds documents from random operation sequences; each loads, writes and loads to the same document, the next code never reuses a retired id, and a retired id is never a live code.
 
 ---
 
-## 5. To confirm
+## 5. Decisions
 
-1. **Sidebar:** "Rubrics" goes between Make grade files and Grade with a rubric.
-2. **Rubric id:** suggested as `COURSE-TERM-slug`; editable until the rubric is used, then locked.
-3. **`retired` on categories**, so deleted codes are never reused; a code deleted from an unused rubric is retired too (simplest; the alternative retires only when in use).
-4. **Move to category** gives a new id and keeps the old one in `aliases`; refused when in use.
-5. **Duplicate** keeps test cases, drops `aliases` and `retired`, bumps the term in the suggested id.
-6. **Browser-grader files** are saved as a new `.painter.json` beside the original, never over it.
-7. **`Problem` with a location in the engine** (3.4), keeping the message text unchanged.
-8. **Try it updates live**; saved cases are checked on save (and shown live in the pane).
+### 5.1 Decided (14 Dec 2026)
+
+The eight items this draft asked to confirm, with the review's changes:
+1. **Sidebar:** "Rubrics" between Make grade files and Grade with a rubric.
+2. **Rubric id:** suggested as `COURSE-TERM-slug`; editable while unused, locked once in use (chosen for an assignment, or used by a session or record). Kept to letters, digits, `.`, `_`, `-`.
+3. **`retired` on categories:** every deleted code is retired; restoring it takes its id off the list.
+4. **Move to category:** new id, old id kept in `aliases` and retired in the source category; refused when in use.
+5. **Duplicate:** keeps test cases and `retired`, drops `aliases`, copies saved notes, bumps the term in the suggested id.
+6. **Browser-grader files** are saved as a new `.painter.json` beside the original, never over it; the editor offers to repoint choices and retire the original.
+7. **`Problem` with a location in the engine**, message text unchanged.
+8. **Try it updates live** (debounce measured on the largest rubric); saved cases checked on save and shown live in the pane.
+
+Also decided on 14 Dec:
+- The version covers only scoring and comment fields (1.6), moved over by re-hashing stored copies.
+- In use includes `rubric_choices`; a pin held only by choices is released when the choice moves to another rubric and no session or record uses the replaced one (1.5).
+- Same id with different hashes is an overridable warning.
+- `Alt+↑/↓` moves the selection and `Alt+Shift+↑/↓` the item.
+- The workbook has a Rules sheet (2.6), written with openpyxl (already a dependency); CSV import takes the Codes sheet only.
+- The instructor copy is HTML printed to PDF; the CLI writes HTML only.
+- `derived_from.copied_on` is kept; gaps in code numbers are offered to be closed at the first pin, with the mapping kept for copies (2.4).
+- Property tests use Hypothesis.
+- The CLI stays thin: `check`, `new`, `show`, `try`, `export`; no `--json`, no `apply`.
+- The R1a acceptance tests are based on USMA Dashboard, with the additions in 4.1.
+- The lifecycle has two axes; R1 is split; the score pane moves first in R3; usage is scanned once per library open.
+
+### 5.2 Checked in the code (14 Dec, `master` at `392b036`)
+
+- **C1. `rubric_choices` stores a file path** (`grade_setup.py`: `choices[assignment] = str(self.rubric_file)`), written when you press Start; `last_grading` stores the path too. Grade setup silently skips a choice whose file is gone. → Rename updates choices and last grading; usage matches choices by path (1.5, 2.2).
+- **C2. What scoring and comments read:** listed in 1.6. Not read: title, notes, desc, example, note, tags, objective, limit notes, `extra`. Hashes are compared in `open_session`, `grading_rebuild._from_record` and the snapshot file names; sessions already re-hash their stored copy. A harness on all seven goldens confirmed that today a test case, a category tag, a description or the title each change the hash, and that every golden round-trips exactly.
+- **C3. `tabular.py` is CSV only.** openpyxl is already an optional dependency (`xlsx`, `gui`, `dev` extras; used by `runlog_xlsx.py`). → `storage/rubricbook.py` (2.6). Hypothesis is added to the `dev` extra.
+- **C4. `notebank.notes_path` cleans the id** (anything outside `A-Za-z0-9._-` becomes `-`, leading and trailing `-`/`.` stripped), and `session_path` uses `slug(id, 60)`. Ids can't escape the folder, but two ids can share a file. → the id check is a warning, and the editor only types safe ids (1.2).
+
+### 5.3 Found while building R1a (14 Dec 2026)
+
+Built as designed, with these differences:
+- **`Problem` is a `str` subclass** (3.4), not a dataclass beside the strings: no caller changes, and the parity tests compare the same text.
+- **`edit.py` also has** `save_case` (saves or replaces a case, expecting what it scores now; replacing is how new totals are accepted), `delete_case`, `next_letter`, `EditError`, and `EditResult.made` (the id of what was added) and `.plan` (Renumber's mapping). Every operation returns the document in saved form (the order a file is written in). `version_data()` in `load.py` is public, so the version's contents can be read.
+- **Renumber drops deleted codes from `derived_from.renumbered`** when it chains a second renumbering onto a first (found by a test).
+- **A saved case's category figures** are a capped category's score and an off-the-top category's deduction (`cases.category_scores`).
+- **The rebuild fix moved from R1b into R1a** (`grading_rebuild.record_version`): changing the version rule without it would have stopped existing records from being used for rebuilding until R1b.
+- **USMA Dashboard's golden has a stray `"misc": true` on code G8** (left by the page; meaningless on a code). Painter keeps it as an unknown key; the editor never writes unknown keys, so the rebuild test drops that one key, after checking it is the only one.
+- **Fixtures** in `tests/golden/rubrics/authoring/`: `make_ops.py`, one `.ops.json` per golden (six), and `every-feature.ops.json` with `every-feature.painter.json`. Tests: `tests/test_rubric_rebuild.py` (acceptance, 4.1), `tests/test_rubric_authoring.py` (units), one more in `tests/test_grading_session.py` (an old record still rebuilds).
+- **Lint on the goldens** finds real duplicate code names (e.g. Dashboard D5 = C4, F6 = E7; Create an Application B5, C6, D6 = A8). Content, for the instructor to look at; not errors.
+
+Anything else found during the build is added here with its date.

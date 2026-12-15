@@ -1,0 +1,259 @@
+{
+  "schema": "painter.rubric/1",
+  "id": "TEST-every-feature-2",
+  "title": "Every feature",
+  "total_points": 30,
+  "deduction_rules": {
+    "minimum": 0.25,
+    "increment": 0.25
+  },
+  "notes": [
+    "Fixture for rubric authoring R1a: every feature of painter.rubric/1."
+  ],
+  "derived_from": {
+    "id": "TEST-every-feature-1",
+    "title": "Every feature (source)",
+    "hash": "3faed093636744ed476e6d98935cca281810393f91d76442ff8b32748685f979",
+    "copied_on": "2026-12-14",
+    "renumbered": {
+      "A8": "A7"
+    }
+  },
+  "categories": [
+    {
+      "id": "A",
+      "name": "Content",
+      "scoring": "capped",
+      "cap": 15,
+      "tags": [
+        "LO1",
+        "LO2"
+      ],
+      "objective": "Explains the idea clearly",
+      "subcategories": [
+        {
+          "id": "introduction",
+          "name": "Introduction",
+          "cap": 4
+        },
+        {
+          "id": "miscellaneous",
+          "name": "Miscellaneous"
+        }
+      ],
+      "exclusive": [
+        [
+          "A1",
+          "A2",
+          "A6"
+        ]
+      ],
+      "limits": [
+        {
+          "codes": [
+            "A3",
+            "A6"
+          ],
+          "max": 2,
+          "note": "One per item"
+        }
+      ],
+      "codes": [
+        {
+          "code": "A1",
+          "name": "Introduction partial",
+          "sub": "introduction",
+          "deduction": {
+            "kind": "fixed",
+            "points": 1
+          },
+          "desc": "The introduction leaves out the thesis or the outline.",
+          "example": "Starts straight into the first point."
+        },
+        {
+          "code": "A2",
+          "name": "Introduction missing",
+          "sub": "introduction",
+          "deduction": {
+            "kind": "fixed",
+            "points": 2
+          },
+          "desc": "No introduction."
+        },
+        {
+          "code": "A3",
+          "name": "Typo",
+          "sub": "miscellaneous",
+          "deduction": {
+            "kind": "per",
+            "points": 0.5,
+            "max_count": 4,
+            "max_points": 1.5
+          },
+          "desc": "Spelling or grammar.",
+          "note": "Count each distinct typo once."
+        },
+        {
+          "code": "A4",
+          "name": "Unclear argument",
+          "deduction": {
+            "kind": "instructor",
+            "min": 0.25,
+            "max": 3,
+            "default": 1
+          },
+          "desc": "The argument is hard to follow.",
+          "tags": [
+            "LO2"
+          ],
+          "objective": "Argues clearly"
+        },
+        {
+          "code": "A5",
+          "name": "Wrong topic",
+          "deduction": {
+            "kind": "fixed",
+            "points": 3
+          },
+          "zeroes_category": true,
+          "desc": "Not the assigned topic."
+        },
+        {
+          "code": "A6",
+          "name": "Possible plagiarism",
+          "sub": "miscellaneous",
+          "deduction": {
+            "kind": "fixed",
+            "points": 1
+          },
+          "review_flag": true,
+          "desc": "Wording matches a source without quotation."
+        },
+        {
+          "code": "A7",
+          "name": "No introduction section",
+          "deduction": {
+            "kind": "fixed",
+            "points": 4
+          },
+          "covers": [
+            "A1-A2"
+          ],
+          "desc": "The whole section is missing."
+        },
+        {
+          "code": "A8",
+          "name": "Citation style",
+          "deduction": {
+            "kind": "fixed",
+            "points": 0.5
+          },
+          "aliases": [
+            "B2"
+          ],
+          "desc": "Citations don't follow the style guide."
+        }
+      ],
+      "retired": [
+        "A9"
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Style",
+      "scoring": "capped",
+      "cap": 15,
+      "codes": [
+        {
+          "code": "B3",
+          "name": "Spacing",
+          "deduction": {
+            "kind": "fixed",
+            "points": 0.5
+          },
+          "desc": "Double spacing missing."
+        },
+        {
+          "code": "B1",
+          "name": "Formatting",
+          "deduction": {
+            "kind": "fixed",
+            "points": 1
+          },
+          "desc": "Headings, spacing or fonts are off."
+        }
+      ],
+      "retired": [
+        "B2"
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Administrative",
+      "scoring": "off_the_top",
+      "codes": [
+        {
+          "code": "C1",
+          "name": "Late",
+          "deduction": {
+            "kind": "instructor",
+            "comment_required": false
+          },
+          "desc": "Points off for lateness."
+        }
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "name": "Perfect paper",
+      "expect": {
+        "total": 30,
+        "categories": {
+          "A": 15,
+          "B": 15,
+          "C": 0
+        }
+      }
+    },
+    {
+      "name": "Missing introduction, late",
+      "sel": {
+        "A2": true,
+        "A3": 2,
+        "C1": {
+          "points": 2,
+          "note": "One day late"
+        }
+      },
+      "adjustments": [
+        {
+          "points": -0.5,
+          "reason": "Formatting"
+        }
+      ],
+      "expect": {
+        "total": 24.5,
+        "categories": {
+          "A": 12,
+          "B": 15,
+          "C": 2
+        }
+      }
+    },
+    {
+      "name": "Uses a deleted code",
+      "sel": {
+        "A9": true
+      },
+      "expect": {
+        "total": 29,
+        "categories": {
+          "A": 14,
+          "B": 15,
+          "C": 0
+        }
+      }
+    }
+  ]
+}

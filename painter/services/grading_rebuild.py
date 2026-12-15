@@ -15,14 +15,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
+import re
 
-from painter.rubric import GROUP_LABEL, fmt_grade, parse_comment
+from painter.rubric import GROUP_LABEL, fmt_grade, load_rubric, parse_comment, rubric_hash
 from painter.services.grade_edits import normalize_comments
 from painter.services.grade_files import GradeEntry
 from painter.services.grading_records import latest_record
 from painter.services.grading_session import (
     Group, Session, StudentState, comment_for, result_for,
 )
+import painter.storage.grading_store as store
 
 
 @dataclass
@@ -101,9 +103,22 @@ def _restore_from_record(s: Session, e: GradeEntry, rs: dict) -> bool:
     return True
 
 
+def record_version(s: Session, record: dict) -> str | None:
+    """The rubric version a record was graded with, by today's rule: its rubric
+    copy (_records/_rubrics/<stored hash>.json) hashed again. Hashes stored
+    before rubric authoring R1a covered the whole file, so the stored string
+    alone would no longer match. Without the copy, the stored hash."""
+    stored = (record.get("rubric") or {}).get("hash")
+    if not isinstance(stored, str) or not re.fullmatch(r"[0-9a-f]{64}", stored):
+        return stored
+    snapshot = store.load_rubric_snapshot(s.root, stored)
+    check = load_rubric(snapshot) if snapshot is not None else None
+    return rubric_hash(check.rubric) if check and check.rubric else stored
+
+
 def _from_record(s: Session, record: dict, entries: list[GradeEntry],
                  report: RebuildReport) -> set[str]:
-    if (record.get("rubric") or {}).get("hash") != s.rubric_hash:
+    if record_version(s, record) != s.rubric_hash:
         report.warnings.append("The latest record was graded with another version of the "
                                "rubric, so it wasn't used; rebuilding from the grade file.")
         return set()

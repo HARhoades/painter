@@ -9,13 +9,14 @@ student; time stops after 2 idle minutes.
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 
 import pytest
 
 from painter.errors import InvalidInput
-from painter.rubric import fmt_grade
+from painter.rubric import fmt_grade, rubric_to_data
 from painter.services.grade_edits import FileChanged
 from painter.services.grade_files import parse_grade_file
 from painter.services.grading_rebuild import rebuild_session
@@ -386,6 +387,28 @@ def test_a_record_from_another_rubric_version_falls_back_to_the_file(setup, tmp_
     report = rebuild_session(t)
     assert report.warnings and "another version of the rubric" in report.warnings[0]
     assert report.from_file == ["id:501", "id:502", "id:503"]
+
+
+def test_a_record_hashed_before_rubric_authoring_still_rebuilds(setup):
+    """Rubric authoring R1a: the version covers only what scoring and comments
+    use. A record written earlier stored a hash of the whole file and named its
+    rubric copy by it; rebuild hashes that copy again, so the record still counts."""
+    s = posted_session(setup)
+    path = write_record(s, post_rows(s), POSTED)
+    data = json.loads(path.read_text(encoding="utf-8"))
+    copies = s.root / "_records" / "_rubrics"
+    snapshot = copies / f"{s.rubric_hash}.json"
+    old = hashlib.sha256(json.dumps(rubric_to_data(s.rubric), sort_keys=True,
+                                    separators=(",", ":"), ensure_ascii=False)
+                         .encode("utf-8")).hexdigest()
+    assert old != s.rubric_hash
+    snapshot.rename(copies / f"{old}.json")
+    data["rubric"]["hash"] = old
+    path.write_text(json.dumps(data), encoding="utf-8")
+    delete_session(s)
+    t = fresh(setup)
+    report = rebuild_session(t)
+    assert report.from_record == ["id:501", "id:502", "id:503"] and not report.warnings
 
 
 def test_a_late_decision_is_one_adjustment_and_is_kept(setup):

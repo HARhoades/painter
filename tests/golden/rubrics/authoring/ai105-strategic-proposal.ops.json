@@ -1,0 +1,2346 @@
+[
+ {
+  "op": "new_rubric",
+  "args": {
+   "rubric_id": "AI105-AY27-1-strategic-proposal",
+   "title": "AI105 Strategic Proposal",
+   "total_points": 75,
+   "minimum": 0.5,
+   "increment": 0.25
+  },
+  "made": "AI105-AY27-1-strategic-proposal"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Part A: Vision & Branding",
+   "scoring": "capped",
+   "cap": 15
+  },
+  "made": "A"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Introduction",
+   "cap": 2,
+   "sid": "intro"
+  },
+  "made": "intro"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "On topic to drone, robotics, autonomy theme",
+   "cap": 4,
+   "sid": "theme"
+  },
+  "made": "theme"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Compelling",
+   "cap": 3,
+   "sid": "compelling"
+  },
+  "made": "compelling"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Explicitly connected to Army-Navy rivalry",
+   "cap": 1,
+   "sid": "rivalry"
+  },
+  "made": "rivalry"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Branding relevance",
+   "cap": 2,
+   "sid": "brand_relevance"
+  },
+  "made": "brand_relevance"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Branding quality",
+   "cap": 1,
+   "sid": "brand_quality"
+  },
+  "made": "brand_quality"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Branding accuracy",
+   "cap": 1,
+   "sid": "brand_accuracy"
+  },
+  "made": "brand_accuracy"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Branding usability",
+   "cap": 1,
+   "sid": "brand_usability"
+  },
+  "made": "brand_usability"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Miscellaneous",
+   "cap": null,
+   "sid": "misc"
+  },
+  "made": "misc"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Introduction — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "intro",
+   "desc": "The introduction is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Introduction — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "intro",
+   "desc": "The challenge and its vision are not introduced."
+  },
+  "made": "A2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "On topic to drone, robotics, autonomy theme — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": "theme",
+   "desc": "The on topic to drone, robotics, autonomy theme is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "On topic to drone, robotics, autonomy theme — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 4
+   },
+   "sub": "theme",
+   "desc": "The vision does not address the drone, robotics, and autonomy theme."
+  },
+  "made": "A4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Compelling — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": "compelling",
+   "desc": "The compelling is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A5"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Compelling — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3
+   },
+   "sub": "compelling",
+   "desc": "The vision offers no compelling reason to pursue the proposed challenge."
+  },
+  "made": "A6"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Explicitly connected to Army-Navy rivalry — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "rivalry",
+   "desc": "The vision does not explicitly connect the challenge to the Army-Navy rivalry."
+  },
+  "made": "A7"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding relevance — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "brand_relevance",
+   "desc": "The branding relevance is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A8"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding relevance — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "brand_relevance",
+   "desc": "The branding has no meaningful relevance to the proposed challenge."
+  },
+  "made": "A9"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding quality — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "brand_quality",
+   "desc": "The branding quality is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A10"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding quality — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "brand_quality",
+   "desc": "The branding is absent or its quality is inadequate."
+  },
+  "made": "A11"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding accuracy — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "brand_accuracy",
+   "desc": "The branding accuracy is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A12"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding accuracy — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "brand_accuracy",
+   "desc": "The branding is absent or materially inaccurate."
+  },
+  "made": "A13"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding usability — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "brand_usability",
+   "desc": "The branding usability is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "A14"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Branding usability — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "brand_usability",
+   "desc": "The branding is absent or unusable."
+  },
+  "made": "A15"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Vision not introduced first",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": null,
+   "desc": "The vision is not introduced first. Binary ordering requirement; no partial variant."
+  },
+  "made": "A16"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Part A catchall — miscellaneous issue",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": "misc",
+   "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+   "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies."
+  },
+  "made": "A17"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Part B: Competition Events",
+   "scoring": "capped",
+   "cap": 20
+  },
+  "made": "B"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Objective",
+   "cap": 1,
+   "sid": "e1_objective"
+  },
+  "made": "e1_objective"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Tech involved",
+   "cap": 1,
+   "sid": "e1_tech"
+  },
+  "made": "e1_tech"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Scoring",
+   "cap": 1,
+   "sid": "e1_scoring"
+  },
+  "made": "e1_scoring"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Visualization",
+   "cap": 1,
+   "sid": "e1_visual"
+  },
+  "made": "e1_visual"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Event quality",
+   "cap": 1,
+   "sid": "e1_quality"
+  },
+  "made": "e1_quality"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Objective",
+   "cap": 1,
+   "sid": "e2_objective"
+  },
+  "made": "e2_objective"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Tech involved",
+   "cap": 1,
+   "sid": "e2_tech"
+  },
+  "made": "e2_tech"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Scoring",
+   "cap": 1,
+   "sid": "e2_scoring"
+  },
+  "made": "e2_scoring"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Visualization",
+   "cap": 1,
+   "sid": "e2_visual"
+  },
+  "made": "e2_visual"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Event quality",
+   "cap": 1,
+   "sid": "e2_quality"
+  },
+  "made": "e2_quality"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Objective",
+   "cap": 1,
+   "sid": "e3_objective"
+  },
+  "made": "e3_objective"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Tech involved",
+   "cap": 1,
+   "sid": "e3_tech"
+  },
+  "made": "e3_tech"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Scoring",
+   "cap": 1,
+   "sid": "e3_scoring"
+  },
+  "made": "e3_scoring"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Visualization",
+   "cap": 1,
+   "sid": "e3_visual"
+  },
+  "made": "e3_visual"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Event quality",
+   "cap": 1,
+   "sid": "e3_quality"
+  },
+  "made": "e3_quality"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Objective",
+   "cap": 1,
+   "sid": "e4_objective"
+  },
+  "made": "e4_objective"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Tech involved",
+   "cap": 1,
+   "sid": "e4_tech"
+  },
+  "made": "e4_tech"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Scoring",
+   "cap": 1,
+   "sid": "e4_scoring"
+  },
+  "made": "e4_scoring"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Visualization",
+   "cap": 1,
+   "sid": "e4_visual"
+  },
+  "made": "e4_visual"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Event quality",
+   "cap": 1,
+   "sid": "e4_quality"
+  },
+  "made": "e4_quality"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "B",
+   "name": "Miscellaneous",
+   "cap": null,
+   "sid": "misc"
+  },
+  "made": "misc"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Objective — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e1_objective",
+   "desc": "The objective is stated but unclear or incomplete."
+  },
+  "made": "B1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Objective — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e1_objective",
+   "desc": "The event objective is absent or cannot be understood."
+  },
+  "made": "B2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Tech involved — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e1_tech",
+   "desc": "Technologies are identified but their role is unclear or incomplete."
+  },
+  "made": "B3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Tech involved — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e1_tech",
+   "desc": "The technologies involved are not identified or are materially incorrect."
+  },
+  "made": "B4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Scoring — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e1_scoring",
+   "desc": "The event scoring method is present but incompletely explained."
+  },
+  "made": "B5"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Scoring — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e1_scoring",
+   "desc": "The event scoring method is absent or unusable."
+  },
+  "made": "B6"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Visualization — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e1_visual",
+   "desc": "The visualization communicates the event only partially or unclearly."
+  },
+  "made": "B7"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Visualization — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e1_visual",
+   "desc": "The event visualization is absent or fails to communicate the event."
+  },
+  "made": "B8"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Event quality — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e1_quality",
+   "desc": "The event concept is developed but has identifiable weaknesses."
+  },
+  "made": "B9"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 1: Event quality — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e1_quality",
+   "desc": "The event concept is undeveloped or ineffective."
+  },
+  "made": "B10"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Objective — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e2_objective",
+   "desc": "The objective is stated but unclear or incomplete."
+  },
+  "made": "B11"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Objective — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e2_objective",
+   "desc": "The event objective is absent or cannot be understood."
+  },
+  "made": "B12"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Tech involved — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e2_tech",
+   "desc": "Technologies are identified but their role is unclear or incomplete."
+  },
+  "made": "B13"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Tech involved — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e2_tech",
+   "desc": "The technologies involved are not identified or are materially incorrect."
+  },
+  "made": "B14"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Scoring — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e2_scoring",
+   "desc": "The event scoring method is present but incompletely explained."
+  },
+  "made": "B15"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Scoring — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e2_scoring",
+   "desc": "The event scoring method is absent or unusable."
+  },
+  "made": "B16"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Visualization — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e2_visual",
+   "desc": "The visualization communicates the event only partially or unclearly."
+  },
+  "made": "B17"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Visualization — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e2_visual",
+   "desc": "The event visualization is absent or fails to communicate the event."
+  },
+  "made": "B18"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Event quality — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e2_quality",
+   "desc": "The event concept is developed but has identifiable weaknesses."
+  },
+  "made": "B19"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 2: Event quality — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e2_quality",
+   "desc": "The event concept is undeveloped or ineffective."
+  },
+  "made": "B20"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Objective — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e3_objective",
+   "desc": "The objective is stated but unclear or incomplete."
+  },
+  "made": "B21"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Objective — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e3_objective",
+   "desc": "The event objective is absent or cannot be understood."
+  },
+  "made": "B22"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Tech involved — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e3_tech",
+   "desc": "Technologies are identified but their role is unclear or incomplete."
+  },
+  "made": "B23"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Tech involved — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e3_tech",
+   "desc": "The technologies involved are not identified or are materially incorrect."
+  },
+  "made": "B24"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Scoring — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e3_scoring",
+   "desc": "The event scoring method is present but incompletely explained."
+  },
+  "made": "B25"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Scoring — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e3_scoring",
+   "desc": "The event scoring method is absent or unusable."
+  },
+  "made": "B26"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Visualization — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e3_visual",
+   "desc": "The visualization communicates the event only partially or unclearly."
+  },
+  "made": "B27"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Visualization — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e3_visual",
+   "desc": "The event visualization is absent or fails to communicate the event."
+  },
+  "made": "B28"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Event quality — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e3_quality",
+   "desc": "The event concept is developed but has identifiable weaknesses."
+  },
+  "made": "B29"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 3: Event quality — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e3_quality",
+   "desc": "The event concept is undeveloped or ineffective."
+  },
+  "made": "B30"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Objective — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e4_objective",
+   "desc": "The objective is stated but unclear or incomplete."
+  },
+  "made": "B31"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Objective — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e4_objective",
+   "desc": "The event objective is absent or cannot be understood."
+  },
+  "made": "B32"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Tech involved — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e4_tech",
+   "desc": "Technologies are identified but their role is unclear or incomplete."
+  },
+  "made": "B33"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Tech involved — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e4_tech",
+   "desc": "The technologies involved are not identified or are materially incorrect."
+  },
+  "made": "B34"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Scoring — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e4_scoring",
+   "desc": "The event scoring method is present but incompletely explained."
+  },
+  "made": "B35"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Scoring — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e4_scoring",
+   "desc": "The event scoring method is absent or unusable."
+  },
+  "made": "B36"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Visualization — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e4_visual",
+   "desc": "The visualization communicates the event only partially or unclearly."
+  },
+  "made": "B37"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Visualization — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e4_visual",
+   "desc": "The event visualization is absent or fails to communicate the event."
+  },
+  "made": "B38"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Event quality — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "e4_quality",
+   "desc": "The event concept is developed but has identifiable weaknesses."
+  },
+  "made": "B39"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Event 4: Event quality — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "e4_quality",
+   "desc": "The event concept is undeveloped or ineffective."
+  },
+  "made": "B40"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Fewer than two events involve drones/robots",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3.75
+   },
+   "sub": null,
+   "desc": "Fewer than two events involve drones or robots. Binary threshold; no partial variant."
+  },
+  "made": "B41"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Events have significant overlap",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3
+   },
+   "sub": null,
+   "desc": "Events have significant overlap. Apply the existing significant-overlap threshold; no partial variant."
+  },
+  "made": "B42"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Part B catchall — miscellaneous issue",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": "misc",
+   "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+   "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies."
+  },
+  "made": "B43"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Part C: Execution & Logistics",
+   "scoring": "capped",
+   "cap": 15
+  },
+  "made": "C"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Explicit event-to-site mapping",
+   "cap": 1,
+   "sid": "mapping"
+  },
+  "made": "mapping"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Site justifications",
+   "cap": 2.5,
+   "sid": "sites"
+  },
+  "made": "sites"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Visualizations tied to sites",
+   "cap": 1.5,
+   "sid": "sitevisual"
+  },
+  "made": "sitevisual"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Audience considerations",
+   "cap": 2.5,
+   "sid": "audience"
+  },
+  "made": "audience"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Macro visualization/map",
+   "cap": 1.5,
+   "sid": "map"
+  },
+  "made": "map"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Planning considerations: best three, 2 points each",
+   "cap": 6,
+   "sid": "planning"
+  },
+  "made": "planning"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "C",
+   "name": "Miscellaneous",
+   "cap": null,
+   "sid": "misc"
+  },
+  "made": "misc"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Explicit event-to-site mapping — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "mapping",
+   "desc": "The explicit event-to-site mapping is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "C1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Explicit event-to-site mapping — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "mapping",
+   "desc": "No usable event-to-site mapping is provided."
+  },
+  "made": "C2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Site justifications — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "sites",
+   "desc": "The site justifications is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "C3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Site justifications — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2.5
+   },
+   "sub": "sites",
+   "desc": "Site choices are not justified."
+  },
+  "made": "C4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Visualizations tied to sites — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "sitevisual",
+   "desc": "The visualizations tied to sites is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "C5"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Visualizations tied to sites — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": "sitevisual",
+   "desc": "Visualizations are not tied to the selected sites."
+  },
+  "made": "C6"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Audience considerations — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "audience",
+   "desc": "The audience considerations is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "C7"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Audience considerations — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2.5
+   },
+   "sub": "audience",
+   "desc": "Audience considerations are absent or inadequate."
+  },
+  "made": "C8"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Macro visualization/map — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "map",
+   "desc": "The macro visualization/map is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "C9"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Macro visualization/map — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": "map",
+   "desc": "A usable macro visualization or map is absent."
+  },
+  "made": "C10"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Planning consideration 1 — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "planning",
+   "desc": "The selected planning consideration is addressed but incompletely developed.",
+   "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+  },
+  "made": "C11"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Planning consideration 1 — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "planning",
+   "desc": "No additional adequately addressed planning consideration fills this slot.",
+   "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+  },
+  "made": "C12"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Planning consideration 2 — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "planning",
+   "desc": "The selected planning consideration is addressed but incompletely developed.",
+   "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+  },
+  "made": "C13"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Planning consideration 2 — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "planning",
+   "desc": "No additional adequately addressed planning consideration fills this slot.",
+   "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+  },
+  "made": "C14"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Planning consideration 3 — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "planning",
+   "desc": "The selected planning consideration is addressed but incompletely developed.",
+   "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+  },
+  "made": "C15"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Planning consideration 3 — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "planning",
+   "desc": "No additional adequately addressed planning consideration fills this slot.",
+   "note": "Select the three strongest distinct considerations from time, flow, modifications, site impact, risk & safety, or other rational considerations. Record the selected topic for this slot; do not reuse a consideration across slots."
+  },
+  "made": "C16"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Part C catchall — miscellaneous issue",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": "misc",
+   "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+   "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies."
+  },
+  "made": "C17"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Part D: Fairness & Impacts",
+   "scoring": "capped",
+   "cap": 10
+  },
+  "made": "D"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "D",
+   "name": "Fairness matrix/chart",
+   "cap": 2,
+   "sid": "matrix"
+  },
+  "made": "matrix"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "D",
+   "name": "Addresses operational requirements/relevance",
+   "cap": 2,
+   "sid": "relevance"
+  },
+  "made": "relevance"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "D",
+   "name": "Justification",
+   "cap": 5,
+   "sid": "justification"
+  },
+  "made": "justification"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "D",
+   "name": "Overall scoring",
+   "cap": 1,
+   "sid": "overall"
+  },
+  "made": "overall"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "D",
+   "name": "Miscellaneous",
+   "cap": null,
+   "sid": "misc"
+  },
+  "made": "misc"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Fairness matrix/chart — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "matrix",
+   "desc": "The fairness matrix/chart is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "D1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Fairness matrix/chart — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "matrix",
+   "desc": "The fairness matrix or chart is absent or unusable."
+  },
+  "made": "D2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Addresses operational requirements/relevance — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "relevance",
+   "desc": "The addresses operational requirements/relevance is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "D3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Addresses operational requirements/relevance — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "relevance",
+   "desc": "Operational requirements and relevance are not meaningfully addressed."
+  },
+  "made": "D4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Justification — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2.25
+   },
+   "sub": "justification",
+   "desc": "The justification is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "D5"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Justification — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 5
+   },
+   "sub": "justification",
+   "desc": "The fairness justification is absent or fails to support the proposed competition."
+  },
+  "made": "D6"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Overall scoring — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "overall",
+   "desc": "An overall scoring method is present but incompletely or unclearly explained."
+  },
+  "made": "D7"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Overall scoring — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "overall",
+   "desc": "No usable method combines the four event results to determine the overall winner."
+  },
+  "made": "D8"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Part D catchall — miscellaneous issue",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": "misc",
+   "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+   "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies."
+  },
+  "made": "D9"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Part E: Professionalism",
+   "scoring": "capped",
+   "cap": 15
+  },
+  "made": "E"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Verbal briefing",
+   "cap": 7,
+   "sid": "verbal"
+  },
+  "made": "verbal"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Uniform choice",
+   "cap": 1,
+   "sid": "uniform_choice"
+  },
+  "made": "uniform_choice"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Uniform appearance",
+   "cap": 1,
+   "sid": "uniform_appearance"
+  },
+  "made": "uniform_appearance"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Location/background appropriate",
+   "cap": 1,
+   "sid": "background"
+  },
+  "made": "background"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Level & appropriate volume audio",
+   "cap": 2,
+   "sid": "audio"
+  },
+  "made": "audio"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Video quality & shot transitions",
+   "cap": 3,
+   "sid": "video"
+  },
+  "made": "video"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "E",
+   "name": "Miscellaneous",
+   "cap": null,
+   "sid": "misc"
+  },
+  "made": "misc"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Verbal briefing — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3
+   },
+   "sub": "verbal",
+   "desc": "Briefing delivery has material but limited weaknesses in cadence, verbiage, confidence/comfort with material, eye contact/orientation, filler habits, or usage of briefing tools."
+  },
+  "made": "E1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Verbal briefing — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 7
+   },
+   "sub": "verbal",
+   "desc": "The verbal briefing is absent or consistently ineffective."
+  },
+  "made": "E2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Uniform choice — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "uniform_choice",
+   "desc": "The uniform choice is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "E3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Uniform choice — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "uniform_choice",
+   "desc": "Uniform choice is inappropriate."
+  },
+  "made": "E4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Uniform appearance — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "uniform_appearance",
+   "desc": "The uniform appearance is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "E5"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Uniform appearance — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "uniform_appearance",
+   "desc": "Uniform appearance is unprofessional."
+  },
+  "made": "E6"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Location/background appropriate — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": "background",
+   "desc": "The location/background appropriate is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "E7"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Location/background appropriate — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "background",
+   "desc": "The recording location or background is inappropriate."
+  },
+  "made": "E8"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Level & appropriate volume audio — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": "audio",
+   "desc": "The level & appropriate volume audio is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "E9"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Level & appropriate volume audio — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "audio",
+   "desc": "Audio levels or volume prevent effective understanding."
+  },
+  "made": "E10"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Video quality & shot transitions — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": "video",
+   "desc": "The video quality & shot transitions is present but incomplete, unclear, or inconsistently effective."
+  },
+  "made": "E11"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Video quality & shot transitions — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3
+   },
+   "sub": "video",
+   "desc": "Video quality and shot transitions substantially undermine the presentation."
+  },
+  "made": "E12"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "ZIP filename incorrect",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "The filename does not follow LastName1-LastName2-Proposal.zip. Assessed on individual partners; binary requirement, no partial variant."
+  },
+  "made": "E13"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "MP4 filename incorrect",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "The filename does not follow LastName1-LastName2-StratProp.mp4. Assessed on individual partners; binary requirement, no partial variant."
+  },
+  "made": "E14"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "PDF filename incorrect",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "The filename does not follow LastName1-LastName2-StratProp.pdf. Assessed on individual partners; binary requirement, no partial variant."
+  },
+  "made": "E15"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "DOCX filename incorrect",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "The filename does not follow LastName1-StratProp.docx. Assessed on individual partners; binary requirement, no partial variant."
+  },
+  "made": "E16"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Video length — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": null,
+   "desc": "The video is more than 30 and at most 60 seconds outside the 4–5 minute interval. Deviation is measured from the nearest boundary; deviations of at most 30 seconds receive no deduction."
+  },
+  "made": "E17"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Video length — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3.75
+   },
+   "sub": null,
+   "desc": "The video is more than 60 seconds outside the 4–5 minute interval."
+  },
+  "made": "E18"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Presenter 1 on camera — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "On-camera presentation falls more than 2 and at most 5 seconds short of 15 seconds. A shortfall of at most 2 seconds receives no deduction."
+  },
+  "made": "E19"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Presenter 1 on camera — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": null,
+   "desc": "On-camera presentation falls more than 5 seconds short of 15 seconds."
+  },
+  "made": "E20"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Presenter 2 on camera — partial deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "On-camera presentation falls more than 2 and at most 5 seconds short of 15 seconds. A shortfall of at most 2 seconds receives no deduction."
+  },
+  "made": "E21"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Presenter 2 on camera — full deduction",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1.5
+   },
+   "sub": null,
+   "desc": "On-camera presentation falls more than 5 seconds short of 15 seconds."
+  },
+  "made": "E22"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Cover page & documentation errors",
+   "deduction": {
+    "kind": "per",
+    "points": 0.75
+   },
+   "sub": null,
+   "desc": "A cover page or documentation error is present. Apply per distinct error; the draft provides no partial tier."
+  },
+  "made": "E23"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Part E catchall — miscellaneous issue",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": "misc",
+   "desc": "Other issue within this category not covered by an existing code. The grader must specify the deduction and provide a comment describing the issue and justifying the amount. Do not duplicate a deduction already assessed.",
+   "note": "Deduction and grader comment are required; no default deduction. The miscellaneous subcap is a deduction ceiling, not an additional point allocation. The existing category cap still applies."
+  },
+  "made": "E24"
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "category",
+    "A"
+   ],
+   "name": "exclusive",
+   "value": [
+    [
+     "A1",
+     "A2"
+    ],
+    [
+     "A3",
+     "A4"
+    ],
+    [
+     "A5",
+     "A6"
+    ],
+    [
+     "A8",
+     "A9"
+    ],
+    [
+     "A10",
+     "A11"
+    ],
+    [
+     "A12",
+     "A13"
+    ],
+    [
+     "A14",
+     "A15"
+    ]
+   ]
+  }
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "category",
+    "B"
+   ],
+   "name": "exclusive",
+   "value": [
+    [
+     "B1",
+     "B2"
+    ],
+    [
+     "B3",
+     "B4"
+    ],
+    [
+     "B5",
+     "B6"
+    ],
+    [
+     "B7",
+     "B8"
+    ],
+    [
+     "B9",
+     "B10"
+    ],
+    [
+     "B11",
+     "B12"
+    ],
+    [
+     "B13",
+     "B14"
+    ],
+    [
+     "B15",
+     "B16"
+    ],
+    [
+     "B17",
+     "B18"
+    ],
+    [
+     "B19",
+     "B20"
+    ],
+    [
+     "B21",
+     "B22"
+    ],
+    [
+     "B23",
+     "B24"
+    ],
+    [
+     "B25",
+     "B26"
+    ],
+    [
+     "B27",
+     "B28"
+    ],
+    [
+     "B29",
+     "B30"
+    ],
+    [
+     "B31",
+     "B32"
+    ],
+    [
+     "B33",
+     "B34"
+    ],
+    [
+     "B35",
+     "B36"
+    ],
+    [
+     "B37",
+     "B38"
+    ],
+    [
+     "B39",
+     "B40"
+    ]
+   ]
+  }
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "category",
+    "C"
+   ],
+   "name": "exclusive",
+   "value": [
+    [
+     "C1",
+     "C2"
+    ],
+    [
+     "C3",
+     "C4"
+    ],
+    [
+     "C5",
+     "C6"
+    ],
+    [
+     "C7",
+     "C8"
+    ],
+    [
+     "C9",
+     "C10"
+    ],
+    [
+     "C11",
+     "C12"
+    ],
+    [
+     "C13",
+     "C14"
+    ],
+    [
+     "C15",
+     "C16"
+    ]
+   ]
+  }
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "category",
+    "D"
+   ],
+   "name": "exclusive",
+   "value": [
+    [
+     "D1",
+     "D2"
+    ],
+    [
+     "D3",
+     "D4"
+    ],
+    [
+     "D5",
+     "D6"
+    ],
+    [
+     "D7",
+     "D8"
+    ]
+   ]
+  }
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "category",
+    "E"
+   ],
+   "name": "exclusive",
+   "value": [
+    [
+     "E1",
+     "E2"
+    ],
+    [
+     "E3",
+     "E4"
+    ],
+    [
+     "E5",
+     "E6"
+    ],
+    [
+     "E7",
+     "E8"
+    ],
+    [
+     "E9",
+     "E10"
+    ],
+    [
+     "E11",
+     "E12"
+    ],
+    [
+     "E17",
+     "E18"
+    ],
+    [
+     "E19",
+     "E20"
+    ],
+    [
+     "E21",
+     "E22"
+    ]
+   ]
+  }
+ }
+]

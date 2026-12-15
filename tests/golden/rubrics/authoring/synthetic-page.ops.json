@@ -1,0 +1,326 @@
+[
+ {
+  "op": "new_rubric",
+  "args": {
+   "rubric_id": "synthetic-page-1",
+   "title": "Synthetic (every page feature)",
+   "total_points": 20,
+   "minimum": 0.5,
+   "increment": 0.25
+  },
+  "made": "synthetic-page-1"
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "rubric"
+   ],
+   "name": "notes",
+   "value": [
+    "Made for the parity tests: small caps so capping, zeroing and the floor happen often."
+   ]
+  }
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Alpha",
+   "scoring": "capped",
+   "cap": 8
+  },
+  "made": "A"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Alpha one",
+   "cap": 3,
+   "sid": "a1"
+  },
+  "made": "a1"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Alpha two",
+   "cap": 5,
+   "sid": "a2"
+  },
+  "made": "a2"
+ },
+ {
+  "op": "add_subcategory",
+  "args": {
+   "cid": "A",
+   "name": "Alpha misc",
+   "cap": null,
+   "sid": "am"
+  },
+  "made": "am"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Big miss",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3
+   },
+   "sub": "a1",
+   "covers": [
+    "A2-A3"
+   ]
+  },
+  "made": "A1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Small miss",
+   "deduction": {
+    "kind": "per",
+    "points": 1.25,
+    "max_count": 3
+   },
+   "sub": "a1"
+  },
+  "made": "A2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Low",
+   "deduction": {
+    "kind": "fixed",
+    "points": 1
+   },
+   "sub": "a2"
+  },
+  "made": "A3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Mid",
+   "deduction": {
+    "kind": "fixed",
+    "points": 2
+   },
+   "sub": "a2"
+  },
+  "made": "A4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "High",
+   "deduction": {
+    "kind": "fixed",
+    "points": 4
+   },
+   "sub": "a2"
+  },
+  "made": "A5"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Repeat",
+   "deduction": {
+    "kind": "per",
+    "points": 0.75,
+    "max_count": 5,
+    "max_points": 2.5
+   },
+   "sub": "a2"
+  },
+  "made": "A6"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Other alpha",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": "am"
+  },
+  "made": "A7"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Beta",
+   "scoring": "capped",
+   "cap": 7
+  },
+  "made": "B"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Blank",
+   "deduction": {
+    "kind": "fixed",
+    "points": 7
+   },
+   "sub": null,
+   "covers": [
+    "B2",
+    "B3"
+   ]
+  },
+  "made": "B1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Wrong",
+   "deduction": {
+    "kind": "per",
+    "points": 2
+   },
+   "sub": null
+  },
+  "made": "B2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Unsafe",
+   "deduction": {
+    "kind": "fixed",
+    "points": 3
+   },
+   "sub": null,
+   "zeroes_category": true,
+   "review_flag": true
+  },
+  "made": "B3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Other beta",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null
+  },
+  "made": "B4"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Gamma",
+   "scoring": "capped",
+   "cap": 5
+  },
+  "made": "C"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Gamma issue",
+   "deduction": {
+    "kind": "per",
+    "points": 1.5
+   },
+   "sub": null
+  },
+  "made": "C1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Review me",
+   "deduction": {
+    "kind": "fixed",
+    "points": 0.5
+   },
+   "sub": null,
+   "review_flag": true
+  },
+  "made": "C2"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Admin",
+   "scoring": "off_the_top"
+  },
+  "made": "D"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Late",
+   "deduction": {
+    "kind": "per",
+    "points": 2.5,
+    "max_count": 4
+   },
+   "sub": null
+  },
+  "made": "D1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Other admin",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null
+  },
+  "made": "D2"
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "category",
+    "A"
+   ],
+   "name": "exclusive",
+   "value": [
+    [
+     "A3",
+     "A4",
+     "A5"
+    ]
+   ]
+  }
+ },
+ {
+  "op": "set_field",
+  "args": {
+   "where": [
+    "code",
+    "A2"
+   ],
+   "name": "aliases",
+   "value": [
+    "A2P"
+   ]
+  }
+ }
+]

@@ -1,0 +1,330 @@
+[
+ {
+  "op": "new_rubric",
+  "args": {
+   "rubric_id": "SI105-AY27-1-incremental-game-development-75-custom",
+   "title": "SI105 Incremental Game Development",
+   "total_points": 75,
+   "minimum": 0.01,
+   "increment": 0.01
+  },
+  "made": "SI105-AY27-1-incremental-game-development-75-custom"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Functionality",
+   "scoring": "capped",
+   "cap": 25
+  },
+  "made": "A"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Clear Instructions",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess whether the game communicates its objective, controls, and rules clearly enough for a player to begin."
+  },
+  "made": "A1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Validation - Normal Conditions",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess evidence that the student tested expected gameplay and confirmed that common actions and game states worked."
+  },
+  "made": "A2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Validation - Edge Cases",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess evidence that the student tested unusual situations or boundary conditions relevant to the game."
+  },
+  "made": "A3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "A",
+   "name": "Miscellaneous",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Explain any other deduction within this category."
+  },
+  "made": "A4"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Process",
+   "scoring": "capped",
+   "cap": 15
+  },
+  "made": "B"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Overall Scope",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess whether the project sets an appropriate scope for a complete, non-trivial game."
+  },
+  "made": "B1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Version Scope",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess whether the submitted beginning, middle, and final versions have clear, workable scopes."
+  },
+  "made": "B2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Meaningful Iteration",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess whether successive versions add meaningful functionality or improvements and show the student applying Define–Design–Create–Validate."
+  },
+  "made": "B3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "B",
+   "name": "Miscellaneous",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Explain any other deduction within this category."
+  },
+  "made": "B4"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Communication",
+   "scoring": "capped",
+   "cap": 15
+  },
+  "made": "C"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Video Content",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess whether the demo shows key features and changes across the submitted phases, explains validation, and describes how the student used the development method and SI."
+  },
+  "made": "C1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Video Quality",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess whether the screen capture, narration, and pacing make the demonstration easy to follow."
+  },
+  "made": "C2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "C",
+   "name": "Miscellaneous",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Explain any other deduction within this category."
+  },
+  "made": "C3"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Quality",
+   "scoring": "capped",
+   "cap": 20
+  },
+  "made": "D"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Player Experience",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess how well the controls, feedback, game flow, and challenge support play."
+  },
+  "made": "D1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Visual Polish",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess the legibility, consistency, and finish of the game's visual presentation."
+  },
+  "made": "D2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Creativity",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess how substantially the concept differs from the student's Lesson 20 game and how originally it uses mechanics or presentation."
+  },
+  "made": "D3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Wow Factor",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess the impact of distinctive, memorable features or interactions in the finished game."
+  },
+  "made": "D4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "D",
+   "name": "Miscellaneous",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Explain any other deduction within this category."
+  },
+  "made": "D5"
+ },
+ {
+  "op": "add_category",
+  "args": {
+   "name": "Administrative",
+   "scoring": "off_the_top"
+  },
+  "made": "E"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Documentation & Acknowledgment",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess the signed coversheet, documentation, acknowledgment, and required SI conversation export."
+  },
+  "made": "E1"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Late Penalty",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Record the deduction under the applicable course late policy and explain its basis."
+  },
+  "made": "E2"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Professionalism",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess the professional standard of the submission and its accompanying materials."
+  },
+  "made": "E3"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Requirement Adherence",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Assess compliance with assignment requirements such as pygame-ce, file naming, packaging, and the video time limit."
+  },
+  "made": "E4"
+ },
+ {
+  "op": "add_code",
+  "args": {
+   "cid": "E",
+   "name": "Miscellaneous",
+   "deduction": {
+    "kind": "instructor"
+   },
+   "sub": null,
+   "desc": "Explain any other deduction within this category."
+  },
+  "made": "E5"
+ }
+]

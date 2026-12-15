@@ -52,6 +52,37 @@ def fmt_grade(c: int) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+# ---- problems --------------------------------------------------------------------
+ERROR, WARNING = "error", "warning"
+
+
+class Problem(str):
+    """A message about a rubric that also knows where it is. It is the message
+    itself (a str), so it compares equal to the plain text the parity tests
+    and the CLI use. where: ("rubric", field?), ("category", cid, field?),
+    ("sub", cid, sid, field?), ("code", code, field?),
+    ("rule", cid, "exclusive" | "limit", i), ("case", i, field?)."""
+    level: str
+    where: tuple
+
+    def __new__(cls, text: str, where=(), level: str = ERROR):
+        obj = super().__new__(cls, text)
+        obj.where = tuple(where)
+        obj.level = level
+        return obj
+
+    @property
+    def text(self) -> str:
+        return str.__str__(self)
+
+
+def problem(text, where=(), level: str = ERROR) -> Problem:
+    """text as a Problem; one that already is keeps its place unless given one."""
+    if isinstance(text, Problem) and not where:
+        return Problem(text.text, text.where, level)
+    return Problem(str(text), where, level)
+
+
 # ---- the rubric ------------------------------------------------------------------
 @dataclass
 class Deduction:
@@ -113,6 +144,9 @@ class Category:
     limits: list[Limit] = field(default_factory=list)
     codes: list[Code] = field(default_factory=list)
     extra: dict = field(default_factory=dict)
+    tags: list[str] = field(default_factory=list)          # for reports; not scored
+    objective: str = ""
+    retired: list[str] = field(default_factory=list)       # deleted codes, never reused
 
     @property
     def off_the_top(self) -> bool:
@@ -120,6 +154,37 @@ class Category:
 
     def sub(self, sub_id: str) -> SubCategory | None:
         return next((s for s in self.subcategories if s.id == sub_id), None)
+
+
+@dataclass
+class DerivedFrom:
+    """The rubric this one was copied from (Duplicate), for following a rubric
+    across terms."""
+    id: str
+    title: str = ""
+    hash: str = ""                    # the source's rubric_hash when copied
+    copied_on: str = ""               # ISO date
+    renumbered: dict[str, str] = field(default_factory=dict)  # old -> new code, if gaps
+                                                              # were closed after copying
+    extra: dict = field(default_factory=dict)
+
+
+@dataclass
+class Expect:
+    """What a saved test case should score: the total and each category (a capped
+    category's score; an off-the-top category's deduction)."""
+    total_c: int | None = None
+    categories_c: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class RubricCase:                     # not "TestCase": pytest would try to collect it
+    """A saved try-out: selections and adjustments as a session holds them."""
+    name: str
+    sel: dict = field(default_factory=dict)
+    adjustments: list = field(default_factory=list)
+    expect: Expect | None = None      # None: shown, but can't be checked
+    extra: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -133,6 +198,8 @@ class Rubric:
     notes: list[str] = field(default_factory=list)
     extra: dict = field(default_factory=dict)
     source_format: str = SCHEMA          # SCHEMA, or "page" for the browser grader's
+    derived_from: DerivedFrom | None = None
+    tests: list[RubricCase] = field(default_factory=list)
 
     def __post_init__(self):
         self._index()
