@@ -9,7 +9,9 @@ from painter.canvas.client import Canvas
 from painter.quiz.document import new_quiz
 from painter.quiz.items import new_item
 from painter.quiz.sync import ADD, CANVAS_CHANGED, CANVAS_ONLY, CHANGE, CONFLICT, DELETE
-from painter.services.quiz_sync import PushRequest, execute_push, plan_lines, plan_push
+from painter.services.quiz_sync import (
+    PushRequest, execute_push, plan_lines, plan_push, plan_sections,
+)
 from painter.storage.quizbind import binding_file, load_binding
 from painter.storage.quizlib import QuizLibrary, load_quiz, save_quiz
 
@@ -111,7 +113,27 @@ def test_changes_made_in_canvas_are_not_overwritten(canvas, nq, draft):
     assert states["Q3 'Discuss'"] == CANVAS_CHANGED
     assert states["Q2 'Ophelia drowns'"] == CONFLICT
     assert any(s == CANVAS_ONLY for s in states.values())
-    assert plan.total == 0 and any("Left as they are" in n for n in plan.notes)
+    assert plan.total == 0
+    assert any(n.startswith("Since the last push, 1 question changed in Canvas only; "
+                            "1 question changed in both Canvas and Painter.")
+               for n in plan.notes), plan.notes
+
+    # the sections say which side changed what, in words
+    secs = {sec.key: sec for sec in plan_sections(plan)}
+    assert [sec.key for sec in plan_sections(plan)] == ["both", "canvas", "other"]
+    assert secs["canvas"].title == "Changed in Canvas only"
+    (only,) = secs["canvas"].entries
+    assert only.label == "Q3 'Discuss'" and only.lines == [
+        "the question text: “Discuss” became “Discuss, colleague's wording”"]
+    (both,) = secs["both"].entries
+    assert both.lines == ["In Painter: the question text: “Ophelia drowns” became "
+                          "“Ophelia drowns, act 4”",
+                          "In Canvas: the points: from 1 to 4"], both.lines
+    assert both.choice == "send the draft's version"
+    text = "\n".join(plan_lines(plan))
+    assert "  CHANGED IN BOTH PAINTER AND CANVAS (1)\n  [ ] Q2 'Ophelia drowns' — kept as " \
+           "Canvas has it\n        In Painter: the question text" in text
+    assert "entry." not in text and "item_body" not in text and "points_possible" not in text
     plan = plan_push(canvas, PushRequest(draft, 100, overwrite_canvas_changes=True))
     result = execute_push(canvas, plan)
     assert result.ok
@@ -196,7 +218,7 @@ def test_problems_block_and_a_deleted_quiz_is_made_again(canvas, nq, draft):
 
 def test_cli_diff_and_push(run_cli, nq, draft):
     code, out, err = run_cli("quiz", "diff", str(draft), "--base-url", BASE, "--course", "100")
-    assert code == 1 and "+ make the quiz" in out
+    assert code == 1 and "NEW IN PAINTER" in out and "+ The quiz itself" in out
     code, out, err = run_cli("quiz", "push", str(draft), "--base-url", BASE, "--course", "100",
                              "--dry-run")
     assert code == 0 and "Dry run" in out and not nq.quizzes
@@ -220,7 +242,8 @@ def test_canvas_rewrites_are_reported_and_failures_dont_stop_the_rest(canvas, nq
     nq.fail_titles = {"Ophelia drowns"}
     plan, result = push(canvas, draft)
     assert len(result.failed) == 1 and "Ophelia drowns" in result.failed[0]
-    assert any("entry.item_body" in u for u in result.unverified)
+    assert "Q3 'Discuss': Canvas holds a different question text from what was sent" in \
+        result.unverified, result.unverified
     assert not result.ok
     b = load_binding(draft, BASE, 100)
     assert len(b["items"]) == 2                     # the others were made and recorded

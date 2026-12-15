@@ -23,6 +23,7 @@ import copy
 import html
 import re
 
+from painter.quiz.changes import changes
 from painter.quiz.document import quiz_to_canvas
 from painter.quiz.items import SERVER_ITEM_KEYS, item_to_canvas, read_only
 from painter.quiz.media import is_local
@@ -199,8 +200,10 @@ class ItemDiff:
     item_id: str | None             # the draft card's id (None: Canvas only)
     canvas_id: str | None           # Canvas's id (None: not in Canvas yet)
     label: str = ""
-    fields: list[str] = field(default_factory=list)   # what differs, for showing
+    fields: list[str] = field(default_factory=list)   # payload paths that differ
     selected: bool = True           # what a push does by default
+    in_painter: list[str] = field(default_factory=list)   # changed since the push, in words
+    in_canvas: list[str] = field(default_factory=list)    # changed in Canvas, in words
 
 
 @dataclass
@@ -210,6 +213,8 @@ class QuizDiff:
     items: list[ItemDiff]
     moved: bool                      # the questions' order differs in Canvas
     media: list[str]                 # media/ paths to upload first
+    quiz_in_painter: list[str] = field(default_factory=list)  # the settings' changes,
+    quiz_in_canvas: list[str] = field(default_factory=list)   # in words, on each side
 
     def doing(self) -> list[ItemDiff]:
         return [d for d in self.items if d.selected and d.state in PUSHABLE]
@@ -237,6 +242,14 @@ def _fields(new: dict, old: dict) -> list[str]:
     return out
 
 
+def sides(state: str, local, pushed, remote, remote_base) -> tuple[list, list]:
+    """(changed in Painter, changed in Canvas), in words, for the states that have them."""
+    mine = changes(canon(local), canon(pushed)) if state in (CHANGE, CONFLICT) else []
+    theirs = changes(canon(remote), canon(remote_base)) \
+        if state in (CANVAS_CHANGED, CONFLICT) else []
+    return mine, theirs
+
+
 def classify(local, pushed, remote, remote_base) -> str:
     """One question or the quiz: what changed since the last push."""
     if remote is None:
@@ -261,16 +274,18 @@ def _remote_quiz_view(remote_quiz: dict | None, local: dict) -> dict | None:
     return {k: copy.deepcopy(remote_quiz.get(k)) for k in local}
 
 
-def _quiz_state(doc, binding, remote_quiz, hashes, overwrite) -> tuple[str, list, bool]:
+def _quiz_state(doc, binding, remote_quiz, hashes, overwrite) -> tuple:
+    """(state, fields, selected, (in Painter, in Canvas))."""
     local = quiz_payload(doc, binding, hashes)
     snap = binding.get("quiz") or {}
     if not binding.get("assignment_id") or remote_quiz is None:
-        return ADD, [], True
+        return ADD, [], True, ([], [])
     remote = _remote_quiz_view(remote_quiz, local)
     state = classify(local, snap.get("pushed"), remote, snap.get("remote"))
     fields = _fields(local, snap.get("pushed") or {}) if state in (CHANGE, CONFLICT) else \
         _fields(remote, snap.get("remote") or {}) if state == CANVAS_CHANGED else []
-    return state, fields, state == CHANGE or (state == CONFLICT and overwrite)
+    both = sides(state, local, snap.get("pushed"), remote, snap.get("remote"))
+    return state, fields, state == CHANGE or (state == CONFLICT and overwrite), both
 
 
 def _item_diff(n, item, binding, remote_items, hashes, overwrite, recreate) -> ItemDiff:
@@ -290,7 +305,10 @@ def _item_diff(n, item, binding, remote_items, hashes, overwrite, recreate) -> I
     fields = _fields(local, snap.get("pushed") or {}) if state in (CHANGE, CONFLICT) else \
         _fields(mine, snap.get("remote") or {}) if state == CANVAS_CHANGED else []
     sel = state == CHANGE or (state in (CONFLICT, CANVAS_CHANGED) and overwrite)
-    return ItemDiff(state, item["id"], snap.get("canvas_id"), label, fields, sel)
+    mine_words, theirs_words = sides(state, local, snap.get("pushed"), mine,
+                                     snap.get("remote"))
+    return ItemDiff(state, item["id"], snap.get("canvas_id"), label, fields, sel,
+                    mine_words, theirs_words)
 
 
 def desired_order(doc: dict, binding: dict) -> list[str]:
@@ -304,7 +322,8 @@ def compare(doc: dict, binding: dict, remote_quiz: dict | None, remote_items: li
             hashes: dict, overwrite: bool = False, recreate: bool = False) -> QuizDiff:
     """What a push of doc to the binding's course would do."""
     by_id = {str(qi.get("id")): qi for qi in remote_items or []}
-    state, qfields, _ = _quiz_state(doc, binding, remote_quiz, hashes, overwrite)
+    state, qfields, _, (q_mine, q_theirs) = _quiz_state(doc, binding, remote_quiz, hashes,
+                                                         overwrite)
     diffs = [_item_diff(n, it, binding, by_id, hashes, overwrite, recreate)
              for n, it in enumerate(doc.get("items") or [], start=1)]
     present = {i["id"] for i in doc.get("items") or []}
@@ -324,4 +343,4 @@ def compare(doc: dict, binding: dict, remote_quiz: dict | None, remote_items: li
     remote_order = [str(qi.get("id")) for qi in sorted(
         remote_items or [], key=lambda q: q.get("position") or 0) if str(qi.get("id")) in order]
     media = sorted(p for p in local_media(doc) if p in hashes)
-    return QuizDiff(state, qfields, diffs, order != remote_order, media)
+    return QuizDiff(state, qfields, diffs, order != remote_order, media, q_mine, q_theirs)

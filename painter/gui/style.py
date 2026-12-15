@@ -94,6 +94,14 @@ QPushButton[role="primary"] { background: ${primary}; color: ${on_primary}; bord
 QPushButton[role="primary"]:hover { background: ${primary_hover}; border: 2px solid ${ink}; }
 QPushButton[role="secondary"] { background: ${surface}; border: 2px solid ${secondary}; font-weight: 600; }
 QPushButton[role="secondary"]:hover { background: ${secondary_tint}; }
+QFrame#pushsection { background: ${surface}; border: 1px solid ${line}; border-left: 6px solid ${line};
+  border-radius: 10px; }
+QFrame#pushsection[kind="painter"], QFrame#pushsection[kind="new"] { border-left-color: ${secondary}; }
+QFrame#pushsection[kind="canvas"] { border-left-color: ${primary}; background: ${primary_tint}; }
+QFrame#pushsection[kind="both"] { border-left-color: ${highlight}; background: ${highlight_tint}; }
+QFrame#pushsection[kind="removed"], QFrame#pushsection[kind="deleted"] { border-left-color: ${field_border}; }
+QLabel#pushhead { font-size: 15px; }
+QLabel#pushdetail { color: ${ink}; font-size: 13px; }
 QPushButton[role="danger"] { background: ${highlight}; color: ${on_highlight}; border: 0;
   font-weight: 600; }
 QPushButton[role="danger"]:hover { background: #9C2249; border: 2px solid ${ink}; }

@@ -4,21 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QCheckBox, QMessageBox, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QFrame, QMessageBox, QVBoxLayout
 
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label, show_problem
-from painter.quiz.sync import (
-    ADD, CANT_CREATE, CANVAS_CHANGED, CANVAS_ONLY, CONFLICT, DELETE, DELETED_IN_CANVAS,
-    UNCHANGED,
+from painter.quiz.sync import UNCHANGED
+from painter.services.quiz_sync import (
+    PushRequest, also_lines, execute_push, plan_push, plan_sections,
 )
-from painter.quiz.windows import describe
-from painter.services.quiz_sync import STATE_TEXT, PushRequest, execute_push, plan_push
-
-# Rows the user can tick, and what ticking does.
-CHOICE_TEXT = {CONFLICT: "replace Canvas's version with the draft's",
-               CANVAS_CHANGED: "replace Canvas's version with the draft's",
-               DELETE: "remove it from Canvas", DELETED_IN_CANVAS: "add it again"}
 
 
 def confirm(parent, plan) -> bool:
@@ -113,48 +106,59 @@ class QuizPushView(View):
         self.notes.set("attention" if plan.notes else "info",
                        "Before you push" if plan.notes else "",
                        "<br>".join(plan.notes))
-        self._quiz_row(plan)
-        for d in plan.diff.items:
-            if d.state != UNCHANGED:
-                self.rows.addWidget(self._item_row(d))
-        if plan.diff.moved:
-            self.rows.addWidget(label("~ The questions are put in the draft's order.", ""))
-        for p in plan.uploads + plan.hot_uploads:
-            self.rows.addWidget(label(f"+ Upload image {p}", ""))
-        for a in plan.windows.actions:
-            line = describe(a)
-            self.rows.addWidget(label(line[0] + " " + line[2].upper() + line[3:], ""))
+        sections = plan_sections(plan)
+        for sec in sections:
+            self.rows.addWidget(self._section(plan, sec))
+        if plan.diff.quiz == UNCHANGED:
+            self.rows.addWidget(label("The quiz's settings are the same in Canvas.", "muted"))
+        also = also_lines(plan)
+        if also:
+            box = QFrame()
+            box.setObjectName("pushsection")
+            lay = QVBoxLayout(box)
+            lay.setContentsMargins(16, 12, 16, 12)
+            lay.addWidget(label("<b>Also</b>", "pushhead"))
+            for line in also:
+                lay.addWidget(label(line, "", wrap=True))
+            self.rows.addWidget(box)
+        if not sections and not also:
+            self.rows.addWidget(label("Nothing differs from Canvas.", "muted"))
         self._refresh()
 
-    def _quiz_row(self, plan) -> None:
-        d = plan.diff
-        if d.quiz == ADD:
-            text = "+ Make the quiz in this course (unpublished)"
-        elif d.quiz == UNCHANGED:
-            text = "The quiz's settings are the same in Canvas"
-        else:
-            text = f"~ Quiz settings: {STATE_TEXT.get(d.quiz, d.quiz)}"
-        if plan.group_to_create:
-            text += f"; make gradebook group {plan.group_to_create!r}"
-        if d.quiz in (CONFLICT, CANVAS_CHANGED):
-            box = QCheckBox(text + " — replace with the draft's")
-            box.setChecked(plan.replace_quiz)
-            box.toggled.connect(lambda on: (setattr(plan, "replace_quiz", on), self._refresh()))
-            self.rows.addWidget(box)
-        else:
-            self.rows.addWidget(label(text + (f" ({', '.join(d.quiz_fields)})"
-                                              if d.quiz_fields else ""), ""))
+    def _section(self, plan, sec) -> QFrame:
+        """One kind of change: a heading, what it means, then each question with
+        what changed (and a tick where the choice is the user's)."""
+        box = QFrame()
+        box.setObjectName("pushsection")
+        box.setProperty("kind", sec.key)
+        lay = QVBoxLayout(box)
+        lay.setContentsMargins(16, 12, 16, 12)
+        lay.setSpacing(6)
+        n = len(sec.entries)
+        lay.addWidget(label(f"<b>{sec.title}</b> · {n} item{'s' * (n != 1)}", "pushhead"))
+        lay.addWidget(label(sec.explain, "muted", wrap=True))
+        for e in sec.entries:
+            lay.addWidget(self._entry(plan, sec, e))
+            for line in e.lines:
+                detail = label(line, "pushdetail", wrap=True)
+                detail.setContentsMargins(26, 0, 0, 0)
+                lay.addWidget(detail)
+        return box
 
-    def _item_row(self, d):
-        what = STATE_TEXT.get(d.state, d.state)
-        detail = f" ({', '.join(d.fields[:4])})" if d.fields else ""
-        if d.state in CHOICE_TEXT:
-            box = QCheckBox(f"{d.label}: {what}{detail} — {CHOICE_TEXT[d.state]}")
-            box.setChecked(d.selected)
-            box.toggled.connect(lambda on, x=d: (setattr(x, "selected", on), self._refresh()))
-            return box
-        mark = "+" if d.state == ADD else "·" if d.state in (CANVAS_ONLY, CANT_CREATE) else "~"
-        return label(f"{mark} {d.label}: {what}{detail}", "muted" if mark == "·" else "")
+    def _entry(self, plan, sec, e):
+        if not e.choice:
+            mark = {"painter": "~", "new": "+", "other": "·"}.get(sec.key, "~")
+            return label(f"{mark} {e.label}", "muted" if sec.key == "other" else "")
+        box = QCheckBox(f"{e.label} — tick to {e.choice}")
+        if e.diff is None:                                   # the quiz's settings
+            box.setChecked(plan.replace_quiz)
+            box.toggled.connect(lambda on: (setattr(plan, "replace_quiz", on),
+                                            self._refresh()))
+        else:
+            box.setChecked(e.diff.selected)
+            box.toggled.connect(lambda on, x=e.diff: (setattr(x, "selected", on),
+                                                      self._refresh()))
+        return box
 
     def _refresh(self) -> None:
         plan = self.plan

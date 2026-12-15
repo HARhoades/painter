@@ -4,7 +4,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtWidgets import QCheckBox  # noqa: E402
+from PySide6.QtWidgets import QCheckBox, QLabel  # noqa: E402
 
 from conftest import connect_window  # noqa: E402
 from fake_new_quizzes import FakeNewQuizzes  # noqa: E402
@@ -66,7 +66,13 @@ def test_a_question_changed_in_canvas_is_replaced_only_when_ticked(setup, qtbot)
     assert "Nothing to push" in view.summary.text()
     box = next(b for b in view.findChildren(QCheckBox) if "First" in b.text()
                and not b.isHidden())
-    assert "changed in Canvas" in box.text() and not box.isChecked()
+    assert not box.isChecked()
+    section = box.parentWidget()
+    assert section.property("kind") == "canvas"
+    texts = [w.text() for w in section.findChildren(QLabel)]
+    assert "<b>Changed in Canvas only</b> · 1 item" in texts
+    assert "the question text: “First” became “First, edited in Canvas”" in texts, texts
+    assert "Since the last push, 1 question changed in Canvas only." in view.notes.text.text()
     box.setChecked(True)
     assert "1 change(s)" in view.summary.text()
     checked(window, qtbot, view.push)

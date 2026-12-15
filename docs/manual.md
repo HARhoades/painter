@@ -27,11 +27,12 @@ python canvas_fetch_submissions.py <command> [options]     (the old script name)
 11. [painter quiz export](#painter-quiz-export)
 12. [painter quiz uploads](#painter-quiz-uploads)
 13. [Quiz drafts: painter quiz new, validate, show](#quiz-drafts-painter-quiz-new-validate-show)
-14. [Rubric files: painter rubric](#rubric-files-painter-rubric)
-15. [Exit status](#exit-status)
-16. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
-17. [Old options to new commands](#old-options-to-new-commands)
-18. [The window: painter-gui](#the-window-painter-gui)
+14. [Pushing a quiz: painter quiz diff, push](#pushing-a-quiz-painter-quiz-diff-push)
+15. [Rubric files: painter rubric](#rubric-files-painter-rubric)
+16. [Exit status](#exit-status)
+17. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
+18. [Old options to new commands](#old-options-to-new-commands)
+19. [The window: painter-gui](#the-window-painter-gui)
 
 ## Setup
 
@@ -60,6 +61,8 @@ The token is only ever sent to your Canvas host, and only over https.
 | `painter quiz new` | make a quiz draft in the library (offline) |
 | `painter quiz validate DRAFT...` | check drafts before a push (offline) |
 | `painter quiz show DRAFT` | a draft at a glance (offline) |
+| `painter quiz diff DRAFT` | what a push of a draft would change in a course |
+| `painter quiz push DRAFT` | make or update a draft's quiz in a course: plan, confirm, push, verify |
 | `painter rubric check FILE...` | check rubric files for grading with a rubric (offline) |
 | `painter rubric new TITLE --folder DIR` | make a rubric file in the rubric folder (offline) |
 | `painter rubric show FILE` | a rubric at a glance (offline) |
@@ -544,7 +547,7 @@ A quiz draft is a New Quiz written in Painter, kept as a folder in your
 **quiz library**: a folder you choose (in the window, Settings › Quizzes).
 Each draft folder holds `quiz.json`. Drafts hold no student data, so the
 library can live on OneDrive or in git. These commands work offline; nothing
-is sent to Canvas (pushing drafts to Canvas comes in a later version).
+is sent to Canvas by these; pushing is `painter quiz push` (next section).
 
 - `painter quiz new TITLE --library DIR` makes a blank draft. The folder name
   comes from the title (`Hamlet: Act 3` → `hamlet-act-3`, then `-2`, `-3`…).
@@ -569,6 +572,53 @@ that Painter doesn't model is kept in the file too, so nothing is lost.
 
 `quiz.json` is plain JSON, sorted and indented so changes are easy to see in
 a diff. You can edit it by hand; `painter quiz validate` checks the result.
+
+## Pushing a quiz: painter quiz diff, push
+
+```
+painter quiz diff DRAFT --course ID
+painter quiz push DRAFT --course ID [--dry-run] [--yes] [--overwrite-canvas-changes]
+                  [--recreate-deleted] [--delete-with-attempts]
+```
+
+The first push makes the quiz in the course (unpublished); later pushes update
+it. Painter keeps a record per course in the draft's `.canvas/` folder of
+what it sent and what Canvas held afterwards, so it can tell apart what was
+changed in the draft from what was changed in Canvas since the last push. In
+the window it is **Push to Canvas…** in the quiz editor, with the same plan.
+
+The plan groups every question (and the quiz's settings) by what happened,
+and says what changed in words, for example "the question text: “Third”
+became “Third, with a new final sentence.”", "the points: from 1 to 5" or
+"the due date: from Mon 30 Nov 2026, 23:59 to Tue 1 Dec 2026, 23:59" (in
+your computer's time zone):
+
+- **Changed in Painter**: edited in the draft only. Pushed.
+- **Changed in both Painter and Canvas**: each side's edits are listed ("In
+  Painter: …", "In Canvas: …"). Canvas's version is kept unless ticked (or
+  `--overwrite-canvas-changes`); then the draft's is sent and the Canvas edits
+  are lost.
+- **Changed in Canvas only**: the draft hasn't changed. Kept as Canvas has it
+  unless ticked, which puts the draft's version back.
+- **New in Painter**, **Removed from the draft**, **Deleted in Canvas**,
+  **Not pushed** (only in Canvas, or a kind the API can't create), then the
+  other steps (gradebook group, images, access windows, order).
+
+After a push, everything sent is read back; anything Canvas holds differently
+is reported by question and in words ("Q3 'Discuss': Canvas holds a different
+question text from what was sent").
+
+| Option | Meaning |
+|---|---|
+| `--dry-run` | show the plan; change nothing |
+| `--yes` | push without asking |
+| `--overwrite-canvas-changes` | replace what was changed in Canvas (or in both) with the draft's version |
+| `--recreate-deleted` | add again the questions deleted in Canvas |
+| `--delete-with-attempts` | remove questions taken out of the draft even after students have taken the quiz |
+
+`painter quiz diff` shows the same plan and exits 0 when Canvas matches the
+draft, 1 when they differ, 2 when something was changed in both or the draft
+has something to fix.
 
 ## Rubric files: painter rubric
 
@@ -1277,7 +1327,8 @@ instead.
    (so a comment that did arrive isn't sent twice) and asks you to confirm.
 
 **Quizzes.** Write New Quizzes and check every question before they go
-to Canvas (pushing them to Canvas comes in a later version). This works
+to Canvas; **Push to Canvas…** in the editor sends one to the chosen course
+(see [Pushing a quiz](#pushing-a-quiz-painter-quiz-diff-push)). Writing works
 offline, before connecting to Canvas.
 
 1. The first time, choose a **quiz library folder** (also in Settings ›
