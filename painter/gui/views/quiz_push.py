@@ -12,6 +12,7 @@ from painter.quiz.sync import (
     ADD, CANT_CREATE, CANVAS_CHANGED, CANVAS_ONLY, CONFLICT, DELETE, DELETED_IN_CANVAS,
     UNCHANGED,
 )
+from painter.quiz.windows import describe
 from painter.services.quiz_sync import STATE_TEXT, PushRequest, execute_push, plan_push
 
 # Rows the user can tick, and what ticking does.
@@ -120,6 +121,9 @@ class QuizPushView(View):
             self.rows.addWidget(label("~ The questions are put in the draft's order.", ""))
         for p in plan.uploads + plan.hot_uploads:
             self.rows.addWidget(label(f"+ Upload image {p}", ""))
+        for a in plan.windows.actions:
+            line = describe(a)
+            self.rows.addWidget(label(line[0] + " " + line[2].upper() + line[3:], ""))
         self._refresh()
 
     def _quiz_row(self, plan) -> None:

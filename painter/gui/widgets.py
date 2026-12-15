@@ -3,11 +3,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QPointF, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QFileDialog, QFrame, QHBoxLayout, QLabel, QLayout, QLineEdit, QPushButton, QScrollArea,
-    QSizePolicy, QToolButton, QVBoxLayout, QWidget, QWidgetItem,
+    QAbstractSlider, QAbstractSpinBox, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel,
+    QLayout, QLineEdit, QPushButton, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout,
+    QWidget, QWidgetItem,
 )
 
 from painter.domain.freshness import Freshness, describe
@@ -15,6 +16,26 @@ from painter.gui.style import ICONS as ICON_DIR, PAINTER
 
 ICONS = {"ok": "✓", "attention": "⚠", "info": "ⓘ", "error": "✕",
          "cached": "↺", "run": "●", "bad": "✕"}
+
+
+WHEEL_GUARDED = (QAbstractSpinBox, QComboBox, QAbstractSlider)
+
+
+class WheelGuard(QObject):
+    """Scrolling a page never changes a value by accident: a number box, a
+    drop-down, a date or a slider takes the mouse wheel only once it has the
+    focus (clicked or tabbed into). Otherwise the wheel scrolls the page under
+    it. Installed on the application, so every screen has it."""
+
+    def eventFilter(self, obj, event):              # noqa: N802 (Qt name)
+        kind = event.type()
+        if kind == QEvent.Polish and isinstance(obj, WHEEL_GUARDED):
+            if obj.focusPolicy() == Qt.WheelFocus:     # the wheel mustn't give it focus
+                obj.setFocusPolicy(Qt.StrongFocus)
+        elif kind == QEvent.Wheel and isinstance(obj, WHEEL_GUARDED) and not obj.hasFocus():
+            event.ignore()                  # skipped: Qt passes it on to the page
+            return True
+        return False
 
 
 def restyle(w: QWidget, **props) -> QWidget:

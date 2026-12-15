@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from painter.gui.grade_jobs import GradePostJobs
 from painter.gui.session import Session
 from painter.gui.style import ICONS, build_qss, load_fonts
-from painter.gui.widgets import Banner, Logo, button, hbox, label, restyle
+from painter.gui.widgets import Banner, Logo, WheelGuard, button, hbox, label, restyle
 from painter.gui.worker import TaskRunner
 
 LATER = ["Roster CSV", "Organize by section", "Quiz export", "Quiz uploads"]
@@ -56,6 +56,8 @@ class MainWindow(QMainWindow):
 
     def __init__(self, session: Session | None = None):
         super().__init__()
+        self.wheel_guard = WheelGuard(self)
+        QApplication.instance().installEventFilter(self.wheel_guard)
         self.session = session or Session()
         self.runner = TaskRunner(self)          # downloads, checks, posting: one at a time
         self.runner.busy.connect(self._busy)

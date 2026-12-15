@@ -4,12 +4,13 @@ from __future__ import annotations
 from painter.quiz import points, types
 from painter.quiz.media import check_images, html_in, images_in, is_local
 from painter.quiz.document import (
-    CORRECTNESS_QUALIFIERS, DATE_KEYS, GRADING_TYPES, RESPONSE_QUALIFIERS, RESULT_DATES, SCHEMA,
+    CORRECTNESS_QUALIFIERS, GRADING_TYPES, RESPONSE_QUALIFIERS, RESULT_DATES, SCHEMA,
     SCORE_TO_KEEP, bad_ip_ranges, parse_when, set_in_canvas_on,
 )
 from painter.quiz.fields import Problem, Problems
 from painter.quiz.items import CALCULATORS, read_only
 from painter.quiz.types._shared import html_empty
+from painter.quiz.windows import dates_problems, window_problems
 
 
 def card_label(n: int, item: dict) -> str:
@@ -121,20 +122,11 @@ def _check_points(doc: dict, p: Problems) -> None:
 
 
 def _check_dates(doc: dict, p: Problems) -> None:
-    """Available from <= due <= until."""
-    d = doc.get("dates") or {}
-    when = {}
-    for key, name in zip(DATE_KEYS, ("available from", "due", "until")):
-        if d.get(key) and parse_when(d[key]) is None:
-            p("dates", f"the {name} date is not a date and time")
-        when[key] = parse_when(d.get(key))
-    un, due, lock = (when[k] for k in DATE_KEYS)
-    if un and due and un > due:
-        p("dates", "the quiz is due before it is available")
-    if due and lock and due > lock:
-        p("dates", "the quiz is due after it closes (until)")
-    if un and lock and un >= lock:
-        p("dates", "the quiz closes before it opens")
+    """Available from <= due <= until, for the quiz and each access window."""
+    for message in dates_problems(doc.get("dates") or {}):
+        p("dates", message)
+    for message, blocks in window_problems(doc):
+        p("windows", message, blocking=blocks)
 
 
 def _check_set_in_canvas(s: dict, p: Problems) -> None:

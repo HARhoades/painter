@@ -1,8 +1,9 @@
 """Push a quiz draft to a Canvas course: plan, execute, verify (plan section 3.5).
 
 plan_push only reads Canvas. execute_push makes the changes in this order:
-gradebook group, images in text (course files), the quiz, hot spot images,
-new questions, changed questions, removed questions, the questions' order.
+gradebook group, images in text (course files), the quiz, its access windows
+(one assignment override per section, quiz.windows), hot spot images, new
+questions, changed questions, removed questions, the questions' order.
 Each step that changes Canvas is recorded in the draft's course record at
 once (storage.quizbind), so a push stopped halfway can be pushed again.
 Then everything pushed is read back and compared ("verified"); the snapshot
@@ -32,6 +33,7 @@ from painter.quiz.sync import (
     hotspot_media, item_payload, local_media, quiz_payload, remote_item_payload,
 )
 from painter.quiz.validate import card_label
+from painter.quiz.windows import WindowPlan, describe, plan_overrides, same_dates, windows
 from painter.services.quiz_authoring import check_drafts
 from painter.storage.quizbind import (
     load_binding, media_hashes, new_binding, read_media, save_binding,
@@ -67,6 +69,7 @@ class PushPlan:
     hot_uploads: list[str] = field(default_factory=list)   # hot spot images
     manual: list[str] = field(default_factory=list)        # set in Canvas by hand
     replace_quiz: bool = False      # the window's tick: replace settings changed in Canvas
+    windows: WindowPlan = field(default_factory=WindowPlan)   # access windows
 
     @property
     def quiz_selected(self) -> bool:
@@ -81,7 +84,8 @@ class PushPlan:
         if self.diff is None:
             return 0
         return (int(self.quiz_selected) + len(self.diff.doing()) + int(self.diff.moved) +
-                len(self.uploads) + len(self.hot_uploads) + int(bool(self.group_to_create)))
+                len(self.uploads) + len(self.hot_uploads) + int(bool(self.group_to_create)) +
+                len(self.windows.actions))
 
 
 @dataclass
@@ -147,6 +151,26 @@ def _uploads(plan: PushPlan) -> None:
             (plan.hot_uploads if path in hot else plan.uploads).append(path)
 
 
+def _windows(canvas: Canvas, plan: PushPlan) -> None:
+    """The access windows as overrides in this course: which to make, change or
+    remove, and the sections the course doesn't have."""
+    owned = plan.binding.get("overrides") or {}
+    if not windows(plan.doc) and not owned:
+        return
+    cid, aid = plan.request.course_id, plan.binding.get("assignment_id")
+    sections = canvas.sections(cid) if windows(plan.doc) else []
+    overrides = canvas.assignment_overrides(cid, aid) if aid else []
+    plan.windows = plan_overrides(plan.doc, sections, overrides, owned)
+    for window, section in plan.windows.missing:
+        plan.notes.append(f"Access window {window!r} names section {section!r}, which this "
+                          "course doesn't have: its students would get the quiz's own dates. "
+                          f"(Sections here: {', '.join(s.get('name') or '' for s in sections)})")
+    taken = [a.section for a in plan.windows.actions if a.adopted]
+    if taken:
+        plan.notes.append("Dates set in Canvas for these sections are replaced by the "
+                          f"draft's access windows: {', '.join(taken)}.")
+
+
 def _attempt_rules(plan: PushPlan) -> None:
     if not plan.attempts:
         return
@@ -178,6 +202,7 @@ def plan_push(canvas: Canvas, req: PushRequest, reporter: Reporter | None = None
     plan.diff = compare(plan.doc, plan.binding, quiz, items, plan.hashes,
                         req.overwrite_canvas_changes, req.recreate_deleted)
     _uploads(plan)
+    _windows(canvas, plan)
     _attempt_rules(plan)
     for state, what in ((CONFLICT, "changed both here and in Canvas"),
                         (CANVAS_CHANGED, "changed in Canvas since the last push")):
@@ -276,6 +301,45 @@ def _push_quiz(run: _Run) -> None:
         run.save()
         run.did("quiz settings updated")
     run.tick("quiz")
+
+
+def _push_windows(run: _Run) -> None:
+    """One override per section in an access window; Painter's own are updated
+    or removed. Each is recorded at once, so a stopped push can go again."""
+    owned = run.b.setdefault("overrides", {})
+    for a in run.plan.windows.actions:
+        line = describe(a)[2:]
+        try:
+            if a.kind == "create":
+                o = run.canvas.create_assignment_override(run.cid, run.aid, a.section_id,
+                                                          a.dates)
+                owned[a.section_id] = str(o.get("id"))
+            elif a.kind == "update":
+                run.canvas.update_assignment_override(run.cid, run.aid, a.override_id,
+                                                      a.dates)
+                owned[a.section_id] = a.override_id
+            else:
+                run.canvas.delete_assignment_override(run.cid, run.aid, a.override_id)
+                owned.pop(a.section_id, None)
+            run.save()
+            run.did(line)
+        except (CanvasHTTPError, requests.ConnectionError, requests.Timeout) as exc:
+            run.failed(line, exc)
+        run.tick(line)
+
+
+def _verify_windows(run: _Run) -> None:
+    wanted = run.plan.windows.wanted
+    if not wanted and not run.plan.windows.actions:
+        return
+    have = {str(o.get("course_section_id")): o
+            for o in run.canvas.assignment_overrides(run.cid, run.aid)}
+    for sid, dates in wanted.items():
+        o = have.get(sid)
+        if o is None or not same_dates(dates, o):
+            name = (o or {}).get("title") or f"section {sid}"
+            run.result.unverified.append(f"access window for {name}: Canvas has "
+                                         + ("no override" if o is None else "other dates"))
 
 
 def _push_items(run: _Run) -> None:
@@ -406,10 +470,12 @@ def execute_push(canvas: Canvas, plan: PushPlan,
     _push_quiz(run)
     if not run.b.get("assignment_id"):
         return run.result
+    _push_windows(run)
     _upload_hotspot_images(run)
     _push_items(run)
     _order(run)
     _verify(run)
+    _verify_windows(run)
     _republish(run)
     if plan.manual:
         run.result.notes.append("Set these in the quiz's Settings tab in Canvas: " +
@@ -439,6 +505,7 @@ def plan_lines(plan: PushPlan) -> list[str]:
     if quiz_word and plan.quiz_selected:
         lines.append(f"  {quiz_word}" + (f" ({', '.join(d.quiz_fields)})"
                                          if d.quiz_fields else ""))
+    lines += [f"  {describe(a)}" for a in plan.windows.actions]
     for x in d.items:
         if x.state == "unchanged":
             continue

@@ -8,14 +8,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QDateTime, Qt, QUrl, Signal
+from PySide6.QtCore import QDate, QDateTime, QTime, Qt, QUrl, Signal
 from PySide6.QtGui import (
-    QFont, QImage, QKeySequence, QShortcut, QTextCharFormat, QTextFormat, QTextImageFormat,
-    QTextListFormat,
+    QBrush, QColor, QFont, QIcon, QImage, QKeySequence, QPixmap, QShortcut, QTextCharFormat,
+    QTextCursor, QTextFormat, QTextImageFormat, QTextListFormat,
 )
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDateTimeEdit, QDoubleSpinBox, QFileDialog, QFrame, QInputDialog,
-    QLineEdit, QPlainTextEdit, QSpinBox, QTextEdit, QVBoxLayout, QWidget,
+    QCheckBox, QColorDialog, QComboBox, QDateEdit, QDoubleSpinBox, QFileDialog, QFrame,
+    QInputDialog, QLineEdit, QMenu, QPlainTextEdit, QSpinBox, QTextEdit, QTimeEdit, QVBoxLayout,
+    QWidget,
 )
 
 from painter.gui.rich_text import doc_to_html, image_html, is_simple_html
@@ -23,6 +24,12 @@ from painter.gui.widgets import button, hbox, label, restyle
 from painter.storage.quizlib import add_media
 
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.gif *.webp *.svg *.bmp)"
+# Text colours dark enough to read on white (contrast 4.5:1 or more), and light
+# highlights that black text stays readable on.
+TEXT_COLOURS = (("Red", "#C62828"), ("Orange", "#B34700"), ("Green", "#2E7D32"),
+                ("Blue", "#1565C0"), ("Purple", "#6A1B9A"), ("Grey", "#555555"))
+HIGHLIGHTS = (("Yellow", "#FFF176"), ("Green", "#C5E1A5"), ("Blue", "#B3E5FC"),
+              ("Pink", "#F8BBD0"), ("Orange", "#FFCC80"))
 MAX_IMAGE_WIDTH = 600           # wider images are shown (and sent) at this width
 
 
@@ -35,6 +42,18 @@ def media_folder(widget: QWidget) -> Path | None:
             return Path(folder)
         w = w.parentWidget()
     return None
+
+
+def ask_colour(parent, start: str) -> str | None:
+    """Another colour, as #rrggbb, or None. Tests replace it."""
+    c = QColorDialog.getColor(QColor(start or "#000000"), parent, "Choose a colour")
+    return c.name() if c.isValid() else None
+
+
+def swatch(colour: str) -> QIcon:
+    pix = QPixmap(14, 14)
+    pix.fill(QColor(colour))
+    return QIcon(pix)
 
 
 def ask_image(parent, start: Path) -> tuple[Path, str] | None:
@@ -65,6 +84,7 @@ class RichField(FieldWidget):
     The stored HTML only changes when the user changes the text."""
 
     ask_image = staticmethod(ask_image)
+    ask_colour = staticmethod(ask_colour)
 
     def __init__(self, name: str, compact: bool = False):
         super().__init__()
@@ -75,6 +95,7 @@ class RichField(FieldWidget):
         self.source = QPlainTextEdit()
         self.source.setAccessibleName(f"{name} (HTML)")
         self.source.setObjectName("comment")
+        self.source.setTabChangesFocus(True)
         self._heights = (52, 90) if compact else (96, 220)
         for ed in (self.rich, self.source):
             ed.setMinimumHeight(self._heights[0])
@@ -102,15 +123,72 @@ class RichField(FieldWidget):
                      ("1. List", "Numbered list", lambda: self._list(QTextListFormat.ListDecimal))]
         acts.append(("＋ Image", "Insert an image", self.insert_image))
         btns = [button(t, "icon", slot, tip) for t, tip, slot in acts]
-        for b in btns:
-            b.setAccessibleName(b.toolTip())
+        self.colour_btn = self._colour_button("A", "Text colour", TEXT_COLOURS,
+                                              QTextFormat.ForegroundBrush, "No colour")
+        self.highlight_btn = self._colour_button("▮ Highlight", "Highlight", HIGHLIGHTS,
+                                                 QTextFormat.BackgroundBrush, "No highlight")
+        btns[-1:-1] = [self.colour_btn, self.highlight_btn]
         self.image_btn = btns[-1]
         self.html_btn = button("HTML", "icon", self._toggle_source, "Edit the HTML source")
+        for b in btns + [self.html_btn]:
+            b.setAccessibleName(b.toolTip())
+            b.setFocusPolicy(Qt.NoFocus)        # Tab goes from field to field, not tool to tool
         bar.setLayout(hbox(*btns, None, self.html_btn, spacing=4))
         for key, fn in (("Ctrl+B", self._bold), ("Ctrl+I", self._italic),
                         ("Ctrl+U", self._underline)):
             QShortcut(QKeySequence(key), self.rich, fn, context=Qt.WidgetShortcut)
         return bar
+
+    def _colour_button(self, text: str, tip: str, colours, prop, none: str):
+        """A button with a menu: the colours, "none" and another colour…"""
+        b = button(text, "icon", None, tip)
+        if prop == QTextFormat.ForegroundBrush:
+            b.setStyleSheet("QPushButton { color: #C62828; font-weight: 700; }")
+        menu = QMenu(b)
+        for name, colour in colours:
+            menu.addAction(swatch(colour), name,
+                           lambda c=colour, p=prop: self.set_colour(p, c))
+        menu.addSeparator()
+        menu.addAction(none, lambda p=prop: self.set_colour(p, None))
+        menu.addAction("Other colour…", lambda p=prop: self._other_colour(p))
+        b.setMenu(menu)
+        return b
+
+    def set_colour(self, prop, colour: str | None) -> None:
+        """Colour (or highlight) the selection, or what is typed next; None clears it."""
+        if colour is not None:
+            f = QTextCharFormat()
+            f.setProperty(prop, QBrush(QColor(colour)))
+            self._merge(f)
+            return
+        cur = self.rich.textCursor()
+        if cur.hasSelection():
+            self._clear(cur, prop)
+        else:                                  # (with a selection this would format it all)
+            typing = QTextCharFormat(self.rich.currentCharFormat())
+            typing.clearProperty(prop)
+            self.rich.setCurrentCharFormat(typing)
+        self.rich.setFocus()
+
+    def _clear(self, cur, prop) -> None:
+        """Take one property off each character in the selection, leaving the
+        rest of its format (bold, italics, the other colour) as it was."""
+        lo, hi = cur.selectionStart(), cur.selectionEnd()
+        edit = QTextCursor(self.rich.document())
+        edit.beginEditBlock()
+        for pos in range(lo, hi):
+            edit.setPosition(pos)
+            edit.setPosition(pos + 1, QTextCursor.KeepAnchor)
+            fmt = edit.charFormat()
+            if fmt.hasProperty(prop) and not fmt.isImageFormat():
+                fmt.clearProperty(prop)
+                edit.setCharFormat(fmt)
+        edit.endEditBlock()
+
+    def _other_colour(self, prop) -> None:
+        colour = self.ask_colour(self, "")
+        if colour:
+            self.set_colour(prop, colour)
 
     # formatting
     def _merge(self, fmt: QTextCharFormat):
@@ -329,42 +407,65 @@ class NumberField(FieldWidget):
 
 
 class DateTimeField(FieldWidget):
-    """A date and time, or none: a tick box and a date-time input in local time.
-    The value is the draft's form, UTC text ("2026-12-01T05:00:00Z"), or None."""
+    """A date and time, or none: a tick box, then the date and the time as two
+    inputs (local time). The value is the draft's form, UTC text
+    ("2026-12-01T05:00:00Z"), or None."""
+
+    DEFAULT_TIME = QTime(23, 59)
+    LABEL_WIDTH = 150
 
     def __init__(self, name: str):
         super().__init__()
         self.on = QCheckBox(name)
-        self.when = QDateTimeEdit()
-        self.when.setCalendarPopup(True)
-        self.when.setDisplayFormat("ddd d MMM yyyy  HH:mm")
-        self.when.setAccessibleName(f"{name}: date and time")
-        self.when.setKeyboardTracking(False)
-        self.when.dateTimeChanged.connect(lambda _: self.on.isChecked() and self.edited.emit())
+        self.on.setMinimumWidth(self.LABEL_WIDTH)       # dates line up under each other
+        self.date = QDateEdit()
+        self.date.setCalendarPopup(True)
+        self.date.setDisplayFormat("ddd d MMM yyyy")
+        self.date.setAccessibleName(f"{name}: date")
+        self.time = QTimeEdit()
+        self.time.setDisplayFormat("HH:mm")
+        self.time.setMinimumWidth(96)
+        self.time.setAccessibleName(f"{name}: time")
+        for w in (self.date, self.time):
+            w.setKeyboardTracking(False)
+        self.date.dateChanged.connect(self._changed)
+        self.time.timeChanged.connect(self._changed)
         self.on.clicked.connect(self._toggled)
-        self.setLayout(hbox(self.on, self.when, None, spacing=8))
+        self.setLayout(hbox(self.on, self.date, label("at"), self.time, None, spacing=8))
+
+    def _changed(self, _=None):
+        if self.on.isChecked():
+            self.edited.emit()
 
     def _toggled(self, _=None):
-        self.when.setEnabled(self.on.isChecked())
+        for w in (self.date, self.time):
+            w.setEnabled(self.on.isChecked())
         self.edited.emit()
+
+    def local(self) -> QDateTime:
+        return QDateTime(self.date.date(), self.time.time())
 
     def value(self):
         if not self.on.isChecked():
             return None
-        return self.when.dateTime().toUTC().toString("yyyy-MM-ddTHH:mm:ssZ")
+        return self.local().toUTC().toString("yyyy-MM-ddTHH:mm:ssZ")
 
     def set_value(self, value):
         d = QDateTime.fromString(str(value or ""), Qt.ISODate) if value else QDateTime()
-        self.when.blockSignals(True)
         if d.isValid():
-            self.when.setDateTime(d.toLocalTime())
+            d = d.toLocalTime()
         else:
-            now = QDateTime.currentDateTime()
-            self.when.setDateTime(QDateTime(now.date().addDays(7), now.time().fromString(
-                "23:59", "HH:mm")))
-        self.when.blockSignals(False)
-        self.on.setChecked(d.isValid())
-        self.when.setEnabled(d.isValid())
+            d = QDateTime(QDate.currentDate().addDays(7), self.DEFAULT_TIME)
+        for w in (self.date, self.time):
+            w.blockSignals(True)
+        self.date.setDate(d.date())
+        self.time.setTime(d.time())
+        for w in (self.date, self.time):
+            w.blockSignals(False)
+        on = bool(value) and QDateTime.fromString(str(value), Qt.ISODate).isValid()
+        self.on.setChecked(on)
+        for w in (self.date, self.time):
+            w.setEnabled(on)
 
 
 class WordLimitField(FieldWidget):

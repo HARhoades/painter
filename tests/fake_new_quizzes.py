@@ -28,6 +28,7 @@ class FakeNewQuizzes:
         self.fail_titles: set[str] = set()   # items with these titles fail with a 500
         self.fail_after_making = False       # ...after Canvas made them anyway
         self.writes: list[tuple[str, str]] = []
+        self.overrides: dict[str, list[dict]] = {}    # assignment id -> its overrides
         self._next = 9000
         self._api = fake._api
         fake._api = self.api
@@ -63,11 +64,39 @@ class FakeNewQuizzes:
             self.files.append(f)
             self.fake.file_bodies[f"/upload/{n}"] = json.dumps(f).encode()
             return ok({"upload_url": f"{FILES}/upload/{n}", "upload_params": {"key": "v"}})
+        if path.startswith(f"{A}/assignments/") and "/overrides" in path:
+            return self.override_route(method, path, kw, ok, url)
         if path.startswith(f"{A}/assignments/") and method == "PUT":
             a = self.assignment(path.rsplit("/", 1)[1])
             a["published"] = kw["data"]["assignment[published]"] == "true"
             return ok(a)
         return self._api(method, path, params, kw, url)
+
+    def override_route(self, method, path, kw, ok, url):
+        """Assignment overrides: one per section, as Canvas allows."""
+        parts = path[len(A) + 1:].split("/")          # assignments, aid, overrides[, oid]
+        rows = self.overrides.setdefault(parts[1], [])
+        form = {k.split("[")[1].rstrip("]"): v for k, v in (kw.get("data") or {}).items()}
+        dates = {k: form[k] or None for k in ("unlock_at", "due_at", "lock_at") if k in form}
+        if len(parts) == 3:
+            if method == "GET":
+                return ok(copy.deepcopy(rows))
+            sid = int(form["course_section_id"])
+            if any(o["course_section_id"] == sid for o in rows):
+                return make_response(url, 400, {"errors": "section already overridden"})
+            name = next(x["name"] for x in self.fake.sections if x["id"] == sid)
+            o = {"id": int(self.nid()), "assignment_id": int(parts[1]),
+                 "course_section_id": sid, "title": name, **dates}
+            rows.append(o)
+            return ok(copy.deepcopy(o))
+        hit = next((o for o in rows if str(o["id"]) == parts[3]), None)
+        if hit is None:
+            return make_response(url, 404, {"errors": "override not found"})
+        if method == "DELETE":
+            rows.remove(hit)
+        elif method == "PUT":
+            hit.update(dates)
+        return ok(copy.deepcopy(hit))
 
     def create_quiz(self, quiz: dict) -> dict:
         aid = self.nid()

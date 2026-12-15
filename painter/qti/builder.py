@@ -37,9 +37,17 @@ class Unsupported(Exception):
     """An item that cannot be represented as a Classic Quizzes question."""
 
 
+INLINE_TAG = re.compile(r"</?(span|strong|b|em|i|u|sub|sup|a|font|code|mark|small)\b[^>]*>",
+                        re.IGNORECASE)
+
+
 def strip_html(text) -> str:
+    """The text without tags. Inline tags go without a trace, so a word coloured
+    or bolded halfway ("Re<span …>ad</span>") stays one word; other tags (p, br,
+    li, img…) separate words."""
     import html as _html
-    text = re.sub(r"<[^>]+>", " ", str(text or ""))
+    text = INLINE_TAG.sub("", str(text or ""))
+    text = re.sub(r"<[^>]+>", " ", text)
     return " ".join(_html.unescape(text).split())
 
 

@@ -634,3 +634,17 @@ def test_result_view_qualifiers_and_dates():
     msgs = " ".join(p.message for p in check_quiz(doc) if p.where == "results")
     assert "right and wrong is not one Canvas knows" in msgs
     assert "hidden before they are shown" in msgs
+
+
+def test_access_window_helpers():
+    from painter.quiz.windows import dates_problems, new_window, section_names, window_problems
+    assert section_names(" A3-8, a3-8,,A4-8 ") == ["A3-8", "A4-8"]
+    assert dates_problems({"unlock_at": "2026-12-02T00:00:00Z",
+                           "due_at": "2026-12-01T00:00:00Z"}) == [
+        "the quiz is due before it is available"]
+    w = new_window(2)
+    assert w["name"] == "Window 2" and w["sections"] == []
+    doc = {"windows": [{**w, "sections": ["A1"], "due_at": "nope"}]}
+    assert window_problems(doc) == [
+        ("the due date of access window 'Window 2' is not a date and time", True)]
+    assert window_problems({}) == [] and window_problems({"windows": "x"}) == []

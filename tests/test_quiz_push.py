@@ -242,3 +242,69 @@ def test_an_add_canvas_made_despite_an_error_is_recorded_not_repeated(canvas, nq
     assert nq.order(aid).count("Discuss") == 1
     nq.fail_titles = set()
     assert plan_push(canvas, PushRequest(draft, 100)).total == 0
+
+
+# ---- access windows ------------------------------------------------------------------
+def _windows(draft, *wins):
+    doc = load_quiz(draft)
+    doc["windows"] = [{"id": f"w{n}", "name": name, "sections": secs, "unlock_at": un,
+                       "due_at": None, "lock_at": lock}
+                      for n, (name, secs, un, lock) in enumerate(wins, start=1)]
+    save_quiz(draft, doc)
+
+
+def test_access_windows_become_one_override_per_section(canvas, nq, draft):
+    _windows(draft, ("Second window", ["A2-8", "Z9-9"], "2026-12-02T13:00:00Z",
+                     "2026-12-02T15:00:00Z"))
+    plan = plan_push(canvas, PushRequest(draft, 100))
+    assert [a.kind for a in plan.windows.actions] == ["create"]
+    assert any("'Z9-9', which this course doesn't have" in n for n in plan.notes)
+    assert any(line.startswith("  + give A2-8 access window 'Second window'")
+               for line in plan_lines(plan))
+    result = execute_push(canvas, plan)
+    assert result.ok, result.failed + result.unverified
+    aid = str(result.assignment_id)
+    (o,) = nq.overrides[aid]
+    assert (o["course_section_id"], o["unlock_at"], o["lock_at"], o["due_at"]) == (
+        12, "2026-12-02T13:00:00Z", "2026-12-02T15:00:00Z", None)
+    binding = load_binding(draft, BASE, 100)
+    assert binding["overrides"] == {"12": str(o["id"])}
+    assert not plan_push(canvas, PushRequest(draft, 100)).windows.actions   # nothing to do
+
+    # new dates are a change; dropping the window removes Painter's override only
+    _windows(draft, ("Second window", ["A2-8"], "2026-12-03T13:00:00Z", None))
+    plan, result = push(canvas, draft)
+    assert [a.kind for a in plan.windows.actions] == ["update"] and result.ok
+    assert nq.overrides[aid][0]["unlock_at"] == "2026-12-03T13:00:00Z"
+    assert nq.overrides[aid][0]["lock_at"] is None
+    hand = {"id": 77, "course_section_id": 11, "title": "A1-8", "due_at": "2026-12-09T00:00:00Z"}
+    nq.overrides[aid].append(hand)                       # made in Canvas by hand: left alone
+    _windows(draft)
+    plan, result = push(canvas, draft)
+    assert [a.kind for a in plan.windows.actions] == ["delete"] and result.ok
+    assert nq.overrides[aid] == [hand] and load_binding(draft, BASE, 100)["overrides"] == {}
+
+
+def test_an_override_made_in_canvas_for_a_windows_section_is_taken_over(canvas, nq, draft):
+    plan, result = push(canvas, draft)
+    aid = str(result.assignment_id)
+    nq.overrides[aid] = [{"id": 88, "course_section_id": 11, "title": "A1-8",
+                          "due_at": "2026-12-09T00:00:00Z"}]
+    _windows(draft, ("Early", ["a1-8"], "2026-12-01T08:00:00Z", None))
+    plan = plan_push(canvas, PushRequest(draft, 100))
+    (a,) = plan.windows.actions
+    assert a.kind == "update" and a.adopted and any("replaced" in n for n in plan.notes)
+    assert execute_push(canvas, plan).ok
+    assert nq.overrides[aid][0]["unlock_at"] == "2026-12-01T08:00:00Z"
+    assert nq.overrides[aid][0]["due_at"] is None
+    assert load_binding(draft, BASE, 100)["overrides"] == {"11": "88"}
+
+
+def test_window_problems_block_the_push(canvas, nq, draft):
+    _windows(draft, ("One", ["A1-8"], "2026-12-02T13:00:00Z", "2026-12-01T13:00:00Z"),
+             ("Two", [], None, None), ("Three", ["A1-8"], "2026-12-05T13:00:00Z", None))
+    errors = " | ".join(plan_push(canvas, PushRequest(draft, 100)).errors)
+    assert "access window 'One' closes before it opens" in errors
+    assert "access window 'Two' names no sections" in errors
+    assert "access window 'Two' has no dates" in errors
+    assert "section 'A1-8' is in two access windows ('One' and 'Three')" in errors

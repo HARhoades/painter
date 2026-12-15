@@ -209,18 +209,19 @@ QFrame#student[state="missing"] { background: ${highlight_tint}; border: 2px sol
 QFrame#student[state="changed"] { background: ${primary_tint}; border: 2px solid ${primary}; }
 QPlainTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
 QPlainTextEdit#comment:focus { border: 2px solid ${ink}; }
-QSpinBox, QDoubleSpinBox { min-height: 34px; min-width: 72px; padding: 0 26px 0 8px;
+QSpinBox, QDoubleSpinBox, QTimeEdit { min-height: 34px; min-width: 72px; padding: 0 26px 0 8px;
   border: 1px solid ${field_border}; border-radius: 8px; background: #FFFFFF; }
-QSpinBox:focus, QDoubleSpinBox:focus { border: 2px solid ${ink}; }
-QSpinBox::up-button, QDoubleSpinBox::up-button { subcontrol-origin: border; subcontrol-position: top right;
+QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus { border: 2px solid ${ink}; }
+QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button { subcontrol-origin: border; subcontrol-position: top right;
   width: 22px; border: 0; border-left: 1px solid ${line}; border-top-right-radius: 7px; }
-QSpinBox::down-button, QDoubleSpinBox::down-button { subcontrol-origin: border; subcontrol-position: bottom right;
+QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button { subcontrol-origin: border; subcontrol-position: bottom right;
   width: 22px; border: 0; border-left: 1px solid ${line}; border-bottom-right-radius: 7px; }
-QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
-QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover { background: ${primary_tint}; }
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow { image: url("${chevron_up}"); width: 10px; height: 10px; }
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow { image: url("${chevron_down}"); width: 10px; height: 10px; }
-QSpinBox:disabled, QDoubleSpinBox:disabled { color: ${muted}; background: ${well}; }
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QTimeEdit::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover, QTimeEdit::down-button:hover { background: ${primary_tint}; }
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow { image: url("${chevron_up}"); width: 10px; height: 10px; }
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow { image: url("${chevron_down}"); width: 10px; height: 10px; }
+QSpinBox:disabled, QDoubleSpinBox:disabled, QTimeEdit:disabled { color: ${muted}; background: ${well}; }
+QDateEdit:disabled { color: ${muted}; background: ${well}; }
 QFrame#pointsbar { background: ${surface}; border: 1px solid ${line}; border-radius: 10px; }
 QFrame#pointsbar[kind="ok"] { background: ${secondary_tint}; border: 2px solid ${secondary}; }
 QFrame#pointsbar[kind="under"] { background: ${primary_tint}; border: 2px solid ${primary}; }

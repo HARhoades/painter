@@ -132,6 +132,10 @@ class CardForm(QWidget):
         it, mod = self.item, types.get(self.item["type"])
         self.lay.addWidget(label(f"Question {number} · {mod.LABEL}", "h2"))
         self.lay.addWidget(label(mod.DESCRIPTION, "muted", wrap=True))
+        self._add("title", "Title", TextField("Question title"),
+                  "Names the question in this list and in Canvas's build view; students "
+                  "don't see it.", it.get("title"), lambda v: it.__setitem__("title", v))
+        self.inputs["title"].edit.setPlaceholderText(f"Question {number}")
         self._add("stem_html", "Question", RichField("Question text"), "",
                   it.get("stem_html"), lambda v: it.__setitem__("stem_html", v))
         self._add("points", "Points", NumberField("Points", lo=0, hi=1000), "",
@@ -171,7 +175,7 @@ class CardForm(QWidget):
 
     def _extras(self) -> None:
         it = self.item
-        fold = FoldButton("Feedback, title and calculator")
+        fold = FoldButton("Feedback and calculator")
         box = Card()
         fold.toggled.connect(box.setVisible)
         self.lay.addWidget(fold)
@@ -182,9 +186,6 @@ class CardForm(QWidget):
             self._add(f"feedback.{key}", f"Feedback: {FEEDBACK_LABELS[key].lower()}",
                       RichField(f"Feedback {key}", compact=True), "", fb.get(key),
                       lambda v, k=key: fb.__setitem__(k, v or None))
-        self._add("title", "Title", TextField("Question title"),
-                  "Only you see it: Canvas shows it in the quiz's build view.",
-                  it.get("title"), lambda v: it.__setitem__("title", v))
         self._add("calculator", "Calculator", EnumField("Calculator", CALCULATOR), "",
                   it.get("calculator"), lambda v: it.__setitem__("calculator", v))
         self.lay = outer

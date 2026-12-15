@@ -2,17 +2,20 @@
 
 Qt's own HTML export is full of inline styles, so the editor's document is
 written back as clean, small HTML instead (p, br, strong, em, u, sub, sup,
-ul/ol/li, and img for images in the draft's media folder, with src, alt,
-width and height). HTML that uses anything else (images already in Canvas,
-tables, maths, links, styled spans from Canvas) can't be shown in the editor
-without losing something, so the window edits it as source instead (see
-is_simple_html).
+ul/ol/li, img for images in the draft's media folder, with src, alt, width
+and height, and <span style="color: …; background-color: …"> for coloured or
+highlighted text, the form Canvas's own editor writes). HTML that uses
+anything else (images already in Canvas, tables, maths, links, other styles)
+can't be shown in the editor without losing something, so the window edits it
+as source instead (see is_simple_html).
 """
 from __future__ import annotations
 
 from html import escape
 from html.parser import HTMLParser
+import re
 
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QTextCharFormat, QTextDocument, QTextFormat, QTextListFormat
 
 from painter.quiz.media import is_local
@@ -22,6 +25,15 @@ SIMPLE_TAGS = {"p", "br", "strong", "b", "em", "i", "u", "sub", "sup", "ul", "ol
 # attributes a simple tag may carry and still be edited as rich text
 HARMLESS_ATTRS = {"dir"}
 IMG_ATTRS = {"src", "alt", "width", "height"}
+# a span's style may set its text and background colours, and nothing else
+COLOUR = r"(#[0-9a-fA-F]{3}|#[0-9a-fA-F]{6}|rgba?\(\s*[\d.%\s,]+\)|[a-zA-Z]+)"
+STYLE_PART = re.compile(rf"^\s*(color|background-color)\s*:\s*{COLOUR}\s*$")
+
+
+def colour_style(style: str) -> bool:
+    """True for a style that only sets color and/or background-color."""
+    parts = [x for x in (style or "").split(";") if x.strip()]
+    return bool(parts) and all(STYLE_PART.match(x) for x in parts)
 
 
 class _Scan(HTMLParser):
@@ -32,6 +44,9 @@ class _Scan(HTMLParser):
     def handle_starttag(self, tag, attrs):
         if tag == "img":
             ok = all(a in IMG_ATTRS for a, _ in attrs) and is_local(dict(attrs).get("src"))
+        elif tag == "span" and any(a == "style" for a, _ in attrs):
+            ok = all(a in HARMLESS_ATTRS or (a == "style" and colour_style(v))
+                     for a, v in attrs)
         else:
             ok = tag in SIMPLE_TAGS and all(a in HARMLESS_ATTRS for a, _ in attrs)
         if not ok:
@@ -61,7 +76,20 @@ def _wrap(text: str, fmt: QTextCharFormat) -> str:
         out = f"<em>{out}</em>"
     if fmt.fontWeight() >= QFont.DemiBold:
         out = f"<strong>{out}</strong>"
-    return out
+    style = "; ".join(f"{prop}: {colour}" for prop, colour in (
+        ("color", _colour(fmt, QTextFormat.ForegroundBrush)),
+        ("background-color", _colour(fmt, QTextFormat.BackgroundBrush))) if colour)
+    return f'<span style="{style}">{out}</span>' if style else out
+
+
+def _colour(fmt: QTextCharFormat, prop) -> str:
+    """A text or highlight colour set on the text, as #rrggbb ("" if none)."""
+    if not fmt.hasProperty(prop):
+        return ""
+    brush = fmt.brushProperty(prop)
+    if brush.style() == Qt.NoBrush or brush.color().alpha() == 0:
+        return ""
+    return brush.color().name()
 
 
 def image_html(fmt) -> str:

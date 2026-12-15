@@ -627,6 +627,39 @@ class Canvas:
             return self._request("GET", resp.headers["Location"]).json()
         return resp.json()
 
+    # Access windows: one assignment override per section (quiz.windows).
+    def _overrides_url(self, course_id: int, assignment_id: int) -> str:
+        return f"{self.base}/api/v1/courses/{course_id}/assignments/{assignment_id}/overrides"
+
+    def assignment_overrides(self, course_id: int, assignment_id: int) -> list[dict]:
+        return list(self.paginate(f"/courses/{course_id}/assignments/{assignment_id}/"
+                                  "overrides"))
+
+    @staticmethod
+    def _override_form(dates: dict, section_id=None) -> dict:
+        """Dates as the overrides API takes them; an empty value clears one."""
+        form = {f"assignment_override[{k}]": dates.get(k) or ""
+                for k in ("unlock_at", "due_at", "lock_at")}
+        if section_id is not None:
+            form["assignment_override[course_section_id]"] = str(section_id)
+        return form
+
+    def create_assignment_override(self, course_id: int, assignment_id: int, section_id,
+                                   dates: dict) -> dict:
+        return self._request("POST", self._overrides_url(course_id, assignment_id),
+                             data=self._override_form(dates, section_id),
+                             retry_server_errors=False).json()
+
+    def update_assignment_override(self, course_id: int, assignment_id: int, override_id,
+                                   dates: dict) -> dict:
+        return self._request("PUT", self._overrides_url(course_id, assignment_id) +
+                             f"/{override_id}", data=self._override_form(dates)).json()
+
+    def delete_assignment_override(self, course_id: int, assignment_id: int,
+                                   override_id) -> None:
+        self._request("DELETE", self._overrides_url(course_id, assignment_id) +
+                      f"/{override_id}")
+
     def assignment_groups(self, course_id: int) -> list[dict]:
         return list(self.paginate(f"/courses/{course_id}/assignment_groups"))
 

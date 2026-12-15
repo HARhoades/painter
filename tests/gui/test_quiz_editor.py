@@ -620,3 +620,142 @@ def test_images_in_question_text(editor, tmp_path, painter_qapp):
     loose = RichField("Loose")
     loose.insert_image()
     assert "saved in the library" in loose.note.text()
+
+
+# ---- colour, access windows, Tab, titles and the mouse wheel (15 Dec) ------------------
+def _focus(window, qtbot, widget):
+    window.show()
+    window.activateWindow()
+    qtbot.waitExposed(window)
+    widget.setFocus(Qt.OtherFocusReason)
+    qtbot.waitUntil(widget.hasFocus, timeout=2000)
+
+
+def test_text_colour_and_highlight_are_saved_as_canvas_spans(editor):
+    from PySide6.QtGui import QTextCursor
+    field = select(editor, 1).inputs["stem_html"]
+    field.set_value("<p>Read the passage</p>")
+    cur = field.rich.textCursor()
+    cur.setPosition(0)
+    cur.setPosition(4, QTextCursor.KeepAnchor)
+    field.rich.setTextCursor(cur)
+    colours = [a.text() for a in field.colour_btn.menu().actions() if a.text()]
+    assert colours[:2] == ["Red", "Orange"] and "Other colour…" in colours
+    next(a for a in field.colour_btn.menu().actions() if a.text() == "Blue").trigger()
+    field.highlight_btn.menu().actions()[0].trigger()                  # yellow
+    html = editor.doc["items"][0]["stem_html"]
+    assert html == ('<p><span style="color: #1565c0; background-color: #fff176">Read</span>'
+                    ' the passage</p>')
+    next(a for a in field.colour_btn.menu().actions() if a.text() == "No colour").trigger()
+    assert editor.doc["items"][0]["stem_html"] == (
+        '<p><span style="background-color: #fff176">Read</span> the passage</p>')
+    field.ask_colour = staticmethod(lambda parent, start: "#123456")
+    next(a for a in field.highlight_btn.menu().actions()
+         if a.text() == "Other colour…").trigger()
+    assert 'background-color: #123456' in editor.doc["items"][0]["stem_html"]
+
+
+def test_canvas_coloured_text_opens_as_rich_text(editor):
+    from painter.gui.rich_text import is_simple_html
+    html = '<p>A <span style="color: #e03e2d;">red</span> word</p>'
+    assert is_simple_html(html)
+    assert not is_simple_html('<p><span style="font-size: 18pt">big</span></p>')
+    field = select(editor, 1).inputs["stem_html"]
+    field.set_value(html)
+    assert field.rich.isVisibleTo(field) and not field.source.isVisibleTo(field)
+
+
+def test_date_and_time_are_separate_inputs(editor):
+    from PySide6.QtCore import QDate, QDateTime, QTime
+    editor.select("settings")
+    due = editor.form.inputs["dates.due_at"]
+    assert due.date.displayFormat() == "ddd d MMM yyyy" and due.time.displayFormat() == "HH:mm"
+    due.on.click()
+    due.date.setDate(QDate(2026, 12, 4))
+    due.time.setTime(QTime(14, 30))
+    want = QDateTime(QDate(2026, 12, 4), QTime(14, 30)).toUTC().toString("yyyy-MM-ddTHH:mm:ssZ")
+    assert editor.doc["dates"]["due_at"] == want
+    due.on.click()
+    assert editor.doc["dates"]["due_at"] is None and not due.time.isEnabled()
+
+
+def test_access_windows_can_be_added_edited_and_removed(editor):
+    editor.select("settings")
+    field = editor.form.inputs["windows"]
+    assert "windows" not in editor.doc and not field.cards
+    field.add_btn.click()
+    field.add_btn.click()
+    first, second = field.cards
+    assert [w["name"] for w in editor.doc["windows"]] == ["Window 2", "Window 3"]
+    first.sections.setText("A3-8, a3-8,  A4-8 ")
+    first.sections.textEdited.emit(first.sections.text())
+    first.dates["unlock_at"].on.click()
+    w = editor.doc["windows"][0]
+    assert w["sections"] == ["A3-8", "A4-8"] and w["unlock_at"].endswith("Z")
+    assert any(p.where == "windows" and "'Window 3' names no sections" in p.message
+               for p in editor.problems)
+    assert "For everyone not in an access window" in editor.form.dates_help.text()
+    second.remove_btn.click()
+    assert [w["name"] for w in editor.doc["windows"]] == ["Window 2"]
+    editor.form.inputs["windows"].cards[0].remove_btn.click()
+    assert "windows" not in editor.doc
+    editor.undo()
+    assert [w["name"] for w in editor.doc["windows"]] == ["Window 2"]
+    assert editor.form.inputs["windows"].cards[0].sections.text() == "A3-8, A4-8"
+
+
+def test_tab_moves_between_fields_not_through_the_toolbar(window, editor, qtbot):
+    from PySide6.QtWidgets import QApplication
+    form = select(editor, 1)
+    order = [form.inputs["title"].edit, form.inputs["stem_html"].rich,
+             form.inputs["points"].spin]
+    _focus(window, qtbot, order[0])
+    for nxt in order[1:]:
+        qtbot.keyClick(QApplication.focusWidget(), Qt.Key_Tab)
+        assert nxt.isAncestorOf(QApplication.focusWidget()) or \
+            QApplication.focusWidget() is nxt, QApplication.focusWidget()
+    instructions = (editor.select("settings"), editor.form)[1].inputs["instructions"]
+    instructions._toggle_source()                               # the HTML view too
+    _focus(window, qtbot, instructions.source)
+    qtbot.keyClick(instructions.source, Qt.Key_Tab)
+    assert QApplication.focusWidget() is not instructions.source
+    assert instructions.source.toPlainText() == "" and "\t" not in editor.doc[
+        "instructions_html"]
+
+
+def test_each_question_has_its_title_at_the_top(editor):
+    form = select(editor, 2)
+    title = form.inputs["title"]
+    assert form.lay.indexOf(title) < form.lay.indexOf(form.inputs["stem_html"])
+    title.edit.setText("Hamlet's soliloquy")
+    title.edit.textEdited.emit("Hamlet's soliloquy")
+    assert editor.doc["items"][1]["title"] == "Hamlet's soliloquy"
+    assert editor.cards.item(1).text().startswith("Q2 \"Hamlet's soliloquy\"")
+
+
+def test_the_wheel_scrolls_the_page_until_a_box_is_focused(window, editor, qtbot):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QApplication
+
+    def wheel(w):
+        ev = QWheelEvent(QPointF(5, 5), QPointF(w.mapToGlobal(QPoint(5, 5))), QPoint(0, 0),
+                         QPoint(0, -120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase,
+                         False)
+        QApplication.sendEvent(w, ev)
+
+    form = select(editor, 1)
+    spin = form.inputs["points"].spin
+    window.show()
+    qtbot.waitExposed(window)
+    before = spin.value()
+    assert spin.focusPolicy() == Qt.StrongFocus
+    wheel(spin)
+    assert spin.value() == before and not spin.hasFocus()
+    _focus(window, qtbot, spin)
+    wheel(spin)
+    assert spin.value() != before                               # focused: it takes the wheel
+    editor.select("settings")
+    combo = editor.form.inputs["grading"].combo
+    wheel(combo)
+    assert combo.currentIndex() == 0 and editor.doc["gradebook"]["grading_type"] == "points"

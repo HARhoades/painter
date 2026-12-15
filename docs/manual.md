@@ -1293,19 +1293,43 @@ offline, before connecting to Canvas.
    choice, multiple answer, true or false, essay, numeric) and which number it
    should be, so "make this question 3" is one step. **Duplicate** and
    **Delete** act on the selected card. **⚙ Quiz settings** holds the title,
-   instructions, gradebook group, grading, time limit, shuffling, attempts,
-   access code, IP filter and what students see after submitting.
+   instructions, gradebook group, grading, dates and access windows, time
+   limit, shuffling, attempts, access code, IP filter and what students see
+   after submitting.
+   - **Dates** (available from, due, until) each have a date and a time box
+     of their own, in your computer's time zone.
+   - **Access windows** open the quiz at other times for some sections, such
+     as a second test window: **＋ Add an access window**, then its name, the
+     sections it is for (as Canvas names them, separated by commas) and its
+     dates. The quiz's own dates then apply to everyone not in a window. A
+     push gives each of those sections its own dates in Canvas (one
+     assignment override per section), matching sections by name in the
+     course being pushed to; a name the course doesn't have is listed in the
+     push plan and skipped. Removing a window removes the dates Painter set;
+     dates set in Canvas by hand for other sections are left alone, and
+     those for a section a window names are replaced (the plan says so). A
+     section can be in one window only.
 4. The selected card's form shows only the inputs its kind needs: choices
    (A, B, C… with the correct one marked, feedback per choice, and points per
    choice if you want them), accepted numeric answers (exact, within a
    margin, in a range, to a precision), an essay's word limit and notes for
-   graders, and so on. Feedback, the card's title (only you see it) and a
-   calculator are folded under "Feedback, title and calculator".
-5. Question text is rich text: bold, italic, underline, sub- and superscript
-   and lists. Text that uses anything else (images, tables, links, styles
-   from Canvas) is shown and edited as HTML, so nothing is lost; the HTML
-   button switches to the source at any time. Text you don't touch is saved
-   exactly as it was.
+   graders, and so on. Each card starts with its **title**, which names the
+   question in the list and in Canvas's build view (students don't see it).
+   Feedback and a calculator are folded under "Feedback and calculator".
+5. Question text is rich text: bold, italic, underline, sub- and superscript,
+   lists, images, **text colour** (A ▾) and **highlight** (Highlight ▾), each
+   from a few colours that stay readable, "No colour" / "No highlight", or
+   "Other colour…". Colours are saved as Canvas's own editor writes them, so
+   coloured text from Canvas opens as rich text too. Text that uses anything
+   else (tables, links, other styles from Canvas) is shown and edited as
+   HTML, so nothing is lost; the HTML button switches to the source at any
+   time. Text you don't touch is saved exactly as it was.
+   - **Tab** moves to the next field (title, question, points, category…),
+     in the text boxes too; the formatting buttons are skipped (Ctrl+B, I and
+     U still work).
+   - **Scrolling never changes a value.** A number, drop-down, date or time
+     takes the mouse wheel only once you have clicked or tabbed into it;
+     otherwise the wheel scrolls the page. This holds on every screen.
 6. **Checks run as you type.** What must be fixed before a push is marked ✕
    under the field and counted on the card in the list and at the top; notes
    are marked ⓘ. Checks never stop you saving.

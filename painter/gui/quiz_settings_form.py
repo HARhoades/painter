@@ -9,6 +9,7 @@ from painter.gui.quiz_fields import (
     BoolField, DateTimeField, EnumField, NumberField, ProblemLabel, RichField, TextField,
 )
 from painter.gui.quiz_points_form import PointsSection
+from painter.gui.quiz_windows import AccessWindowsField
 from painter.gui.widgets import Card, FoldButton, label
 from painter.quiz.document import (
     DATE_KEYS, default_set_in_canvas, ip_range, ip_range_text, total_points,
@@ -82,7 +83,8 @@ class SettingsForm(QWidget):
         if help_:
             col.addWidget(label(help_, "muted", wrap=True))
         w.set_value(value)
-        w.edited.connect(lambda: (write(w.value()), self._refresh(), self.changed.emit(key)))
+        w.edited.connect(lambda: (write(w.value()), self._refresh(),
+                                  self.changed.emit(getattr(w, "where", key))))
         col.addWidget(w)
         self.lay.addWidget(holder)
         self.inputs[key] = w
@@ -115,13 +117,15 @@ class SettingsForm(QWidget):
 
     def _dates(self) -> None:
         d = self.doc.setdefault("dates", {k: None for k in DATE_KEYS})
-        self.lay.addWidget(label("<b>Dates</b>"))
-        self.lay.addWidget(label("For everyone the quiz is assigned to. Dates for one section "
-                                 "or student are set when the quiz is assigned.", "muted",
-                                 wrap=True))
+        self.lay.addWidget(label("<b>Dates and access windows</b>"))
+        self.dates_help = label("", "muted", wrap=True)
+        self.lay.addWidget(self.dates_help)
         for key, text in DATES:
             self._add(f"dates.{key}", "", DateTimeField(text), d.get(key),
                       lambda v, k=key: d.__setitem__(k, v))
+        doc = self.doc
+        self._add("windows", "", AccessWindowsField(), doc.get("windows") or [],
+                  lambda v: doc.__setitem__("windows", v) if v else doc.pop("windows", None))
 
     def _timing(self) -> None:
         s = self.s
@@ -246,6 +250,12 @@ class SettingsForm(QWidget):
         if fixed:
             self.inputs["points"].set_value(gb.get("points_possible"))
         self.sum_note.setText(f"The questions add up to {total_points(self.doc):g} points.")
+        self.dates_help.setText(
+            "For everyone not in an access window below. Add a window to open the quiz "
+            "at other times for some sections, such as a second test window."
+            if self.doc.get("windows") else
+            "For everyone the quiz is assigned to. Add an access window to open the quiz "
+            "at other times for some sections, such as a second test window.")
         allowed = a.get("allowed", 1)
         h = s.get("set_in_canvas") or {}
         r = s.get("results") or {}
