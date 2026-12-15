@@ -14,7 +14,7 @@ from painter.errors import InvalidInput, LibraryUnavailable, RubricFileError
 from painter.rubric import edit, format_comment, load_rubric, rubric_hash, score_member
 from painter.rubric.comment import SINGLE_LABEL
 from painter.services.rubric_authoring import (
-    INSTRUCTOR_SCORED, NewRubric, SaveRequest, adopt_converted, close_gaps,
+    INSTRUCTOR_SCORED, NewRubric, SaveRequest, adopt_converted, close_gaps, course_prefix,
     delete_rubric, duplicate_rubric, new_document, new_rubric, open_rubric, rename_rubric,
     save_rubric, suggest_id,
 )
@@ -111,8 +111,21 @@ def test_new_rubrics_start_in_one_of_three_shapes(folder):
         new_rubric(NewRubric(folder, "  "))
 
 
-def test_suggested_ids_and_the_next_term():
-    assert suggest_id("si105", "AY27-1", "Lab 4: Pivot Tables") == "SI105-AY27-1-lab-4-pivot-tables"
+def test_suggested_ids_start_with_the_course_number_year_and_semester_only():
+    assert course_prefix("AI105-COMPUTING-FUNDAMENTALS-2027-1-MERG", "AI105 Computing "
+                         "Fundamentals", "2027-1") == "AI105-AY27-1"
+    assert course_prefix("SI 105", "Information Technology", "AY 28-2") == "SI105-AY28-2"
+    assert course_prefix("MA104", "Calculus", "") == "MA104"
+    assert course_prefix("", "", "") == ""
+    assert suggest_id("AI105-AY27-1", "Lab 4: Pivot Tables") == "AI105-AY27-1-lab-4-pivot-tables"
+    assert suggest_id("", "Lab 4") == "lab-4"
+    long = suggest_id("AI105-AY27-1", "A very long title that goes on about the assignment "
+                                      "and its many parts")
+    assert len(long) <= 60 and long.startswith("AI105-AY27-1-a-very-long") and \
+        not long.endswith("-")
+
+
+def test_the_next_term():
     assert next_term_id("SI105-AY27-1-lab-4") == "SI105-AY27-2-lab-4"
     assert next_term_id("SI105-AY27-2-lab-4") == "SI105-AY28-1-lab-4"
     assert next_term_id("lab-4") == "lab-4-copy"

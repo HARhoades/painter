@@ -12,6 +12,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QAbstractItemView, QScrollArea, QWidget  # noqa: E402
 
 from conftest import connect_window  # noqa: E402
@@ -387,3 +388,54 @@ def test_the_editor_fits_the_window(window, library, folder, qtbot, size):
         room = ed.form_scroll.viewport().width()
         assert ed.form_card.minimumSizeHint().width() <= room, (where, size)
         assert isinstance(ed.form_scroll, QScrollArea)
+
+
+# ---- the outline, the form's share and the problem colours -----------------------------------
+def test_the_suggested_id_starts_with_course_number_year_and_semester(window, library, qtbot):
+    from types import SimpleNamespace
+    window.session.course = SimpleNamespace(
+        code="AI105-COMPUTING-FUNDAMENTALS-2027-1-MERG", name="AI105 Computing Fundamentals",
+        term="2027-1")
+    type_into(qtbot, library.new_title, "Lab 4: Pivot Tables")
+    assert library.new_id.text() == "AI105-AY27-1-lab-4-pivot-tables"
+
+
+def test_each_category_is_a_card_and_clicking_a_row_chooses_it(window, library, folder):
+    ed = open_editor(window, library, dashboard(folder))
+    cards = ed.outline.inner.findChildren(QWidget, "rubriccat")
+    assert len(cards) == 1 + len(ed.doc["categories"])        # Rubric settings, then one each
+    a_card = ed.outline.items[("category", "A")].parentWidget()
+    assert ed.outline.items[("code", "A1")].parentWidget() is a_card
+    assert a_card.findChildren(QWidget, "rubricdivider")
+    ed.outline.choose(("code", "A7"))
+    assert ed.selected == ("code", "A7") and type(ed.form).__name__ == "CodeForm"
+    assert ed.outline.items[("code", "A7")].property("state") == "selected"
+    for b in (ed.add_cat_btn, ed.add_sub_btn, ed.add_code_btn, ed.dup_btn, ed.move_btn,
+              ed.del_btn):
+        assert not b.icon().isNull() and b.fontMetrics().horizontalAdvance(b.text()) < b.width()
+
+
+@pytest.mark.parametrize("size", [(1366, 768), (1920, 1080)])
+def test_the_form_takes_at_most_a_third_of_the_row(window, library, folder, qtbot, size):
+    window.show()
+    window.resize(*size)
+    ed = open_editor(window, library, dashboard(folder))
+    qtbot.wait(50)
+    left, form = ed.split.sizes()
+    assert form <= ed.split.width() // 3 + 1 and left > form
+
+
+def test_problems_are_red_yellow_or_green(window, library, folder, qtbot):
+    ed = open_editor(window, library, dashboard(folder))
+    kinds = lambda: [ed.problem_list.item(i).data(Qt.UserRole + 1)  # noqa: E731
+                     for i in range(ed.problem_list.count())]
+    assert kinds()[0] == "ok" and "warning" in kinds()       # ready, and two names repeat
+    ed.select(("rubric",))
+    type_into(qtbot, ed.form.inputs["total_points"], "51")
+    assert kinds()[0] == "error"
+    first = ed.problem_list.item(0)
+    assert first.background().color().name().upper() == "#F5DFE6"      # raspberry tint
+    assert ed.problem_list.item(kinds().index("warning")).background().color().name() \
+        .upper() == "#FCEFCF"                                          # marigold tint
+    ed._problem_clicked(ed.problem_list.item(kinds().index("ok"))) if "ok" in kinds() else None
+    ed.ask = Answers(unsaved="discard")

@@ -12,9 +12,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
+import re
 
 from painter.config import Settings
-from painter.domain.naming import slug
 from painter.errors import InvalidInput, RubricFileError
 from painter.rubric.cases import CHANGED, CaseResult, run_cases
 from painter.rubric.edit import add_category, add_code, new_rubric as blank, renumber
@@ -32,11 +32,39 @@ CODES, INSTRUCTOR_SCORED, EMPTY = "codes", "instructor", "empty"
 SHAPES = (CODES, INSTRUCTOR_SCORED, EMPTY)
 
 
-def suggest_id(course: str, term: str, title: str) -> str:
-    """COURSE-TERM-slug, e.g. SI105-AY27-1-lab-4 (letters, digits, '.', '_', '-')."""
-    parts = [p for p in (course.strip().upper(), term.strip().upper(),
-                         slug(title, 40).lower()) if p]
-    return "-".join(slug(p, 40) for p in parts) or "rubric"
+COURSE_NUMBER = re.compile(r"\b([A-Za-z]{2,4})[ _]?(\d{3}[A-Za-z]?)\b")
+AY_TERM = re.compile(r"\bAY ?(\d{2})[-_ ]?([1-4])\b", re.IGNORECASE)
+YEAR_TERM = re.compile(r"\b20(\d{2})[-_ ]([1-4])\b")
+ID_LONGEST = 60
+
+
+def course_prefix(code: str = "", name: str = "", term: str = "") -> str:
+    """The start of a rubric id: the course number, academic year and semester
+    only, e.g. AI105-AY27-1 from "AI105-COMPUTING-FUNDAMENTALS-2027-1-MERG".
+    Each part is taken from the first of code, name and term that has it, and
+    left out when none does."""
+    number = next((m for m in (COURSE_NUMBER.search(t or "") for t in (code, name)) if m),
+                  None)
+    term_m = next(((m, kind) for t in (term, code, name) for kind, rx in
+                   (("ay", AY_TERM), ("year", YEAR_TERM)) if (m := rx.search(t or ""))),
+                  None)
+    parts = [f"{number.group(1).upper()}{number.group(2).upper()}"] if number else []
+    if term_m:
+        m, _ = term_m
+        parts.append(f"AY{m.group(1)}-{m.group(2)}")
+    return "-".join(parts)
+
+
+def suggest_id(prefix: str, title: str) -> str:
+    """PREFIX-title, e.g. AI105-AY27-1-lab-4: letters, digits and '-', never longer
+    than 60 (the title is cut at a word)."""
+    words = re.sub(r"[^a-z0-9]+", "-", (title or "").lower()).strip("-")
+    head = re.sub(r"[^A-Za-z0-9-]+", "-", prefix or "").strip("-")
+    room = ID_LONGEST - len(head) - (1 if head else 0)
+    if len(words) > room:
+        words = words[:room]
+        words = words[:words.rfind("-")] if "-" in words else words
+    return "-".join(p for p in (head, words.strip("-")) if p) or "rubric"
 
 
 # ---- new ------------------------------------------------------------------------------
@@ -55,7 +83,7 @@ def new_document(req: NewRubric) -> dict:
     the rubrics graded by instructor-entered points have."""
     if req.shape not in SHAPES:
         raise InvalidInput(f"A new rubric starts as one of {', '.join(SHAPES)}.")
-    rid = req.rubric_id.strip() or suggest_id("", "", req.title)
+    rid = req.rubric_id.strip() or suggest_id("", req.title)
     doc = blank(rid, req.title.strip(), req.total_points).doc
     if req.shape in (CODES, INSTRUCTOR_SCORED):
         doc = add_category(doc, "Category A", req.total_points).doc

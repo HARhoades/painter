@@ -11,17 +11,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QRect, QSize, Qt
+from PySide6.QtGui import QBrush, QColor, QIcon, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
-    QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QScrollArea, QSplitter,
-    QVBoxLayout,
+    QGridLayout, QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QScrollArea,
+    QSplitter, QStyledItemDelegate, QVBoxLayout,
 )
 
 from painter.errors import InvalidInput, LibraryUnavailable, RubricFileError
 from painter.gui.quiz_picker import History
 from painter.gui.rubric_forms import CategoryForm, CodeForm, RubricForm, SubForm
 from painter.gui.rubric_outline import SETTINGS, Outline
+from painter.gui.style import ICONS, PAINTER
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle
 from painter.rubric import edit
@@ -34,7 +35,31 @@ from painter.services.rubric_usage import Usage, grades_roots, same_file, scan_u
 from painter.storage.notebank import notes_path, read_notes
 from painter.storage.rubriclib import has_gaps
 
-OUTLINE_MIN, FORM_MIN = 260, 420
+OUTLINE_MIN, FORM_MIN = 420, 320
+# kind: (row tint, text, stripe down the left edge)
+PROBLEM_COLORS = {"error": (PAINTER.highlight_tint, PAINTER.ink, PAINTER.highlight),
+                  "warning": (PAINTER.primary_tint, PAINTER.ink, PAINTER.primary),
+                  "ok": (PAINTER.secondary_tint, PAINTER.ink, PAINTER.secondary)}
+
+
+class ProblemStripe(QStyledItemDelegate):
+    """Draws a problem line as usual, then a band of its colour down the left edge."""
+
+    def paint(self, painter: QPainter, option, index) -> None:
+        opt = option.__class__(option)
+        opt.rect = option.rect.adjusted(8, 0, 0, 0)
+        painter.save()
+        tint = index.data(Qt.BackgroundRole)
+        if tint is not None:
+            painter.fillRect(option.rect, tint)
+        super().paint(painter, opt, index)
+        kind = index.data(Qt.UserRole + 1)
+        if kind in PROBLEM_COLORS:
+            r = option.rect
+            painter.fillRect(QRect(r.left(), r.top() + 1, 5, r.height() - 2),
+                             QColor(PROBLEM_COLORS[kind][2]))
+        painter.restore()
+FORM_SHARE = 3                     # the form takes at most a third of the row
 
 
 class Ask:
@@ -115,7 +140,8 @@ class RubricEditorView(View):
                            ("Alt+Shift+Up", lambda: self.step(-1)),
                            ("Alt+Shift+Down", lambda: self.step(1))):
             QShortcut(QKeySequence(keys), self, slot, context=Qt.WidgetWithChildrenShortcut)
-        QShortcut(QKeySequence.Delete, self.outline, self.delete, context=Qt.WidgetShortcut)
+        QShortcut(QKeySequence.Delete, self.outline, self.delete,
+                  context=Qt.WidgetWithChildrenShortcut)
 
     # ---- layout ----
     def _build_top(self) -> None:
@@ -141,21 +167,15 @@ class RubricEditorView(View):
         left.setMinimumWidth(OUTLINE_MIN)
         self.outline = Outline()
         self.outline.setMinimumHeight(420)
-        self.outline.currentItemChanged.connect(self._outline_selected)
+        self.outline.setFocusPolicy(Qt.StrongFocus)
+        self.outline.chosen.connect(self._outline_chosen)
         self.outline.move_requested.connect(self.moved)
         self.outline.refused.connect(lambda why: self.banner.set("attention", "Not moved", why))
         left.body.addWidget(label("<b>Outline</b> · drag, or Alt+Shift+↑/↓, to reorder",
                                   "muted", wrap=True))
         left.body.addWidget(self.outline, 1)
-        self.add_cat_btn = button("＋ Category", "", self.add_category)
-        self.add_sub_btn = button("＋ Sub", "", self.add_sub, "Add a subcategory")
-        self.add_code_btn = button("＋ Code", "primary", self.add_code)
-        left.body.addLayout(hbox(self.add_cat_btn, self.add_sub_btn, self.add_code_btn, None))
-        self.dup_btn = button("Duplicate", "", self.duplicate_code, "Duplicate the code")
-        self.move_btn = button("Move to category…", "", self.move_to_category)
-        self.del_btn = button("Delete", "", self.delete, "Delete (Del)")
-        left.body.addLayout(hbox(self.dup_btn, self.move_btn, self.del_btn, None))
-        self.form_card = Card("secondary", padding=22)
+        left.body.addLayout(self._actions())
+        self.form_card = Card("secondary", padding=18)
         self.form_box = QVBoxLayout()
         self.form_card.body.addLayout(self.form_box)
         self.form_card.body.addStretch(1)
@@ -163,25 +183,72 @@ class RubricEditorView(View):
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.form_card)
         scroll.setMinimumWidth(FORM_MIN)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.form_scroll = scroll
         split = QSplitter(Qt.Horizontal)
         split.setObjectName("gradepanes")
         split.setHandleWidth(14)
         split.addWidget(left)
         split.addWidget(scroll)
-        split.setStretchFactor(1, 1)
+        split.setStretchFactor(0, 1)
+        split.setStretchFactor(1, 0)
         split.setChildrenCollapsible(False)
-        split.setSizes([320, 700])
+        split.setSizes([2 * 1000, 1000])
         split.setMinimumHeight(520)
+        self._form_w = 0                   # the form's width once dragged; 0 = a third
         self.split = split
+        split.splitterMoved.connect(lambda *_: setattr(self, "_form_w", split.sizes()[1]))
+        split.installEventFilter(self)
         self.page.addWidget(split, 1)
+
+    def _actions(self) -> QGridLayout:
+        """The outline's buttons, icon and word like the side bar's."""
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(6)
+        specs = (("add_cat_btn", "Category", "category", self.add_category, "Add a category"),
+                 ("add_sub_btn", "Subcategory", "sub", self.add_sub,
+                  "Add a subcategory to the chosen category"),
+                 ("add_code_btn", "Code", "code", self.add_code,
+                  "Add a code to the chosen category or subcategory"),
+                 ("dup_btn", "Duplicate", "duplicate", self.duplicate_code, "Duplicate the code"),
+                 ("move_btn", "Move to…", "move", self.move_to_category,
+                  "Move the code to another category"),
+                 ("del_btn", "Delete", "delete", self.delete, "Delete (Del)"))
+        heads = (label("ADD", "outactionhead"), label("CHOSEN ITEM", "outactionhead"))
+        grid.addWidget(heads[0], 0, 0, 1, 3)
+        grid.addWidget(heads[1], 2, 0, 1, 3)
+        for n, (attr, text, icon, slot, tip) in enumerate(specs):
+            b = button(text, "primary" if attr == "add_code_btn" else "", slot, tip)
+            b.setObjectName("outaction")
+            b.setIcon(QIcon(str(ICONS / f"outline-{icon}.svg")))
+            b.setIconSize(QSize(18, 18))
+            b.setAccessibleName(tip)
+            setattr(self, attr, b)
+            grid.addWidget(b, 1 if n < 3 else 3, n % 3)
+        for col in range(3):
+            grid.setColumnStretch(col, 1)
+        return grid
+
+    def eventFilter(self, obj, event):                  # noqa: N802 (Qt name)
+        """Keep the form to at most a third of the row as the window is resized;
+        the outline takes the rest."""
+        if obj is self.split and event.type() == QEvent.Resize:
+            whole = self.split.width() - self.split.handleWidth()
+            cap = max(FORM_MIN, self.split.width() // FORM_SHARE)
+            self.form_scroll.setMaximumWidth(cap)
+            form = min(self._form_w or cap, cap)
+            self.split.setSizes([whole - form, form])
+        return super().eventFilter(obj, event)
 
     def _problems_card(self) -> Card:
         card = Card()
         self.problem_head = label("", "h2")
         card.body.addWidget(self.problem_head)
         self.problem_list = QListWidget()
+        self.problem_list.setObjectName("problems")
         self.problem_list.setAccessibleName("Problems")
+        self.problem_list.setItemDelegate(ProblemStripe(self.problem_list))
         self.problem_list.setMaximumHeight(150)
         self.problem_list.itemActivated.connect(self._problem_clicked)
         self.problem_list.itemClicked.connect(self._problem_clicked)
@@ -337,33 +404,44 @@ class RubricEditorView(View):
         self.redo_btn.setEnabled(self.history.can_redo())
 
     def _show_problems(self) -> None:
+        """Red for what stops grading, yellow for what is worth a look, green when
+        there is nothing of that kind."""
         self.problem_list.clear()
         errors = [p for p in self.problems if p.level == "error"]
         warnings = [p for p in self.problems if p.level != "error"]
         self.problem_head.setText(f"Problems: {len(errors)} that stop grading, "
                                   f"{len(warnings)} worth a look")
-        for p in errors + warnings:
-            item = QListWidgetItem(("✕ " if p.level == "error" else "ⓘ ") + p.text)
-            item.setData(Qt.UserRole, item_of(p.where))
+        lines = [("error", "✕  " + p.text, item_of(p.where)) for p in errors]
+        if not errors:
+            lines.append(("ok", "✓  Ready to grade with: nothing stops grading.", None))
+        lines += [("warning", "▲  " + p.text, item_of(p.where)) for p in warnings]
+        if not warnings:
+            lines.append(("ok", "✓  Nothing else to look at.", None))
+        for kind, text, where in lines:
+            item = QListWidgetItem(text)
+            tint, ink, _ = PROBLEM_COLORS[kind]
+            item.setBackground(QBrush(QColor(tint)))
+            item.setForeground(QBrush(QColor(ink)))
+            item.setData(Qt.UserRole, where)
+            item.setData(Qt.UserRole + 1, kind)
             self.problem_list.addItem(item)
 
     def _problem_clicked(self, item) -> None:
-        self.select(tuple(item.data(Qt.UserRole)))
+        if item.data(Qt.UserRole):
+            self.select(tuple(item.data(Qt.UserRole)))
 
     # ---- choosing ----
     def select(self, where: tuple) -> None:
         if where not in self.outline.items:
             return
         self.selected = where
-        self.outline.blockSignals(True)
-        self.outline.setCurrentItem(self.outline.items[where])
-        self.outline.blockSignals(False)
+        self.outline.set_selected(where)
         self._show_form()
         self._after_change(fill=False)
 
-    def _outline_selected(self, current, _previous) -> None:
-        if current is not None:
-            self.select(self.outline.where_of(current))
+    def _outline_chosen(self, where: tuple) -> None:
+        self.outline.setFocus()
+        self.select(where)
 
     def select_step(self, by: int) -> None:
         """Alt+↑/↓: the item above or below in the outline."""

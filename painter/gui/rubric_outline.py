@@ -1,23 +1,35 @@
-"""The rubric editor's outline (rubric authoring R2): Rubric settings, then
-categories → subcategories → codes, with each one's points and a mark for
-problems.
+"""The rubric editor's outline (rubric authoring R2): Rubric settings, then a
+card per category holding its subcategories and codes, each a row with its
+points and a mark for problems (● stops grading, ▲ worth a look).
 
-The outline never moves items itself. A drag (or Alt+Shift+↑/↓) becomes a move
-request, (what, index in its own list, subcategory for a code), which the editor
-applies with painter.rubric.edit.move and then shows the document again.
+The outline never moves anything itself. A drag (or Alt+Shift+↑/↓) becomes a
+move request, (what, index in its own list, subcategory for a code), which the
+editor applies with painter.rubric.edit.move and then shows the document again.
 Codes stay in their category: moving one to another category is "Move to
 category…", which gives it a new id.
+
+Typing in a form changes names and points, not the shape of the rubric; then
+the rows are updated where they are, so the outline doesn't flicker or jump.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QAbstractItemView, QTreeWidget, QTreeWidgetItem
+import json
 
+from PySide6.QtCore import QMimeData, QPoint, Qt, Signal
+from PySide6.QtGui import QDrag
+from PySide6.QtWidgets import (
+    QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QScrollArea,
+    QSizePolicy, QVBoxLayout, QWidget,
+)
+
+from painter.gui.widgets import restyle
 from painter.rubric.edit import KEEP
 from painter.rubric.model import OFF_THE_TOP, fmt, to_c
 
 SETTINGS = ("rubric",)
-ROLE = Qt.UserRole
+MIME = "application/x-painter-rubric-item"
+ABOVE, BELOW, ON = (QAbstractItemView.AboveItem, QAbstractItemView.BelowItem,
+                    QAbstractItemView.OnItem)
 
 
 def _points(d: dict) -> str:
@@ -32,7 +44,122 @@ def _cap(value) -> str:
     return fmt(to_c(value)) if value is not None else ""
 
 
-class Outline(QTreeWidget):
+class ElideLabel(QLabel):
+    """A one-line label that ends in … when there isn't room (full text on hover)."""
+
+    def __init__(self, text: str = ""):
+        super().__init__()
+        self.full = ""
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(40)
+        self.set(text)
+
+    def set(self, text: str) -> None:
+        self.full = text
+        self.setToolTip(text)
+        self._elide()
+
+    def resizeEvent(self, event):                       # noqa: N802 (Qt name)
+        super().resizeEvent(event)
+        self._elide()
+
+    def _elide(self) -> None:
+        self.setText(self.fontMetrics().elidedText(self.full, Qt.ElideRight,
+                                                   max(self.width(), 40)))
+
+
+class Row(QFrame):
+    """One line of the outline: Rubric settings, a category, a subcategory or a code."""
+
+    def __init__(self, outline: "Outline", where: tuple, kind: str):
+        super().__init__()
+        self.outline, self.where, self.kind = outline, where, kind
+        self.setObjectName("outrow")
+        self.setProperty("kind", kind)
+        self.setAcceptDrops(where != SETTINGS)
+        self.setFocusPolicy(Qt.NoFocus)
+        self.setCursor(Qt.PointingHandCursor)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(30 if kind == "code" else 10, 6, 10, 6)
+        lay.setSpacing(10)
+        self.badge = QLabel()
+        self.badge.setObjectName("outbadge")
+        self.badge.setProperty("kind", kind)
+        self.badge.setAlignment(Qt.AlignCenter)
+        self.name = ElideLabel()
+        self.name.setObjectName("outname")
+        self.name.setProperty("kind", kind)
+        self.info = QLabel()
+        self.info.setObjectName("outinfo")
+        self.mark = QLabel()
+        self.mark.setObjectName("outmark")
+        for w in (self.badge, self.name, self.info, self.mark):
+            lay.addWidget(w)
+        lay.setStretch(1, 1)
+        self.press: QPoint | None = None
+
+    def set(self, badge: str, name: str, info: str, mark: str | None) -> None:
+        self.badge.setText(badge)
+        self.badge.setVisible(bool(badge))
+        self.name.set(name)
+        self.info.setText(info)
+        self.mark.setText({"error": "●", "warning": "▲"}.get(mark, ""))
+        restyle(self.mark, kind=mark or "")
+        self.mark.setToolTip("Has a problem that stops grading" if mark == "error" else
+                             "Has something worth a look" if mark else "")
+        self.setAccessibleName(f"{badge} {name} {info}".strip())
+
+    def select(self, on: bool) -> None:
+        restyle(self, state="selected" if on else "")
+
+    # ---- clicks and drags ----
+    def mousePressEvent(self, event):                   # noqa: N802
+        if event.button() == Qt.LeftButton:
+            self.press = event.position().toPoint()
+            self.outline.choose(self.where)
+
+    def mouseMoveEvent(self, event):                    # noqa: N802
+        if self.press is None or self.where == SETTINGS:
+            return
+        if (event.position().toPoint() - self.press).manhattanLength() < \
+                QApplication.startDragDistance():
+            return
+        self.press = None
+        data = QMimeData()
+        data.setData(MIME, json.dumps(list(self.where)).encode())
+        drag = QDrag(self)
+        drag.setMimeData(data)
+        drag.setPixmap(self.grab())
+        drag.exec(Qt.MoveAction)
+
+    def mouseReleaseEvent(self, event):                 # noqa: N802
+        self.press = None
+
+    def dragEnterEvent(self, event):                    # noqa: N802
+        if event.mimeData().hasFormat(MIME):
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event):                     # noqa: N802
+        if not event.mimeData().hasFormat(MIME):
+            return
+        src = tuple(json.loads(bytes(event.mimeData().data(MIME)).decode()))
+        pos = self.outline.drop_position(src, self.where, event.position().y(), self.height())
+        restyle(self, drop={ABOVE: "above", BELOW: "below", ON: "on"}[pos])
+        event.acceptProposedAction()
+
+    def dragLeaveEvent(self, event):                    # noqa: N802
+        restyle(self, drop="")
+
+    def dropEvent(self, event):                         # noqa: N802
+        restyle(self, drop="")
+        src = tuple(json.loads(bytes(event.mimeData().data(MIME)).decode()))
+        pos = self.outline.drop_position(src, self.where, event.position().y(), self.height())
+        event.acceptProposedAction()
+        self.outline.dropped(src, self.where, pos)
+
+
+class Outline(QScrollArea):
+    chosen = Signal(tuple)                           # a row was clicked
     move_requested = Signal(tuple, int, object)      # what, index, sub (or KEEP)
     refused = Signal(str)                            # why a drop wasn't done
 
@@ -40,79 +167,147 @@ class Outline(QTreeWidget):
         super().__init__()
         self.setObjectName("rubricoutline")
         self.setAccessibleName("Rubric outline")
-        self.setHeaderHidden(True)
-        self.setColumnCount(1)
-        self.setDragDropMode(QAbstractItemView.InternalMove)
-        self.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.items: dict[tuple, QTreeWidgetItem] = {}
-        self.doc: dict = {}
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.NoFrame)
+        self.inner = QWidget()
+        self.inner.setObjectName("outlineinner")
+        self.col = QVBoxLayout(self.inner)
+        self.col.setContentsMargins(0, 0, 6, 0)
+        self.col.setSpacing(12)
+        self.setWidget(self.inner)
+        self.items: dict[tuple, Row] = {}
+        self.doc: dict = {"categories": []}
+        self.shape: list = []
+        self.current: tuple = SETTINGS
 
     # ---- filling ----
     def fill(self, doc: dict, marks: dict[tuple, str], selected: tuple) -> None:
-        """Everything again from the document; marks: item -> "error" | "warning"."""
-        self.blockSignals(True)
+        """Show the document. Rows are made again only when the rubric's shape
+        changed (something added, removed or moved); otherwise their text and
+        marks are updated where they are."""
         self.doc = doc
-        self.clear()
-        self.items = {}
-        self._add(None, SETTINGS, "⚙  Rubric settings", marks)
+        shape = self._shape(doc)
+        if shape != self.shape:
+            self._build(doc)
+            self.shape = shape
+        self._texts(doc, marks)
+        self.set_selected(selected if tuple(selected) in self.items else SETTINGS)
+
+    @staticmethod
+    def _shape(doc: dict) -> list:
+        out = []
         for cat in doc["categories"]:
-            self._category(cat, marks)
-        self.expandAll()
-        item = self.items.get(tuple(selected)) or self.items[SETTINGS]
-        self.setCurrentItem(item)
-        self.blockSignals(False)
+            subs = [s["id"] for s in cat.get("subcategories") or []]
+            out.append((cat["id"], tuple(subs),
+                        tuple((c["code"], c.get("sub") if c.get("sub") in subs else None)
+                              for c in cat.get("codes", [])),
+                        cat.get("scoring")))
+        return out
 
-    def _add(self, parent, where: tuple, text: str, marks) -> QTreeWidgetItem:
-        mark = {"error": "● ", "warning": "▲ "}.get(marks.get(where), "")
-        item = QTreeWidgetItem([mark + text])
-        item.setData(0, ROLE, where)
-        if marks.get(where):
-            item.setToolTip(0, "Has a problem that stops grading" if marks[where] == "error"
-                            else "Has something worth a look")
-        flags = Qt.ItemIsEnabled | Qt.ItemIsSelectable
-        if where != SETTINGS:
-            flags |= Qt.ItemIsDragEnabled
-        if where[0] in ("category", "sub"):
-            flags |= Qt.ItemIsDropEnabled
-        item.setFlags(flags)
-        (parent.addChild(item) if parent is not None else self.addTopLevelItem(item))
-        self.items[where] = item
-        return item
+    def _build(self, doc: dict) -> None:
+        while self.col.count():
+            item = self.col.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        self.items = {}
+        top = QFrame()
+        top.setObjectName("rubriccat")
+        top.setProperty("kind", "settings")
+        lay = QVBoxLayout(top)
+        lay.setContentsMargins(6, 6, 6, 6)
+        lay.addWidget(self._row(SETTINGS, "settings"))
+        self.col.addWidget(top)
+        for cat in doc["categories"]:
+            self.col.addWidget(self._card(cat))
+        self.col.addStretch(1)
 
-    def _category(self, cat: dict, marks) -> None:
+    def _row(self, where: tuple, kind: str) -> Row:
+        row = Row(self, where, kind)
+        self.items[where] = row
+        return row
+
+    def _card(self, cat: dict) -> QFrame:
+        """A category: a rounded border around its header, its subcategories (a thin
+        line between each) and the codes straight in it."""
         cid = cat["id"]
+        card = QFrame()
+        card.setObjectName("rubriccat")
+        card.setProperty("off", cat.get("scoring") == OFF_THE_TOP)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(8, 8, 8, 8)
+        lay.setSpacing(1)
+        lay.addWidget(self._row(("category", cid), "cat"))
         subs = cat.get("subcategories") or []
-        if cat.get("scoring") == OFF_THE_TOP:
-            worth = "off the top"
-        else:
-            caps = sum(to_c(s["cap"]) for s in subs if s.get("cap") is not None)
-            worth = _cap(cat.get("cap")) + (f"   · subcaps {fmt(caps)} of {_cap(cat.get('cap'))}"
-                                             if any(s.get("cap") is not None for s in subs)
-                                             else "")
-        top = self._add(None, ("category", cid), f"{cid}  {cat.get('name') or ''}   {worth}",
-                        marks)
-        for sub in subs:
-            cap = _cap(sub.get("cap")) if sub.get("cap") is not None else "shares the cap"
-            node = self._add(top, ("sub", cid, sub["id"]), f"{sub.get('name') or sub['id']}   "
-                             f"{cap}", marks)
+        ids = {s["id"] for s in subs}
+        groups = [(("sub", cid, s["id"]), [c for c in cat.get("codes", [])
+                                           if c.get("sub") == s["id"]]) for s in subs]
+        straight = [c for c in cat.get("codes", []) if c.get("sub") not in ids]
+        if straight:
+            groups.append((None, straight))
+        for head, codes in groups:
+            lay.addWidget(self._divider())
+            if head is not None:
+                lay.addWidget(self._row(head, "sub"))
+            elif subs:
+                note = QLabel("In the category")
+                note.setObjectName("outnote")
+                lay.addWidget(note)
+            for n, c in enumerate(codes):
+                if n:
+                    lay.addWidget(self._divider("code"))
+                lay.addWidget(self._row(("code", c["code"]), "code"))
+        return card
+
+    @staticmethod
+    def _divider(kind: str = "group") -> QFrame:
+        """A line between groups (a subcategory and its codes), or a fainter, inset
+        one between the rows of a group."""
+        line = QFrame()
+        line.setObjectName("rubricdivider")
+        line.setProperty("kind", kind)
+        line.setFixedHeight(1)
+        return line
+
+    def _texts(self, doc: dict, marks: dict) -> None:
+        self.items[SETTINGS].set("⚙", "Rubric settings", "", marks.get(SETTINGS))
+        for cat in doc["categories"]:
+            cid = cat["id"]
+            subs = cat.get("subcategories") or []
+            if cat.get("scoring") == OFF_THE_TOP:
+                worth = "off the top"
+            else:
+                worth = _cap(cat.get("cap"))
+                capped = [to_c(s["cap"]) for s in subs if s.get("cap") is not None]
+                if capped and sum(capped) != to_c(cat.get("cap") or 0):
+                    worth += f" · subs {fmt(sum(capped))}"
+            self.items[("category", cid)].set(cid, cat.get("name") or "", worth,
+                                              marks.get(("category", cid)))
+            for sub in subs:
+                cap = _cap(sub.get("cap")) if sub.get("cap") is not None else "shares the cap"
+                where = ("sub", cid, sub["id"])
+                self.items[where].set("", sub.get("name") or sub["id"], cap, marks.get(where))
             for c in cat.get("codes", []):
-                if c.get("sub") == sub["id"]:
-                    self._code(node, c, marks)
-        for c in cat.get("codes", []):
-            if not c.get("sub") or not any(s["id"] == c["sub"] for s in subs):
-                self._code(top, c, marks)
+                where = ("code", c["code"])
+                self.items[where].set(c["code"], c.get("name") or "(no name)",
+                                      _points(c.get("deduction") or {}), marks.get(where))
 
-    def _code(self, parent, c: dict, marks) -> None:
-        self._add(parent, ("code", c["code"]),
-                  f"{c['code']}  {c.get('name') or '(no name)'}   {_points(c.get('deduction') or {})}",
-                  marks)
+    # ---- choosing ----
+    def choose(self, where: tuple) -> None:
+        self.set_selected(where)
+        self.chosen.emit(where)
 
-    # ---- what's where ----
-    def where_of(self, item) -> tuple | None:
-        return tuple(item.data(0, ROLE)) if item is not None else None
+    def set_selected(self, where: tuple) -> None:
+        where = tuple(where)
+        if self.current in self.items:
+            self.items[self.current].select(False)
+        self.current = where if where in self.items else SETTINGS
+        row = self.items.get(self.current)
+        if row is not None:
+            row.select(True)
+            self.ensureWidgetVisible(row, 0, 24)
 
     def selected(self) -> tuple:
-        return self.where_of(self.currentItem()) or SETTINGS
+        return self.current
 
     def category_of(self, where: tuple) -> dict | None:
         if where[0] in ("category", "sub"):
@@ -126,17 +321,9 @@ class Outline(QTreeWidget):
 
     def visual_codes(self, cid: str) -> list[dict]:
         """A category's codes in the order the outline shows them."""
-        top = self.items[("category", cid)]
-        out = []
-        for i in range(top.childCount()):
-            child = top.child(i)
-            w = self.where_of(child)
-            if w[0] == "code":
-                out.append(w[1])
-            else:
-                out += [self.where_of(child.child(j))[1] for j in range(child.childCount())]
+        order = [w[1] for w in self.items if w[0] == "code"]
         codes = {c["code"]: c for c in self.category_of(("category", cid)).get("codes", [])}
-        return [codes[c] for c in out]
+        return [codes[c] for c in order if c in codes]
 
     # ---- moving by keyboard ----
     def step(self, where: tuple, by: int) -> None:
@@ -164,19 +351,20 @@ class Outline(QTreeWidget):
         other = shown[i + by]
         listed = [c["code"] for c in cat["codes"] if c["code"] != code]
         j = listed.index(other["code"]) + (1 if by > 0 else 0)
-        mine = shown[i].get("sub")
-        if other.get("sub") != mine:                    # over a heading: join the next group
+        if other.get("sub") != shown[i].get("sub"):     # over a heading: join the next group
             j = listed.index(other["code"]) + (0 if by > 0 else 1)
         self.move_requested.emit(("code", code), j, other.get("sub"))
 
     # ---- moving by dragging ----
-    def dropEvent(self, event):                         # noqa: N802 (Qt name)
-        src = self.selected()
-        target = self.where_of(self.itemAt(event.position().toPoint()))
-        pos = self.dropIndicatorPosition()
-        event.setDropAction(Qt.IgnoreAction)
-        event.accept()
-        if target is None or src == SETTINGS or target == src:
+    @staticmethod
+    def drop_position(src: tuple, target: tuple, y: float, height: int):
+        """Above or below a row of the same kind; onto a heading for a code."""
+        if src[0] == "code" and target[0] in ("sub", "category"):
+            return ON
+        return ABOVE if y < height / 2 else BELOW
+
+    def dropped(self, src: tuple, target: tuple, pos) -> None:
+        if target == src or src == SETTINGS:
             return
         request = self._drop(src, target, pos)
         if isinstance(request, str):
@@ -185,8 +373,7 @@ class Outline(QTreeWidget):
             self.move_requested.emit(*request)
 
     def _drop(self, src: tuple, target: tuple, pos):
-        above = pos == QAbstractItemView.AboveItem
-        on = pos == QAbstractItemView.OnItem
+        above = pos == ABOVE
         if src[0] == "category":
             if target[0] != "category":
                 return "Categories move among categories."
@@ -198,11 +385,11 @@ class Outline(QTreeWidget):
             ids = [s["id"] for s in self.category_of(src).get("subcategories", [])
                    if s["id"] != src[2]]
             return src, ids.index(target[2]) + (0 if above else 1), KEEP
-        return self._drop_code(src[1], target, above, on)
+        return self._drop_code(src[1], target, above)
 
-    def _drop_code(self, code: str, target: tuple, above: bool, on: bool):
+    def _drop_code(self, code: str, target: tuple, above: bool):
         cat = self.category_of(("code", code))
-        if self.category_of(target) is not cat or target == SETTINGS:
+        if target == SETTINGS or self.category_of(target) is not cat:
             return ("A code stays in its category. To move it to another, use "
                     "Move to category… (it gets a new code there).")
         listed = [c for c in cat["codes"] if c["code"] != code]

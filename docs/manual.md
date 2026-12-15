@@ -972,21 +972,27 @@ holds). It works offline.
    notes). **Rename…** changes the title and file name, never the id, and
    assignments set to the file follow it. **Delete** moves the file to
    `_deleted` in the rubric folder; nothing is removed.
-3. **New rubric**: a title, an id (suggested from the course, term and
-   title; fixed once the rubric is used), the total, and how it starts: one
+3. **New rubric**: a title, an id (suggested as the course number, academic
+   year and semester, then the title, e.g. `AI105-AY27-1-lab-4` for the
+   course open in the window; at most 60 characters; fixed once the rubric
+   is used), the total, and how it starts: one
    category for deduction codes, instructor-scored categories with an
    off-the-top Administrative category, or empty.
-4. **The editor.** The outline on the left: Rubric settings, then each
-   category with its subcategories and codes, their points, and a mark on
-   anything with a problem (● stops grading, ▲ worth a look). Drag to
-   reorder, or select and press Alt+Shift+↑/↓ (Alt+↑/↓ moves the selection);
-   moving a code onto another subcategory moves it there. **＋ Category**,
-   **＋ Sub** and **＋ Code** add after what is selected; a new code gets the
-   next free code, never one deleted before. **Duplicate**, **Move to
-   category…** (the code gets the next code there and keeps its old one, so
+4. **The editor.** The outline takes most of the row: Rubric settings, then a
+   rounded card per category (dashed for an off-the-top category) holding
+   its subcategories and codes, with a line between subcategories and a
+   fainter one between codes, their points, and a mark on anything with a
+   problem (● stops grading, ▲ worth a look). Click a row to choose it. Drag
+   to reorder, or press Alt+Shift+↑/↓ (Alt+↑/↓ moves the selection); moving
+   a code onto another subcategory moves it there. Under the outline,
+   **Category**, **Subcategory** and **Code** add after what is chosen; a
+   new code gets the
+   next free code, never one deleted before. **Duplicate**, **Move to…**
+   (another category: the code gets the next code there and keeps its old one, so
    old comments still read) and **Delete** act on the selection; deleting a
    subcategory keeps its codes, and a category must be empty first.
-5. The selected item's form shows only what applies: a code's name,
+5. The chosen item's form, at most a third of the row, shows only what
+   applies (labels above their fields): a code's name,
    subcategory, deduction (fixed, per occurrence with its limits, or
    instructor-entered with its range), what it covers (`B2-B10, B12`, with
    the codes it means), whether it zeroes the category or flags the student,
@@ -996,8 +1002,10 @@ holds). It works offline.
    together** limits, as chips of codes. Points take at most two decimals;
    an empty box means none.
 6. **Checks run as you type**: under the field they're about, and all of them
-   in **Problems** underneath (click one to go to it). A rubric with problems
-   saves, but can't be graded with until they're fixed.
+   in **Problems** underneath (click one to go to it): red for what stops
+   grading, yellow for what is worth a look, and a green line when there is
+   nothing of either kind. A rubric with problems saves, but can't be graded
+   with until they're fixed.
 7. **Save** (Ctrl+S); Undo and Redo (Ctrl+Z, Ctrl+Y) go back step by step.
    Leaving with changes asks first, and a file changed by another program
    since it was opened asks before it's overwritten. A browser grader file

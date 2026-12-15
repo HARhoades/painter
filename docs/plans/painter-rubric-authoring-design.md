@@ -1,6 +1,6 @@
 # Painter rubric authoring: design
 
-Status (14 Dec 2026): **R1a, R1b and R2 built** on the branch `rubric-authoring` (not merged; what changed from this design is in 5.3-5.5). Next: R3, Try it and test cases. Reviewed 14 Dec; every decision recorded in section 5; code checks done against `master` at `392b036`. Fills in `painter-rubric-authoring-plan.md` (the what and the decisions; phases R1a, R1b, R2-R4). This doc covers the **structure** of a rubric as the editor sees it, the **interface**, and **how it is built** (modules, data flow, tests). Checked against the plan on 14 Dec.
+Status (15 Dec 2026): **R1a, R1b and R2 built** on the branch `rubric-authoring` (not merged; what changed from this design is in 5.3-5.6, 5.6 being the 15 Dec revision of the editor). Next: R3, Try it and test cases. Reviewed 14 Dec; every decision recorded in section 5; code checks done against `master` at `392b036`. Fills in `painter-rubric-authoring-plan.md` (the what and the decisions; phases R1a, R1b, R2-R4). This doc covers the **structure** of a rubric as the editor sees it, the **interface**, and **how it is built** (modules, data flow, tests). Checked against the plan on 14 Dec.
 
 Written after reading the engine (`painter/rubric/`), `storage/rubricfile.py`, the quiz editor (`gui/views/quiz_editor.py`, `quiz_card.py`, `quiz_fields.py`, `quiz_picker.History`), the Grade screen widgets and `services/grading_actions.Editor`, and the five golden rubrics. Updated for G10 (saved notes, `_notes/<rubric id>.json`) and G11 (`painter/rubric/late.py`), and after reading `comment.py`, `score.py`, `load.rubric_hash`, `grading_session.py`, `grading_rebuild.py`, `grading_store.py`, `notebank.py`, `tabular.py` and `grade_setup.py` on 14 Dec.
 
@@ -29,7 +29,7 @@ Points are typed as numbers with at most two decimals and kept in hundredths by 
 
 | Field | Editor | Default for a new rubric | Checks (E error, W warning) |
 |---|---|---|---|
-| `id` | Shown read-only under the title; editable while the rubric is unused, locked once in use (1.5). The editor accepts only letters, digits, `.`, `_` and `-` | Suggested from the New dialog: `COURSE-TERM-slug`, e.g. `SI105-AY27-1-create-an-application` | E: empty. W: other characters, or longer than 60 (sessions and saved notes name their files from a cleaned-up id, `slug(id, 60)` and `notes_path`, so two ids could land on the same file). W (overridable): another file in the rubric folder has the same id and a different hash |
+| `id` | Shown read-only under the title; editable while the rubric is unused, locked once in use (1.5). The editor accepts only letters, digits, `.`, `_` and `-` | Suggested on the New card: the course number, academic year and semester, then the title, e.g. `AI105-AY27-1-create-an-application`, cut at a word to stay within 60 | E: empty. W: other characters, or longer than 60 (sessions and saved notes name their files from a cleaned-up id, `slug(id, 60)` and `notes_path`, so two ids could land on the same file). W (overridable): another file in the rubric folder has the same id and a different hash |
 | `title` | Text | From the New dialog | W: empty |
 | `total_points` | Number, with "Categories add up to 92 of 100" beside it until they match | 100 | E: caps don't add up (engine) |
 | `deduction_rules.minimum`, `.increment` | Two numbers under "Instructor-entered points" | 0.25 / 0.25 | E: ≤ 0 (engine). W: instructor codes exist and the rules are empty |
@@ -278,7 +278,7 @@ Three panes in a splitter, styled like the Grade screen's (2 px divider in a 14 
 ```
 
 **Outline (left).**
-- A tree: Rubric settings, then categories → subcategories → codes; codes straight in a category sit after its subcategories, under a quiet "In the category" label.
+- (Built as cards rather than a tree, 5.6.) Rubric settings, then categories → subcategories → codes; codes straight in a category sit after its subcategories, under a quiet "In the category" label.
 - Each row shows the id, name and points (or kind: "instr.", "off top"). Category rows add "subcaps 12 of 15". A red dot marks errors, an amber triangle warnings.
 - Reorder by drag or by keyboard:
   - codes within a category, including onto another subcategory (which changes `sub`);
@@ -384,7 +384,7 @@ The Grade screen's rubric pane and score pane on a pretend student, built from t
 | `painter/services/rubric_tryit.py` | service, built (R1b, for `rubric try`) | `scratch_session(rubric) -> Session`: an in-memory session with one pretend student and no files, so `grading_actions.Editor` is used unchanged |
 | `painter/gui/views/rubrics_library.py` | GUI | Library and New dialog |
 | `painter/gui/views/rubric_editor.py` | GUI | The screen: top bar, splitter, save and undo, problems strip |
-| `painter/gui/rubric_outline.py` | GUI | The tree, drag and keyboard moves, badges |
+| `painter/gui/rubric_outline.py` | GUI | The category cards, drag and keyboard moves, marks (5.6) |
 | `painter/gui/rubric_forms.py` | GUI | Forms for rubric, category, subcategory, code from field specs, reusing `quiz_fields` widgets (`TextField`, `NumberField`, `BoolField`, `EnumField`, `ProblemLabel`) |
 | `painter/gui/rubric_rules.py` | GUI | Chip editors for exclusive groups, limits, covers |
 | `painter/gui/rubric_tryit.py` | GUI | The Try-it pane from `grade_widgets` |
@@ -469,7 +469,7 @@ The tests:
 
 The eight items this draft asked to confirm, with the review's changes:
 1. **Sidebar:** "Rubrics" between Make grade files and Grade with a rubric.
-2. **Rubric id:** suggested as `COURSE-TERM-slug`; editable while unused, locked once in use (chosen for an assignment, or used by a session or record). Kept to letters, digits, `.`, `_`, `-`.
+2. **Rubric id:** suggested as `COURSE#-AYyy-s-title` (course number, academic year, semester; see 5.6); editable while unused, locked once in use (chosen for an assignment, or used by a session or record). Kept to letters, digits, `.`, `_`, `-`.
 3. **`retired` on categories:** every deleted code is retired; restoring it takes its id off the list.
 4. **Move to category:** new id, old id kept in `aliases` and retired in the source category; refused when in use.
 5. **Duplicate:** keeps test cases and `retired`, drops `aliases`, copies saved notes, bumps the term in the suggested id.
@@ -536,3 +536,12 @@ Built as designed, with these differences:
 - **Tests:** `tests/gui/test_rubric_editor.py` (20); `test_home_has_a_button_for_every_task` lists the new Rubrics button.
 
 Anything else found during the build is added here with its date.
+
+### 5.6 Revised after the first look at R2 (15 Dec 2026)
+
+Changed at the instructor's request; the rest of R2 stands.
+- **Suggested id:** only the course number, academic year and semester before the title: `course_prefix(code, name, term)` takes the course number (`AI105`, `SI 105` → `SI105`) from the course code or name, and the year and semester from the term, code or name (`2027-1`, `AY27-1`, `AY 27-1` → `AY27-1`); `suggest_id(prefix, title)` adds the title in lower case, cut at a word so the whole id is at most 60. `AI105-COMPUTING-FUNDAMENTALS-2027-1-MERG` gives `AI105-AY27-1-…`. A part that can't be found is left out.
+- **The form is at most a third of the row** and the outline takes the rest, since the settings rarely change once authoring starts. The splitter keeps the form at `min(dragged width, a third)` as the window resizes (form at least 320, outline at least 420). Every form puts its labels above the fields (`QFormLayout.WrapAllRows`), and drop-downs shrink (`narrow_combo`) so a long subcategory name doesn't widen the form. **R3 must place Try it with this in mind** (2.3's three-pane widths no longer hold): a tab beside the form, or a pane that takes from the outline, not from the form.
+- **The outline is cards, not a tree.** Rubric settings, then one rounded card per category (dashed border for off the top) holding its header row (letter badge on sage, name, cap), then each subcategory and its codes, a line between subcategories and a fainter inset line between codes. Codes sit indented under their subcategory; codes straight in a category come last under "In the category". The chosen row is marigold with the brush corners. Rows are `Row` frames in a scroll area; drags carry the item's location and the same `_drop` rules decide the move. Category rows show the cap, plus "· subs N" only when the subcategory caps don't add up to it.
+- **Outline buttons** are icon-and-word buttons like the side bar's, in two labelled rows: ADD (Category, Subcategory, Code) and CHOSEN ITEM (Duplicate, Move to…, Delete). Icons `outline-*.svg`.
+- **Problems are colour-coded**: raspberry for what stops grading (✕), marigold for what is worth a look (▲), sage for the all-clear lines ("Ready to grade with: nothing stops grading", "Nothing else to look at"), each with a tint and a stripe down its left edge.

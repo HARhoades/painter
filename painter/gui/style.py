@@ -30,6 +30,8 @@ class Palette:
     well: str = "#E9DDC6"
     primary_hover: str = "#EDB335"  # marigold a shade darker, for hover
     secondary_hover: str = "#D3DCC6"  # sage tint a shade darker, for hover
+    ok_ink: str = "#4E6338"         # sage dark enough for text and marks
+    warning_ink: str = "#8A5D00"    # marigold dark enough for text and marks
 
 
 PAINTER = Palette()
@@ -284,6 +286,43 @@ QSplitter::handle:horizontal:hover { background: qlineargradient(x1:0, y1:0, x2:
 QSplitter::handle:vertical:hover { background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
     stop:0 transparent, stop:0.42 transparent, stop:0.43 ${secondary},
     stop:0.57 ${secondary}, stop:0.58 transparent, stop:1 transparent); }
+QScrollArea#rubricoutline { background: transparent; border: 0; }
+QWidget#outlineinner { background: ${surface}; }
+QFrame#rubriccat { background: ${surface}; border: 2px solid ${field_border}; border-radius: 18px; }
+QFrame#rubriccat[off="true"] { border-style: dashed; }
+QFrame#rubriccat[kind="settings"] { border: 1px solid ${line}; border-radius: 14px; }
+QFrame#rubricdivider { background: ${field_border}; border: 0; margin: 4px 6px; }
+QFrame#rubricdivider[kind="code"] { background: ${well}; margin: 0 14px 0 30px; }
+QFrame#outrow { background: transparent; border: 0; border-radius: 10px; }
+QFrame#outrow:hover { background: ${primary_tint}; }
+QFrame#outrow[kind="cat"] { background: ${secondary_tint}; }
+QFrame#outrow[kind="cat"]:hover { background: ${secondary_hover}; }
+QFrame#outrow[state="selected"] { background: ${primary}; ${brush} }
+QFrame#outrow[drop="above"] { border-top: 3px solid ${highlight}; }
+QFrame#outrow[drop="below"] { border-bottom: 3px solid ${highlight}; }
+QFrame#outrow[drop="on"] { border: 2px solid ${highlight}; }
+QLabel#outbadge { min-width: 30px; padding: 2px 7px; border-radius: 7px; background: ${well};
+  font-size: 12px; font-weight: 600; }
+QLabel#outbadge[kind="cat"] { background: ${secondary}; font-size: 13px; font-weight: 700; }
+QLabel#outbadge[kind="settings"] { background: transparent; font-size: 16px; padding: 0; }
+QLabel#outname[kind="cat"] { font-size: 15px; font-weight: 700; }
+QLabel#outname[kind="sub"] { font-weight: 600; }
+QLabel#outname[kind="settings"] { font-weight: 600; }
+QLabel#outinfo { color: ${muted}; font-size: 13px; }
+QLabel#outmark { font-size: 13px; min-width: 12px; }
+QLabel#outmark[kind="error"] { color: ${highlight}; }
+QLabel#outmark[kind="warning"] { color: ${warning_ink}; }
+QLabel#outnote { color: ${muted}; font-size: 12px; font-style: italic; padding: 2px 12px; }
+QPushButton#outaction { text-align: left; min-height: 0; padding: 8px 10px; border: 1px solid ${line};
+  border-radius: 8px; background: ${surface}; font-weight: 500; }
+QPushButton#outaction:hover { background: ${primary_tint}; border-color: ${field_border}; }
+QPushButton#outaction[role="primary"] { background: ${primary}; border-color: ${primary}; font-weight: 600; ${brush} }
+QPushButton#outaction[role="primary"]:hover { background: ${primary_hover}; }
+QPushButton#outaction:disabled { color: ${muted}; background: transparent; border-color: ${line}; }
+QLabel#outactionhead { font-size: 11px; font-weight: 600; color: ${muted}; letter-spacing: 1px; }
+QListWidget#problems { background: ${surface}; border: 0; }
+QListWidget#problems::item { border: 0; border-radius: 8px; padding: 6px 10px; margin: 2px 0; }
+QListWidget#problems::item:selected { color: ${ink}; border: 2px solid ${ink}; }
 """)
 
 

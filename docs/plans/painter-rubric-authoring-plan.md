@@ -1,6 +1,6 @@
 # Painter rubric authoring: plan
 
-Status (14 Dec 2026): **R1a, R1b and R2 built** on the branch `rubric-authoring` (three commits on `master` at `392b036`, not merged; differences from the design in design 5.3-5.5); **next: R3, Try it and test cases.** Review answered, code checked (`master` at `392b036`) and every open decision made on 14 Dec. The rubric grading track (G0-G11, `painter-rubric-grading-roadmap.md` and `painter-grading-improvements-plan.md`) is complete, so this starts now, before quiz phase 10. Phases **R1a, R1b, R2, R3, R4**.
+Status (15 Dec 2026): **R1a, R1b and R2 built** on the branch `rubric-authoring` (commits on `master` at `392b036`, not merged; differences from the design in design 5.3-5.6, where 5.6 is the 15 Dec revision: course-number ids, card outline, form at most a third, coloured problems); **next: R3, Try it and test cases.** Review answered, code checked (`master` at `392b036`) and every open decision made on 14 Dec. The rubric grading track (G0-G11, `painter-rubric-grading-roadmap.md` and `painter-grading-improvements-plan.md`) is complete, so this starts now, before quiz phase 10. Phases **R1a, R1b, R2, R3, R4**.
 
 The detailed design (structure, screens, modules, acceptance tests) is in `painter-rubric-authoring-design.md`. The two were checked against each other on 14 Dec; the design holds the detail, this doc the what and the decisions.
 

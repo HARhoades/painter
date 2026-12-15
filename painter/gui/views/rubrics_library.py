@@ -20,7 +20,7 @@ from painter.gui.widgets import (
 )
 from painter.services.rubric_authoring import (
     CODES, EMPTY, INSTRUCTOR_SCORED, NewRubric, delete_rubric, duplicate_rubric, new_rubric,
-    rename_rubric, suggest_id,
+    course_prefix, rename_rubric, suggest_id,
 )
 from painter.services.rubric_usage import grades_roots, scan_usage
 from painter.storage.rubriclib import RubricLibrary, next_term_id
@@ -126,12 +126,14 @@ class RubricsLibraryView(View):
         return card
 
     def _suggest_id(self, title: str) -> None:
+        """Until an id is typed: the course number, academic year and semester of the
+        course open in the window, then the title (AI105-AY27-1-lab-4)."""
         if self._id_typed:
             return
-        course = self.session.course
-        code = (getattr(course, "code", "") or "").split("-")[0] if course else ""
-        term = getattr(course, "term", "") if course else ""
-        self.new_id.setText(suggest_id(code, term, title) if title.strip() else "")
+        c = self.session.course
+        prefix = course_prefix(getattr(c, "code", ""), getattr(c, "name", ""),
+                               getattr(c, "term", "")) if c else ""
+        self.new_id.setText(suggest_id(prefix, title) if title.strip() else "")
 
     def make_new(self) -> None:
         title = self.new_title.text().strip()

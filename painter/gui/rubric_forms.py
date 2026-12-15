@@ -44,6 +44,15 @@ def points_text(value) -> str:
     return "" if d is None else format(d.normalize(), "f")
 
 
+
+def narrow_combo() -> QComboBox:
+    """A drop-down that can shrink to the form's third of the row (a long
+    subcategory name ends in … instead of widening the form)."""
+    box = QComboBox()
+    box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    box.setMinimumContentsLength(8)
+    return box
+
 class ItemForm(QWidget):
     """A form: rows of (label, input, problems) and changed(field, value)."""
     changed = Signal(str, object)
@@ -57,7 +66,7 @@ class ItemForm(QWidget):
         self.lay.addWidget(label(title, "h2"))
         self.grid = QFormLayout()
         self.grid.setSpacing(8)
-        self.grid.setRowWrapPolicy(QFormLayout.WrapLongRows)     # narrow: labels above
+        self.grid.setRowWrapPolicy(QFormLayout.WrapAllRows)      # a narrow pane: labels above
         self.lay.addLayout(self.grid)
         self.lines: dict[str, ProblemLine] = {}
         self.inputs: dict[str, QWidget] = {}
@@ -181,7 +190,7 @@ class CategoryForm(ItemForm):
     def __init__(self, cat: dict):
         super().__init__(f"Category {cat['id']}")
         self.text_input("name", "Name", cat.get("name"), "Category name")
-        scoring = QComboBox()
+        scoring = narrow_combo()
         scoring.setAccessibleName("Scoring")
         scoring.addItem("Within its value (capped)", CAPPED)
         scoring.addItem("Off the top", OFF_THE_TOP)
@@ -234,7 +243,7 @@ class CodeForm(ItemForm):
         super().__init__(f"Code {code['code']}")
         self.text_input("name", "Name", code.get("name"), "Code name")
         subs = cat.get("subcategories") or []
-        sub = QComboBox()
+        sub = narrow_combo()
         sub.setAccessibleName("Subcategory")
         sub.addItem("None (straight in the category)", None)
         for s in subs:
@@ -280,7 +289,7 @@ class CodeForm(ItemForm):
 
     # ---- the deduction ----
     def _deduction_rows(self, d: dict) -> None:
-        self.kind = QComboBox()
+        self.kind = narrow_combo()
         self.kind.setAccessibleName("Deduction kind")
         for value, text in KIND_NAMES:
             self.kind.addItem(text, value)
