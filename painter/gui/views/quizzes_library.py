@@ -1,18 +1,22 @@
-"""Quiz drafts: the library folder, its drafts, and making a new one. Offline."""
+"""Quizzes: the library folder, its drafts, and making a new one. Offline."""
 from __future__ import annotations
 
 from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFileDialog, QFrame, QInputDialog, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import (
+    QFileDialog, QFrame, QInputDialog, QLineEdit, QMessageBox, QPushButton, QVBoxLayout,
+)
 
 from painter.errors import InvalidInput, LibraryUnavailable, QuizFileError
 from painter.gui.views import View
 from painter.gui.widgets import (
-    Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label,
+    Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label, restyle,
 )
-from painter.services.quiz_authoring import check_drafts, create_draft, duplicate_draft
+from painter.services.quiz_authoring import (
+    check_drafts, create_draft, delete_draft, duplicate_draft, pushed_to,
+)
 from painter.storage.quizlib import QuizLibrary
 
 
@@ -43,6 +47,35 @@ class Ask:
         return text if ok else None
 
 
+    @staticmethod
+    def delete_first(parent, title: str, courses: list[str]) -> bool:
+        """Step 1 of 2: what deleting does. True to go on to step 2."""
+        canvas = ("\n\nIt was pushed to " + "; ".join(courses) + ". The quiz in Canvas "
+                  "is not deleted; Painter just won't know it any more."
+                  if courses else "")
+        box = QMessageBox(QMessageBox.Warning, "Delete the quiz",
+                          f"Delete “{title}”?\n\nThis permanently removes the draft: every "
+                          "question, setting and image, and its records of what was pushed "
+                          f"to Canvas. It can't be undone.{canvas}", parent=parent)
+        go = box.addButton("Continue…", QMessageBox.AcceptRole)
+        box.setDefaultButton(box.addButton(QMessageBox.Cancel))
+        box.exec()
+        return box.clickedButton() is go
+
+    @staticmethod
+    def delete_final(parent, title: str) -> bool:
+        """Step 2 of 2: the last chance. True deletes."""
+        box = QMessageBox(QMessageBox.Critical, "Delete permanently?",
+                          f"“{title}” will be deleted permanently. This is your last chance "
+                          "to keep it.", parent=parent)
+        go = box.addButton("Delete permanently", QMessageBox.DestructiveRole)
+        if isinstance(go, QPushButton):
+            restyle(go, role="danger")
+        box.setDefaultButton(box.addButton("Keep it", QMessageBox.RejectRole))
+        box.exec()
+        return box.clickedButton() is go
+
+
 def status_of(check) -> tuple[str, str]:
     """(pill kind, words) for one draft's row."""
     if check.error:
@@ -58,13 +91,13 @@ def status_of(check) -> tuple[str, str]:
 class QuizzesLibraryView(View):
     name = "quizzes_library"
     section = "quizzes"
-    title = "Quiz drafts"
+    title = "Quizzes"
     needs_canvas = False
 
     def __init__(self, win):
         super().__init__(win)
         self.page.addWidget(heading(
-            "Quiz drafts", "Write New Quizzes here and check every question before it goes "
+            "Quizzes", "Write New Quizzes here and check every question before it goes "
             "to Canvas. Nothing is sent to Canvas from these screens.")[0])
         self.banner = Banner()
         self.page.addWidget(self.banner)
@@ -185,7 +218,10 @@ class QuizzesLibraryView(View):
                          "Make a whole copy of this quiz under a new title")
         dup_btn.setAccessibleName(f"Duplicate {d.title}")
         dup_btn.setEnabled(not check.error)
-        f.setLayout(hbox(label(info, wrap=True), Pill(kind, words), dup_btn, open_btn,
+        del_btn = button("Delete…", "danger", lambda _=False, x=d: self.delete(x),
+                         "Delete this quiz permanently (asks twice)")
+        del_btn.setAccessibleName(f"Delete {d.title}")
+        f.setLayout(hbox(label(info, wrap=True), Pill(kind, words), del_btn, dup_btn, open_btn,
                          margins=(16, 10, 16, 10)))
         return f
 
@@ -218,6 +254,23 @@ class QuizzesLibraryView(View):
         self.banner.set("ok", f"Made “{title.strip()}”",
                         f"A copy of “{draft.title}” in {folder.name}. Open it from the list "
                         "to edit it; it isn't linked to the original or to any course yet.")
+
+    def delete(self, draft) -> None:
+        """Two confirmations, then the draft's folder is removed for good."""
+        if not self.ask.delete_first(self, draft.title, pushed_to(draft.folder)):
+            return
+        if not self.ask.delete_final(self, draft.title):
+            return
+        try:
+            delete_draft(self.root, draft.folder)
+        except (QuizFileError, LibraryUnavailable, OSError) as exc:
+            self.refresh()
+            self.banner.set("error", "The quiz wasn't deleted", str(exc))
+            return
+        self.refresh()
+        self.banner.set("info", f"Deleted “{draft.title}”",
+                        "The draft and its images are gone from the library folder. Nothing "
+                        "in Canvas was changed.")
 
     def open(self, folder: Path):
         self.win.go("quiz_editor", path=Path(folder))

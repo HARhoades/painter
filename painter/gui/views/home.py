@@ -31,7 +31,7 @@ TASK_BUTTONS = (
      "Grade a section's grade file against a rubric; export the grades and comments to the file."),
     ("grades_pick", "Post grades",
      "Check filled-in grade files against Canvas, review every change, then post and verify."),
-    ("quizzes_library", "Quiz drafts",
+    ("quizzes_library", "Quizzes",
      "Write New Quizzes as drafts in your library folder and check every question."),
 )
 

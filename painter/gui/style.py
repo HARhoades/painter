@@ -94,6 +94,10 @@ QPushButton[role="primary"] { background: ${primary}; color: ${on_primary}; bord
 QPushButton[role="primary"]:hover { background: ${primary_hover}; border: 2px solid ${ink}; }
 QPushButton[role="secondary"] { background: ${surface}; border: 2px solid ${secondary}; font-weight: 600; }
 QPushButton[role="secondary"]:hover { background: ${secondary_tint}; }
+QPushButton[role="danger"] { background: ${highlight}; color: ${on_highlight}; border: 0;
+  font-weight: 600; }
+QPushButton[role="danger"]:hover { background: #9C2249; border: 2px solid ${ink}; }
+QPushButton[role="danger"]:disabled { background: ${well}; color: ${muted}; }
 QPushButton[role="link"] { border: 0; min-height: 0; padding: 0; text-decoration: underline; }
 QPushButton[role="media"] { min-height: 22px; max-height: 22px; padding: 0 5px;
   border: 0; border-radius: 11px; background: ${primary}; color: ${on_primary};

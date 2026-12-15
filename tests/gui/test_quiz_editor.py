@@ -74,6 +74,32 @@ def test_duplicate_asks_for_the_title_first(window, library, lib):
     assert window.current is library                  # the list shows it; nothing opened
 
 
+def test_delete_is_red_and_asks_twice(window, library, lib):
+    from PySide6.QtWidgets import QPushButton
+    make_draft(lib)
+    gone = make_draft(lib, [CHOICE], "Week 2")
+    library.refresh()
+    row = library.rows[1][0]
+    btn = next(b for b in row.findChildren(QPushButton) if b.text() == "Delete…")
+    assert btn.property("role") == "danger"
+    asked = []
+
+    def answers(first, final):
+        library.ask = type("A", (), {
+            "delete_first": staticmethod(lambda p, t, c: asked.append(("1", t)) or first),
+            "delete_final": staticmethod(lambda p, t: asked.append(("2", t)) or final)})
+    answers(False, True)
+    btn.click()
+    assert asked == [("1", "Week 2")] and gone.exists()       # stopped at step 1
+    answers(True, False)
+    btn.click()
+    assert asked[-2:] == [("1", "Week 2"), ("2", "Week 2")] and gone.exists()   # at step 2
+    answers(True, True)
+    btn.click()
+    assert not gone.exists() and [d.title for _, d in library.rows] == ["Hamlet Act 3"]
+    assert "Deleted “Week 2”" in library.banner.title.text()
+
+
 def test_quiz_drafts_work_before_connecting(window, lib):
     window.session.settings.quiz_library = str(lib)
     assert window.session.canvas is None
@@ -813,3 +839,38 @@ def test_the_wheel_scrolls_the_page_over_text_and_over_unfocused_boxes(window, e
     combo = editor.form.inputs["grading"].combo
     wheel(combo)
     assert bar.value() > moved and combo.currentIndex() == 0   # over a box: the page moves
+
+
+def test_questions_are_grouped_by_category_once_any_has_one(editor, qtbot):
+    from painter.gui.views.quiz_editor import GROUP_ROLE, LIST_MIN_HEIGHT
+
+    def shown():
+        return [("# " + r.text().split("  ·")[0]) if r.data(Qt.UserRole) is None
+                else r.text().split(" ")[0]
+                for r in (editor.cards.item(n) for n in range(editor.cards.count()))]
+
+    assert editor.cards.minimumHeight() == LIST_MIN_HEIGHT
+    assert shown() == ["Q1", "Q2", "Q3", "Q4"]                # no categories: plain list
+    ids = [it["id"] for it in editor.doc["items"]]
+    for n, name in ((2, "Excel"), (0, "Excel"), (1, "Maps")):
+        editor.select(ids[n])
+        field = editor.form.inputs["category"]
+        field.edit.setText(name)
+        field.edit.textEdited.emit(name)
+    assert shown() == ["# Excel", "Q1", "Q3", "# Maps", "Q2", "# No category", "Q4"]
+    head = editor.cards.item(0)
+    assert head.data(GROUP_ROLE) == "Excel" and not head.flags() & Qt.ItemIsSelectable
+    assert "2 questions" in head.text()
+    assert editor.cards.currentItem().data(Qt.UserRole) == ids[1]   # still the chosen card
+
+    # dragging Q4 (no category) up under "Excel" moves it in the quiz, but its
+    # category stays as it was, so it goes back under "No category"
+    row = editor.cards.takeItem(6)
+    editor.cards.insertItem(2, row)
+    editor._dragged()
+    assert [it["id"] for it in editor.doc["items"]] == [ids[0], ids[3], ids[2], ids[1]]
+    assert editor.doc["items"][1].get("category") is None
+    qtbot.waitUntil(lambda: shown() == ["# Excel", "Q1", "Q3", "# Maps", "Q4",
+                                        "# No category", "Q2"], timeout=2000)
+    editor.undo()                                              # the drag is one undo step
+    assert [it["id"] for it in editor.doc["items"]] == ids

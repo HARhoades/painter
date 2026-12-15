@@ -677,3 +677,25 @@ def test_duplicating_a_draft_copies_everything_but_its_canvas_records(tmp_path):
     assert again.name == "hamlet-act-3-section-b-2"            # same title: its own folder
     with pytest.raises(InvalidInput):
         duplicate_draft(tmp_path, src, "  ")
+
+
+def test_deleting_a_draft_removes_only_that_draft(tmp_path):
+    from painter.services.quiz_authoring import delete_draft, pushed_to
+    lib = QuizLibrary(tmp_path)
+    keep, gone = lib.create("Keep"), lib.create("Gone")
+    (gone / "media").mkdir()
+    (gone / "media" / "a.png").write_bytes(b"x")
+    (gone / ".canvas").mkdir()
+    (gone / ".canvas" / "westpoint.instructure.com__12290.json").write_text("{}")
+    assert pushed_to(gone) == ["westpoint.instructure.com, course 12290"] and pushed_to(keep) == []
+    delete_draft(tmp_path, gone)
+    assert not gone.exists() and (keep / "quiz.json").exists()
+    (tmp_path / "_bank").mkdir()
+    (tmp_path / "_bank" / "quiz.json").write_text("{}")
+    outside = tmp_path.parent / "elsewhere"
+    outside.mkdir(exist_ok=True)
+    (outside / "quiz.json").write_text("{}")
+    for folder in (tmp_path / "_bank", outside, tmp_path / "missing", tmp_path):
+        with pytest.raises(QuizFileError):
+            delete_draft(tmp_path, folder)
+    assert (tmp_path / "_bank").exists() and outside.exists()

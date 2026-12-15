@@ -791,9 +791,10 @@ belongs to the commands that use it.
 
 ## The window: painter-gui
 
-Downloading submissions, making grade files, grading with a rubric, posting
-grades and writing quiz drafts also run in a window. Everything else stays on the command line for
-now (the sidebar lists those tasks as "later").
+Downloading submissions, making grade files, writing rubrics, grading with a
+rubric, posting grades and writing quizzes also run in a window. Everything
+else (roster CSV, organizing by section, quiz export, quiz uploads) is on the
+command line only.
 
 ```
 pip install -e .[gui]
@@ -831,7 +832,7 @@ is marked once.
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
 each task (Download submissions, Make grade files, Rubrics, Grade with a
-rubric, Post grades, Quiz drafts) opens it for the chosen course, as the sidebar does. A
+rubric, Post grades, Quizzes) opens it for the chosen course, as the sidebar does. A
 TA can do whatever their Canvas role allows; when Canvas refuses something,
 the window says so.
 
@@ -1275,7 +1276,7 @@ instead.
    didn't take, "Post again" checks just those students against Canvas again
    (so a comment that did arrive isn't sent twice) and asks you to confirm.
 
-**Quiz drafts.** Write New Quizzes and check every question before they go
+**Quizzes.** Write New Quizzes and check every question before they go
 to Canvas (pushing them to Canvas comes in a later version). This works
 offline, before connecting to Canvas.
 
@@ -1291,8 +1292,17 @@ offline, before connecting to Canvas.
    copy's title, then makes a whole copy (every question, setting, access
    window and image) in a folder of its own. The copy isn't linked to the
    original or to any course: pushing it makes a new quiz in Canvas.
-3. **The editor.** Questions are cards on the left, numbered Q1, Q2…; drag
-   them (or use ↑ ↓) to reorder. **＋ Question** asks what kind (multiple
+   **Delete…** (red) removes a draft permanently, with its questions, images
+   and records of what was pushed. It asks twice: first what will go (and the
+   courses it was pushed to, whose quizzes stay in Canvas), then a last
+   "Delete permanently" / "Keep it". There is no undo and no recycle bin.
+3. **The editor.** Questions are cards on the left, numbered Q1, Q2… in
+   quiz order; drag them (or use ↑ ↓) to reorder. Once any question has a
+   category, the list is grouped under a heading per category (with its
+   number of questions and points), in the order of Quiz settings › Points,
+   then "No category". The numbers stay the quiz's own, so Q3 can sit under
+   the first heading. Dragging reorders the quiz but never changes a
+   question's category; set that on the card. **＋ Question** asks what kind (multiple
    choice, multiple answer, true or false, essay, numeric) and which number it
    should be, so "make this question 3" is one step. **Duplicate** and
    **Delete** act on the selected card. **⚙ Quiz settings** holds the title,

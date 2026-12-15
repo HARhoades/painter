@@ -52,6 +52,23 @@ def duplicate_draft(library, source: Path, title: str) -> Path:
     return QuizLibrary(library).check().duplicate(Path(source), title)
 
 
+def pushed_to(draft: Path) -> list[str]:
+    """The courses a draft has a Canvas record for ("host, course 12290")."""
+    folder = quiz_file(Path(draft)).parent / ".canvas"
+    if not folder.is_dir():
+        return []
+    out = []
+    for p in sorted(folder.glob("*.json")):
+        host, _, course = p.stem.rpartition("__")
+        out.append(f"{host}, course {course}" if host else p.stem)
+    return out
+
+
+def delete_draft(library, draft: Path) -> None:
+    """Delete a draft for good (QuizLibrary.delete). Nothing in Canvas changes."""
+    QuizLibrary(library).delete(Path(draft))
+
+
 @dataclass
 class DraftCheck:
     path: Path

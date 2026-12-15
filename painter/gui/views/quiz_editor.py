@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QRect, Qt, QTimer, QUrl
+from PySide6.QtGui import QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QFrame, QListWidget, QListWidgetItem, QMessageBox,
-    QTextBrowser, QVBoxLayout, QWidget,
+    QStyledItemDelegate, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 from painter.errors import QuizFileError
@@ -16,6 +16,7 @@ from painter.gui.quiz_card import CardForm
 from painter.gui.quiz_picker import History, TypePicker
 from painter.gui.quiz_preview import item_preview_html
 from painter.gui.quiz_settings_form import SettingsForm
+from painter.gui.style import PAINTER
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle
 from painter.qti.builder import strip_html
@@ -27,6 +28,30 @@ from painter.services.quiz_authoring import media_checker
 from painter.storage.quizlib import dumps, load_quiz, quiz_file, save_quiz
 
 SETTINGS = "settings"          # the "Quiz settings" entry, not a card
+GROUP_ROLE = Qt.UserRole + 1   # a category heading in the question list
+LIST_MIN_HEIGHT = 620
+
+
+class GroupHeadings(QStyledItemDelegate):
+    """Paints a category heading in the question list on a sage band with a stripe
+    down its left edge (the stylesheet would otherwise paint it like a question)."""
+
+    def paint(self, painter, option, index) -> None:
+        if index.data(GROUP_ROLE) is None:
+            super().paint(painter, option, index)
+            return
+        r = option.rect
+        painter.save()
+        painter.fillRect(r, QColor(PAINTER.secondary_tint))
+        painter.fillRect(QRect(r.left(), r.top() + 2, 4, r.height() - 4),
+                         QColor(PAINTER.secondary))
+        font = QFont(option.font)
+        font.setBold(True)
+        painter.setFont(font)
+        painter.setPen(QColor(PAINTER.ink))
+        painter.drawText(r.adjusted(12, 0, -6, 0), Qt.AlignVCenter | Qt.TextSingleLine,
+                         str(index.data(Qt.DisplayRole) or ""))
+        painter.restore()
 
 
 class Ask:
@@ -105,7 +130,7 @@ class QuizEditorView(View):
         self.save_btn = button("Save", "primary", self.save, "Save quiz.json (Ctrl+S)")
         self.push_btn = button("Push to Canvas…", "secondary", self.push,
                                "Save, then compare with the chosen course and push")
-        self.page.addLayout(hbox(button("← All drafts", "", self.back), self.status, None,
+        self.page.addLayout(hbox(button("← All quizzes", "", self.back), self.status, None,
                                  self.undo_btn, self.redo_btn, self.save_btn, self.push_btn))
         self.banner = Banner()
         self.page.addWidget(self.banner)
@@ -129,7 +154,8 @@ class QuizEditorView(View):
         self.cards.setObjectName("questions")
         self.cards.setAccessibleName("Questions")
         self.cards.setDragDropMode(QAbstractItemView.InternalMove)
-        self.cards.setMinimumHeight(360)
+        self.cards.setMinimumHeight(LIST_MIN_HEIGHT)
+        self.cards.setItemDelegate(GroupHeadings(self.cards))
         self.cards.setWordWrap(True)
         self.cards.currentItemChanged.connect(self._list_selected)
         self.cards.model().rowsMoved.connect(lambda *_: self._dragged())
@@ -151,8 +177,7 @@ class QuizEditorView(View):
         col.addWidget(self.form_card)
         col.addWidget(self._preview_card())
         col.addStretch(1)
-        row = hbox(left, right, spacing=18)
-        row.setAlignment(left, Qt.AlignTop)
+        row = hbox(left, right, spacing=18)              # the list as tall as the form
         row.setStretch(1, 1)
         self.page.addLayout(row)
 
@@ -217,17 +242,66 @@ class QuizEditorView(View):
         pt = f" · {pts:g} pt" if isinstance(pts, (int, float)) else ""
         return f"{card_label(n, item)} · {kind}{pt}{flag}\n{stem}"
 
+    def _rows(self) -> list[tuple]:
+        """What the list shows, top to bottom: ("item", n, item) for a question
+        (n: its number in the quiz) and, once any question has a category,
+        ("group", name, items) before each category's questions. Groups follow
+        the point plan's order, then categories only used on questions, then
+        the questions with none. Within a group, questions keep quiz order."""
+        numbered = list(enumerate(self._items(), start=1))
+        if not any(it.get("category") for _, it in numbered):
+            return [("item", n, it) for n, it in numbered]
+        out = []
+        for name in points.category_names(self.doc) + [None]:
+            mine = [(n, it) for n, it in numbered if (it.get("category") or None) == name]
+            if mine:
+                out.append(("group", name, [it for _, it in mine]))
+                out += [("item", n, it) for n, it in mine]
+        return out
+
+    def _group_text(self, name, items) -> str:
+        pts = sum(it["points"] for it in items if isinstance(it.get("points"), (int, float)))
+        n = len(items)
+        return f"{name or 'No category'}  ·  {n} question{'s' * (n != 1)} · {pts:g} pt"
+
     def _fill_list(self) -> None:
         self.cards.blockSignals(True)
         self.cards.clear()
-        for n, item in enumerate(self._items(), start=1):
-            row = QListWidgetItem(self._list_text(n, item))
-            row.setData(Qt.UserRole, item["id"])
+        self._shape = []
+        for kind, a, b in self._rows():
+            if kind == "group":
+                row = QListWidgetItem(self._group_text(a, b))
+                row.setFlags(Qt.ItemIsEnabled)          # a heading: not chosen, not dragged
+                row.setData(GROUP_ROLE, a or "")
+                font = row.font()
+                font.setBold(True)
+                row.setFont(font)
+                self._shape.append(("group", a))
+            else:
+                row = QListWidgetItem(self._list_text(a, b))
+                row.setData(Qt.UserRole, b["id"])
+                self._shape.append(("item", b["id"]))
             self.cards.addItem(row)
-            if item["id"] == self.selected:
+            if kind == "item" and b["id"] == self.selected:
                 self.cards.setCurrentItem(row)
         self.cards.blockSignals(False)
         self.settings_btn.setChecked(self.selected == SETTINGS)
+
+    def _refresh_list(self) -> None:
+        """New labels; rebuilt when the grouping changed (a category set or cleared)."""
+        rows = self._rows()
+        shape = [(k, a if k == "group" else c["id"]) for k, a, c in rows]
+        if shape != getattr(self, "_shape", None):
+            # e.g. a question dragged under another heading goes back under its own:
+            # a drag reorders the quiz, it never changes a category
+            if getattr(self, "_dropping", False):
+                QTimer.singleShot(0, self._fill_list)
+            else:
+                self._fill_list()
+            return
+        for n, (kind, a, b) in enumerate(rows):
+            self.cards.item(n).setText(self._group_text(a, b) if kind == "group"
+                                       else self._list_text(a, b))
 
     def _show_form(self) -> None:
         old, self.form = self.form, None
@@ -256,8 +330,7 @@ class QuizEditorView(View):
     def _after_change(self) -> None:
         """Checks, list labels, status, buttons; the preview a moment later."""
         self.problems = check_quiz(self.doc, media_checker(self.path))
-        for n in range(self.cards.count()):
-            self.cards.item(n).setText(self._list_text(n + 1, self._items()[n]))
+        self._refresh_list()
         mine = [p for p in self.problems
                 if p.item == (None if self.selected == SETTINGS else self.selected)]
         self.form.show_problems(mine)
@@ -333,10 +406,17 @@ class QuizEditorView(View):
             self.select(current.data(Qt.UserRole))
 
     def _dragged(self) -> None:
-        order = [self.cards.item(n).data(Qt.UserRole) for n in range(self.cards.count())]
+        rows = [self.cards.item(n) for n in range(self.cards.count())]
+        order = [r.data(Qt.UserRole) for r in rows]
         by_id = {it["id"]: it for it in self._items()}
-        self.doc["items"] = [by_id[i] for i in order]
-        self._changed()
+        self.doc["items"] = [by_id[i] for i in order if i]      # headings carry no id
+        self._shape = [("item", i) if i else ("group", r.data(GROUP_ROLE) or None)
+                       for i, r in zip(order, rows)]
+        self._dropping = True        # inside Qt's drop: rebuild the list after it
+        try:
+            self._changed()
+        finally:
+            self._dropping = False
 
     def add(self) -> None:
         at = self._index(self.selected) + 2 if self.selected != SETTINGS else \

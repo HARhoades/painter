@@ -19,13 +19,12 @@ from painter.gui.style import ICONS, build_qss, load_fonts
 from painter.gui.widgets import Banner, Logo, WheelGuard, button, hbox, label, restyle
 from painter.gui.worker import TaskRunner
 
-LATER = ["Roster CSV", "Organize by section", "Quiz export", "Quiz uploads"]
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
          ("gradefiles", "Make grade files", "grade_files_make", "Making grade files…"),
          ("rubrics", "Rubrics", "rubrics_library", "Working on rubrics…"),
          ("grading", "Grade with a rubric", "grade_setup", "Grading…"),
          ("grades", "Post grades", "grades_pick", "Working on grades…"),
-         ("quizzes", "Quiz drafts", "quizzes_library", "Working on quizzes…"))
+         ("quizzes", "Quizzes", "quizzes_library", "Working on quizzes…"))
 DEFAULT_SIZE = QSize(1240, 860)            # logical pixels; never more than FIT of the screen
 FIT = 0.9                                  # of the screen's free space, on a first launch
 TITLE_SEEN = QSize(120, 30)                # how much of the title bar must be on a screen
@@ -229,16 +228,6 @@ class MainWindow(QMainWindow):
             self.nav_text[key] = (text, "")
             lay.addWidget(b)
         self.nav_group = group
-        self.later_box = QWidget()
-        later = QVBoxLayout(self.later_box)
-        later.setContentsMargins(0, 14, 0, 0)
-        later.setSpacing(4)
-        later.addWidget(label("LATER · COMMAND LINE FOR NOW", "navhead"))
-        for t in LATER:
-            lab = label(t, "later")
-            lab.setToolTip("Not in the window yet; use the painter command. See docs/manual.md.")
-            later.addWidget(lab)
-        lay.addWidget(self.later_box)
         lay.addStretch(1)
         self._fold(bool(self.session.settings.sidebar_collapsed))
         return side
@@ -256,7 +245,6 @@ class MainWindow(QMainWindow):
         self.folded = folded
         self.side.setFixedWidth(SIDEBAR_NARROW if folded else SIDEBAR_WIDE)
         self.nav_head.setVisible(not folded)
-        self.later_box.setVisible(not folded)
         self.fold_btn.setIcon(QIcon(str(ICONS / ("panel-expand.svg" if folded
                                                  else "panel-collapse.svg"))))
         self.fold_btn.setFixedSize(NAV_ICON if folded else 32, 32)

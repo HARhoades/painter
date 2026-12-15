@@ -145,6 +145,16 @@ class QuizLibrary:
         save_quiz(folder, doc)
         return folder
 
+    def delete(self, folder: Path) -> None:
+        """Remove a draft's folder for good: quiz.json, its images and its Canvas
+        records. Only a draft folder directly in this library is removed."""
+        folder = Path(folder).resolve()
+        if folder.parent != self.check().root.resolve() or not (folder / QUIZ_FILE).is_file() \
+                or folder.name.startswith(("_", ".")):
+            raise QuizFileError(f"{folder} isn't a draft in the library {self.root}; "
+                                "nothing was deleted.")
+        shutil.rmtree(folder)
+
     def duplicate(self, source: Path, title: str) -> Path:
         """A whole copy of a draft under a new title: every question, setting and
         image, with a new quiz id. Its Canvas records (.canvas/) are not copied,

@@ -26,15 +26,15 @@ def test_the_task_pane_folds_to_icons_and_opens_again(window, qtbot):
         assert b.text() == "" and not b.icon().isNull()
         assert b.width() == b.height() == 40 and b.isVisibleTo(window)
         assert b.toolTip() == b.accessibleName() == window.nav_text[key][0]
-    assert not window.later_box.isVisibleTo(window) and not window.nav_head.isVisibleTo(window)
+    assert not window.nav_head.isVisibleTo(window)
     assert fold.toolTip() == "Show the task names"
     window.nav["quizzes"].click()                     # the icons still change task
     assert window.current is window.views["quizzes_library"]
     assert window.nav["quizzes"].isChecked()
     assert load_settings(window.session.settings_path).sidebar_collapsed is True
     fold.click()
-    assert side.minimumWidth() == 240 and window.nav["quizzes"].text() == "Quiz drafts"
-    assert window.later_box.isVisibleTo(window) and window.nav["quizzes"].isChecked()
+    assert side.minimumWidth() == 240 and window.nav["quizzes"].text() == "Quizzes"
+    assert window.nav["quizzes"].isChecked() and not hasattr(window, "later_box")
 
 
 def test_a_folded_pane_shows_what_is_running_on_hover(window, qtbot):

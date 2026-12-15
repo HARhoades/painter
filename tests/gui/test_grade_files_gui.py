@@ -79,8 +79,7 @@ def make(window, qtbot):
 
 
 def test_make_is_in_the_sidebar_now(window):
-    from painter.gui.app import LATER
-    assert "Make grade files" not in LATER and "gradefiles" in window.nav
+    assert "gradefiles" in window.nav
 
 
 def test_make_one_file_per_section_per_assignment(window, make, qtbot, tmp_path):
