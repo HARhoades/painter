@@ -5,14 +5,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFileDialog, QFrame, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import QFileDialog, QFrame, QInputDialog, QLineEdit, QVBoxLayout
 
 from painter.errors import InvalidInput, LibraryUnavailable, QuizFileError
 from painter.gui.views import View
 from painter.gui.widgets import (
     Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label,
 )
-from painter.services.quiz_authoring import check_drafts, create_draft
+from painter.services.quiz_authoring import check_drafts, create_draft, duplicate_draft
 from painter.storage.quizlib import QuizLibrary
 
 
@@ -30,6 +30,17 @@ class Ask:
             parent, "Make a draft from a quiz export", start or str(Path.home()),
             "New Quiz exports (*_new-quiz.json);;JSON files (*.json)")
         return path or None
+
+
+    @staticmethod
+    def copy_title(parent, title: str) -> str | None:
+        """The copy's title, or None if cancelled."""
+        text, ok = QInputDialog.getText(
+            parent, "Duplicate the quiz",
+            f"A copy of “{title}”, with every question, setting and image.\n"
+            "It is a new quiz in Canvas when pushed, not linked to the original.\n\n"
+            "Title of the copy:", QLineEdit.Normal, f"{title} (copy)")
+        return text if ok else None
 
 
 def status_of(check) -> tuple[str, str]:
@@ -170,7 +181,11 @@ class QuizzesLibraryView(View):
         open_btn = button("Open", "secondary", lambda _=False, p=d.folder: self.open(p))
         open_btn.setAccessibleName(f"Open {d.title}")
         open_btn.setEnabled(not check.error)
-        f.setLayout(hbox(label(info, wrap=True), Pill(kind, words), open_btn,
+        dup_btn = button("Duplicate…", "", lambda _=False, x=d: self.duplicate(x),
+                         "Make a whole copy of this quiz under a new title")
+        dup_btn.setAccessibleName(f"Duplicate {d.title}")
+        dup_btn.setEnabled(not check.error)
+        f.setLayout(hbox(label(info, wrap=True), Pill(kind, words), dup_btn, open_btn,
                          margins=(16, 10, 16, 10)))
         return f
 
@@ -184,6 +199,25 @@ class QuizzesLibraryView(View):
             self.empty.setText("No drafts match the search.")
         elif self.rows:
             self.empty.setText("")
+
+    def duplicate(self, draft) -> None:
+        """Ask for the copy's title, then make the copy and show it in the list."""
+        title = self.ask.copy_title(self, draft.title)
+        if title is None:
+            return
+        if not title.strip():
+            self.banner.set("attention", "The copy needs a title",
+                            "Nothing was made. Choose Duplicate… again and give it a title.")
+            return
+        try:
+            folder = duplicate_draft(self.root, draft.folder, title)
+        except (InvalidInput, QuizFileError, LibraryUnavailable, OSError) as exc:
+            self.banner.set("error", "The copy wasn't made", str(exc))
+            return
+        self.refresh()
+        self.banner.set("ok", f"Made “{title.strip()}”",
+                        f"A copy of “{draft.title}” in {folder.name}. Open it from the list "
+                        "to edit it; it isn't linked to the original or to any course yet.")
 
     def open(self, folder: Path):
         self.win.go("quiz_editor", path=Path(folder))

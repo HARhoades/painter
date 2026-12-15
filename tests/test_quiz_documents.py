@@ -648,3 +648,32 @@ def test_access_window_helpers():
     assert window_problems(doc) == [
         ("the due date of access window 'Window 2' is not a date and time", True)]
     assert window_problems({}) == [] and window_problems({"windows": "x"}) == []
+
+
+def test_duplicating_a_draft_copies_everything_but_its_canvas_records(tmp_path):
+    from painter.errors import InvalidInput
+    from painter.services.quiz_authoring import duplicate_draft
+    from painter.quiz.items import new_item as item
+    lib = QuizLibrary(tmp_path)
+    doc = new_quiz("Hamlet Act 3")
+    doc["items"] = [item("essay"), item("choice")]
+    doc["items"][0]["stem_html"] = '<p>Look: <img src="media/ghost.png" alt="The ghost"></p>'
+    doc["settings"]["time_limit_minutes"] = 45
+    src = lib.create("Hamlet Act 3", doc)
+    (src / "media").mkdir()
+    (src / "media" / "ghost.png").write_bytes(b"png")
+    (src / ".canvas").mkdir()
+    (src / ".canvas" / "host__100.json").write_text("{}")
+    copy_ = duplicate_draft(tmp_path, src, "  Hamlet Act 3, section B  ")
+    new, old = load_quiz(copy_), load_quiz(src)
+    assert copy_.name == "hamlet-act-3-section-b" and new["title"] == "Hamlet Act 3, section B"
+    assert new["id"] != old["id"]
+    assert {k: v for k, v in new.items() if k not in ("id", "title")} == \
+        {k: v for k, v in old.items() if k not in ("id", "title")}
+    assert (copy_ / "media" / "ghost.png").read_bytes() == b"png"
+    assert not (copy_ / ".canvas").exists()
+    assert old["title"] == "Hamlet Act 3" and (src / ".canvas" / "host__100.json").exists()
+    again = duplicate_draft(tmp_path, src, "Hamlet Act 3, section B")
+    assert again.name == "hamlet-act-3-section-b-2"            # same title: its own folder
+    with pytest.raises(InvalidInput):
+        duplicate_draft(tmp_path, src, "  ")

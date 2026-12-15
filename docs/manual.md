@@ -1287,7 +1287,10 @@ offline, before connecting to Canvas.
 2. The list shows each draft with its number of questions, points and a
    status: Ready, N to fix, No questions yet, or Can't be read. Make a new
    draft from a title, or **From an export file…** to start from a quiz saved
-   by `painter quiz export`.
+   by `painter quiz export`. **Duplicate…** on a draft's row asks for the
+   copy's title, then makes a whole copy (every question, setting, access
+   window and image) in a folder of its own. The copy isn't linked to the
+   original or to any course: pushing it makes a new quiz in Canvas.
 3. **The editor.** Questions are cards on the left, numbered Q1, Q2…; drag
    them (or use ↑ ↓) to reorder. **＋ Question** asks what kind (multiple
    choice, multiple answer, true or false, essay, numeric) and which number it

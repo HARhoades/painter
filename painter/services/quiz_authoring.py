@@ -43,6 +43,15 @@ def create_draft(library, title: str | None = None,
     return QuizLibrary(library).check().create(doc["title"], doc)
 
 
+def duplicate_draft(library, source: Path, title: str) -> Path:
+    """A whole copy of a draft, under the title the user gave (see
+    QuizLibrary.duplicate: images too, Canvas records not)."""
+    title = (title or "").strip()
+    if not title:
+        raise InvalidInput("Give the copy a title.")
+    return QuizLibrary(library).check().duplicate(Path(source), title)
+
+
 @dataclass
 class DraftCheck:
     path: Path

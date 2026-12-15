@@ -17,10 +17,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import shutil
 
 from painter.domain.naming import slug
 from painter.errors import LibraryUnavailable, QuizFileError
 from painter.quiz.document import SCHEMA, new_quiz, points_possible
+from painter.quiz.types._shared import new_id
 from painter.storage.atomic import atomic_write
 
 QUIZ_FILE = "quiz.json"
@@ -141,4 +143,24 @@ class QuizLibrary:
         folder = self.new_folder(title)
         folder.mkdir()
         save_quiz(folder, doc)
+        return folder
+
+    def duplicate(self, source: Path, title: str) -> Path:
+        """A whole copy of a draft under a new title: every question, setting and
+        image, with a new quiz id. Its Canvas records (.canvas/) are not copied,
+        so the copy is a new quiz wherever it is pushed, never an update of the
+        original's."""
+        doc = load_quiz(source)
+        doc["id"] = new_id()
+        doc["title"] = title
+        folder = self.new_folder(title)
+        folder.mkdir()
+        media = quiz_file(Path(source)).parent / MEDIA
+        try:
+            if media.is_dir():
+                shutil.copytree(media, folder / MEDIA)
+            save_quiz(folder, doc)
+        except OSError:
+            shutil.rmtree(folder, ignore_errors=True)     # no half-made copy left behind
+            raise
         return folder

@@ -50,6 +50,30 @@ def select(ed, n):
 
 
 # ---- the library ------------------------------------------------------------------
+def test_duplicate_asks_for_the_title_first(window, library, lib):
+    from PySide6.QtWidgets import QPushButton
+    make_draft(lib)
+    library.refresh()
+    row, d = library.rows[0]
+    dup = next(b for b in row.findChildren(QPushButton) if b.text() == "Duplicate…")
+    asked = []
+    library.ask = type("A", (), {"copy_title": staticmethod(
+        lambda parent, title: asked.append(title))})
+    dup.click()                                       # cancelled: nothing made
+    assert asked == ["Hamlet Act 3"] and len(library.rows) == 1
+    library.ask = type("A", (), {"copy_title": staticmethod(lambda parent, title: " ")})
+    dup.click()
+    assert len(library.rows) == 1 and "needs a title" in library.banner.title.text()
+    library.ask = type("A", (), {"copy_title": staticmethod(
+        lambda parent, title: "Hamlet Act 3, retake")})
+    dup.click()
+    assert [x.title for _, x in library.rows] == ["Hamlet Act 3", "Hamlet Act 3, retake"]
+    copied = load_quiz(lib / "hamlet-act-3-retake")
+    assert copied["items"] == load_quiz(d.folder)["items"]
+    assert "Made “Hamlet Act 3, retake”" in library.banner.title.text()
+    assert window.current is library                  # the list shows it; nothing opened
+
+
 def test_quiz_drafts_work_before_connecting(window, lib):
     window.session.settings.quiz_library = str(lib)
     assert window.session.canvas is None
