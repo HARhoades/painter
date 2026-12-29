@@ -54,3 +54,50 @@ manifest.csv
 /.painter-cache/
 # Grade files made and read by the window (names, and grades once filled in).
 /grade-files/
+
+# ---- Course content and grades: never commit ----------------------------------
+# These rules keep new files out. They do nothing for a file git already tracks,
+# and `git add -f` overrides them.
+
+# Quiz drafts, wherever the library folder is: the draft, its link to each Canvas
+# course, and exports (questions, answer keys, students' answers).
+quiz.json
+.canvas/
+*_new-quiz.json
+*_student-answers.csv
+*_qti.zip
+*_qti-report.csv
+*.imscc
+.quiz_export_state.json
+*_uploads/
+uploads_log.csv
+# Any folder in painter/quiz/ other than the package's own (drafts have been kept
+# there; this covers their images too). A new sub-package needs its own ! line.
+/painter/quiz/*/
+!/painter/quiz/types/
+# A quiz library, question bank or rubric folder kept in the checkout.
+/[Qq]uizzes/
+/[Qq]uiz-library/
+_bank/
+_banks/
+/[Rr]ubrics/
+/painter/Rubrics/
+_notes/
+_deleted/
+
+# Grades: sessions, records and the browser grader's exports, wherever they are.
+_sessions/
+_records/
+*_graded.txt
+# `painter grades new`, `roster` and the logs write to the current folder by
+# default, so grade files, rosters and spreadsheets in the root are ignored.
+/*.txt
+!/requirements*.txt
+/*.csv
+/*.xlsx
+# Work brought in by hand: assignment handouts, solutions and students' files.
+/[Aa]ssignments/
+/[Gg]rades/
+
+# Working files from Claude sessions (screenshots, source bundles).
+/Claude outputs/

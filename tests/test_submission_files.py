@@ -114,11 +114,11 @@ def course_like_the_user_s(tmp_path) -> Path:
     uploaded a zip of a folder, unpacked beside it."""
     course = tmp_path / "AI105"
     student = (course / "Build-a-Software-App---Submission_280873" / "AI105-A2-8---RHOADES-H"
-               / "Azizi-Baktash_25246")
-    for rel in ("Azizi-1/Azizi/Azizi.pdf", "Azizi-1/Azizi/azizi.py", "Azizi-1/Azizi/azizi.docx",
-                "Azizi-1/Azizi/azizi.mp4", "Azizi-1/Azizi/cadetsync_data.json", "Azizi-1.zip"):
+               / "Bravo-Alex_90001")
+    for rel in ("Bravo-1/Bravo/Bravo.pdf", "Bravo-1/Bravo/bravo.py", "Bravo-1/Bravo/bravo.docx",
+                "Bravo-1/Bravo/bravo.mp4", "Bravo-1/Bravo/data.json", "Bravo-1.zip"):
         put(student, rel)
-    put(course, "Data-Dashboard---Submission_280877/AI105-A1-8---RHOADES-H/Arora-Shaina_25127/d.pdf")
+    put(course, "Data-Dashboard---Submission_280877/AI105-A1-8---RHOADES-H/Delta-Sam_90002/d.pdf")
     put(course, "manifest.csv")
     return course
 
@@ -136,13 +136,13 @@ def test_a_chosen_folder_is_used_as_it_is(tmp_path, pick):
     course = course_like_the_user_s(tmp_path)
     a = course / "Build-a-Software-App---Submission_280873"
     folder = {"assignment": a, "section": a / "AI105-A2-8---RHOADES-H",
-              "student": a / "AI105-A2-8---RHOADES-H" / "Azizi-Baktash_25246"}[pick]
+              "student": a / "AI105-A2-8---RHOADES-H" / "Bravo-Alex_90001"}[pick]
     index = sf.index_submissions(folder, 280884)
     assert not index.matched
-    assert names(index.for_student(25246).nodes) == [("Azizi-1", ["Azizi"])]
-    inner = index.for_student(25246).nodes[0].children[0]
-    assert [c.name for c in inner.children] == ["azizi.docx", "azizi.mp4", "Azizi.pdf",
-                                               "azizi.py", "cadetsync_data.json"]
+    assert names(index.for_student(90001).nodes) == [("Bravo-1", ["Bravo"])]
+    inner = index.for_student(90001).nodes[0].children[0]
+    assert [c.name for c in inner.children] == ["bravo.docx", "bravo.mp4", "Bravo.pdf",
+                                               "bravo.py", "data.json"]
 
 
 
