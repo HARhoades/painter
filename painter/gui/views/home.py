@@ -33,6 +33,8 @@ TASK_BUTTONS = (
      "Check filled-in grade files against Canvas, review every change, then post and verify."),
     ("quizzes_library", "Quizzes",
      "Write New Quizzes as drafts in your library folder and check every question."),
+    ("ask_model", "Ask a model",
+     "Ask a model you have set up, about files you add. It only gets what you send it."),
 )
 
 

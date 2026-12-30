@@ -20,6 +20,7 @@ from painter.llm.conversation import Answer, Conversation, Exchange
 from painter.llm.errors import ModelError
 from painter.services import model_connections as mc
 
+ANY_MODEL = Model("", images=True, pdfs=True)      # before one is chosen: everything goes
 NOT_APPROVED = "This model isn't approved for PII, so nothing can be sent."
 
 

@@ -865,8 +865,8 @@ belongs to the commands that use it.
 ## The window: painter-gui
 
 Downloading submissions, making grade files, writing rubrics, grading with a
-rubric, posting grades and writing quizzes also run in a window. Everything
-else (roster CSV, organizing by section, quiz export, quiz uploads) is on the
+rubric, posting grades and writing quizzes also run in a window. So does asking a
+model for help, which is only there. Everything else (roster CSV, organizing by section, quiz export, quiz uploads) is on the
 command line only.
 
 ```
@@ -926,8 +926,7 @@ files downloaded before Painter marked its downloads, and every file in it
 is marked once.
 
 Settings › **Models** lists the models Painter can ask for help: on this computer,
-on your network, or at a service. Nothing in Painter uses them yet; this is where
-they are set up and tried.
+on your network, or at a service. **Ask a model** uses them.
 
 - **A connection** is a service's address and how to sign in. The address is its
   API address, such as `https://models.example.edu/v1`, or
@@ -954,7 +953,7 @@ they are set up and tried.
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
 each task (Download submissions, Make grade files, Rubrics, Grade with a
-rubric, Post grades, Quizzes) opens it for the chosen course, as the sidebar does. A
+rubric, Post grades, Quizzes, Ask a model) opens it for the chosen course, as the sidebar does. A
 TA can do whatever their Canvas role allows; when Canvas refuses something,
 the window says so.
 
@@ -1544,3 +1543,45 @@ saved.
 unexpected also saves a crash report under `%LOCALAPPDATA%\painter\logs`
 ("Copy details" copies its path).
 
+**Ask a model.** A conversation with a model set up in Settings › Models, about
+anything, with any files. It works without a Canvas connection, and a model only
+ever gets what you send it: it can't open files, use Canvas or change anything in
+Painter.
+
+1. Choose a model. Painter remembers the last one you used here.
+2. **Add files…** if the question is about some. Text, CSV, Word, Excel and
+   PowerPoint files are read as text, and so is a PDF; a picture, or a PDF that is a
+   scan, goes only to a model marked in Settings as reading those. A file with
+   nothing to read is refused with the reason. The file's name is sent, not its
+   folder.
+3. Write a message and press **Send** (or Ctrl+Enter). The answer appears as it is
+   written. **Stop** keeps what has come. An answer that broke off or reached its
+   length limit says so, with **Continue** and **Try again**.
+
+*What goes with each message.* The service doesn't remember earlier messages, so
+the whole conversation goes again every time, with every file ticked under "What the
+model gets". Untick a file, or press **Leave out** on a message, and it stays here
+but is no longer sent. **See what will be sent** shows the whole of it. If a file
+has changed on disk since you added it, **Use the new one** takes it in again.
+
+*Student information.* While **Contains student information** is on, the
+conversation can only go to models you marked as approved for PII; the others can't
+be chosen. It covers the whole conversation. Painter turns it on, and says why, when
+you add a grade file, a class list, or anything from the folders it keeps
+submissions and grades in. It can't tell for other files, or for what you type: turn
+it on yourself. If something had already gone to a model that isn't approved,
+Painter names it. Turning it off asks first.
+
+*Tokens.* Each answer shows the tokens sent and received, and the conversation its
+totals. If the service doesn't count them, Painter estimates and says "about". "Next
+message" is what the next one would send, beside the model's context window if that
+is known. Above 80% of it Painter warns and offers **Leave out older messages** and
+**Start fresh** (a new conversation with the ticked files). Above 100% it can't be
+sent.
+
+An answer can be copied or saved to a file. Nothing in it is run, and its links and
+pictures are never fetched.
+
+Conversations are kept in `%LOCALAPPDATA%\painter\chats`, one folder each, with the
+text of the files as sent. That is outside OneDrive and Painter's own folder,
+because they can hold student information. Painter never deletes one by itself.

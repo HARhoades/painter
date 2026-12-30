@@ -109,6 +109,9 @@ class ChatStore:
             raise ChatError(f"{folder} isn't Painter's own folder.")
         return folder
 
+    def has(self, chat_id: str) -> bool:
+        return (self._folder(chat_id) / FILE).exists()
+
     def save(self, c: Conversation) -> None:
         """Files first, each once, then the conversation; files nothing uses any more
         are removed."""

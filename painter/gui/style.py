@@ -256,6 +256,15 @@ QTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; bord
 QTextEdit#comment:focus { border: 2px solid ${ink}; }
 QTextBrowser { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px; padding: 6px; }
 QListWidget#questions::item { padding: 8px 6px; border-bottom: 1px solid ${line}; }
+QFrame#asked { background: ${surface}; border: 1px solid ${line}; border-radius: 12px; }
+QFrame#answered { background: transparent; border: 0; border-left: 3px solid ${secondary}; }
+QTextBrowser#reply { background: transparent; border: 0; border-radius: 0; padding: 0; }
+QPlainTextEdit#message { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
+QPlainTextEdit#message:focus { border: 2px solid ${ink}; }
+QListWidget#chats { background: ${surface}; }
+QListWidget#chats::item { border: 0; border-bottom: 1px solid ${line}; padding: 8px 6px; }
+QListWidget#chats::item:hover { background: ${background}; }
+QListWidget#chats::item:selected { background: ${primary_tint}; color: ${ink}; }
 QFrame#summary { background: ${surface}; border: 2px solid ${primary}; border-radius: 14px; }
 QDialog { background: ${surface}; }
 QToolTip { background: ${ink}; color: #FFFFFF; border: 0; padding: 4px 8px; }

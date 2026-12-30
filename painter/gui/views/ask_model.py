@@ -1,0 +1,196 @@
+"""Ask a model: conversations with the models set up in Settings › Models, about
+anything, with any files. Works offline as far as Canvas is concerned.
+
+Three columns: the conversations, the one that's open (gui/chat_pane.py), and what
+the model gets (gui/chat_side.py).
+"""
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QHBoxLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QScrollArea, QFrame,
+    QVBoxLayout, QWidget,
+)
+
+from painter.errors import PainterError
+from painter.gui.chat_pane import ChatPane
+from painter.gui.chat_side import ChatSide
+from painter.gui.chat_text import as_typed, when
+from painter.gui.views import View
+from painter.gui.widgets import SearchBox, button, hbox, label
+from painter.llm import conversation as cv
+
+STUDENT = "Contains student information"
+STUDENT_TIP = ("While this is on, the conversation can only go to models marked as approved "
+               "for PII. It covers the whole conversation, because every message sends the "
+               "earlier ones again.")
+
+
+class AskModelView(View):
+    name = "ask_model"
+    section = "ask"
+    title = "Ask a model"
+    needs_canvas = False
+
+    def __init__(self, win):
+        super().__init__(win)
+        self.page.setContentsMargins(20, 16, 20, 16)
+        self.page.setSpacing(12)
+        self.pane = ChatPane(self.session, "ask")
+        self.side = ChatSide(self.pane, win.open_settings)
+        body = QHBoxLayout()
+        body.setSpacing(14)
+        body.addWidget(self._list())
+        body.addWidget(self._middle(), 1)
+        side = QScrollArea()                       # a long list of files scrolls by itself
+        side.setWidgetResizable(True)
+        side.setFrameShape(QFrame.NoFrame)
+        side.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        side.setWidget(self.side)
+        side.setFixedWidth(self.side.width() + 14)
+        body.addWidget(side)
+        self.page.addLayout(body, 1)
+        self.pane.changed.connect(self._show_head)
+        self.pane.kept.connect(self.refresh)
+        self.pane.fresh.connect(self.open)
+        self.opened = False
+
+    def _list(self) -> QWidget:
+        col = QWidget()
+        col.setFixedWidth(208)
+        lay = QVBoxLayout(col)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(10)
+        self.new_btn = button("＋ New conversation", "primary", self.new)
+        lay.addWidget(self.new_btn)
+        self.search = SearchBox("conversations")
+        self.search.textChanged.connect(lambda _: self._filter())
+        lay.addWidget(self.search)
+        self.chats = QListWidget()
+        self.chats.setObjectName("chats")
+        self.chats.setAccessibleName("Conversations")
+        self.chats.setWordWrap(True)
+        self.chats.setTextElideMode(Qt.ElideRight)
+        self.chats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.chats.itemClicked.connect(self._clicked)
+        self.chats.itemActivated.connect(self._clicked)
+        lay.addWidget(self.chats, 1)
+        self.none = label("No conversations yet.", "muted", wrap=True)
+        lay.addWidget(self.none)
+        return col
+
+    def _middle(self) -> QWidget:
+        col = QWidget()
+        col.setMinimumWidth(290)
+        lay = QVBoxLayout(col)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(8)
+        self.name_label = as_typed("", "h2")
+        self.rename_btn = button("Rename", "link", self.rename)
+        head = hbox(self.name_label, self.rename_btn)
+        lay.addLayout(head)
+        self.student_btn = button(STUDENT, "chip", lambda on: self.pane.mark(on), STUDENT_TIP)
+        self.student_btn.setCheckable(True)
+        self.student_why = as_typed("", "muted")
+        lay.addLayout(hbox(self.student_btn, None))
+        lay.addWidget(self.student_why)
+        lay.addWidget(self.pane, 1)
+        return col
+
+    # ---- the list ----
+    def refresh(self) -> None:
+        """The conversations on disk, the last used first; the open one stays chosen."""
+        self.rows = self.session.chats.list()
+        self.chats.clear()
+        for s in self.rows:
+            facts = ["Student info"] * s.student_info + [when(s.used)] * bool(s.used)
+            it = QListWidgetItem(f"{s.name}\n{' · '.join(facts) or s.problem}")
+            it.setData(Qt.UserRole, s)
+            it.setToolTip(s.problem or s.name)
+            self.chats.addItem(it)
+            if s.id == self.pane.conv.id:
+                self.chats.setCurrentItem(it)
+        self.none.setVisible(not self.rows)
+        self._filter()
+
+    def _filter(self) -> None:
+        for i in range(self.chats.count()):
+            it = self.chats.item(i)
+            it.setHidden(not self.search.matches(it.data(Qt.UserRole).name))
+
+    def _clicked(self, item) -> None:
+        self.open_id(item.data(Qt.UserRole).id)
+
+    def open_id(self, chat_id: str) -> None:
+        if chat_id == self.pane.conv.id:
+            return
+        try:
+            conv = self.session.chats.load(chat_id)
+        except (PainterError, OSError) as exc:
+            self.refresh()
+            self.pane.banner.set("error", "That conversation can't be opened", str(exc))
+            return
+        self.open(conv)
+
+    def open(self, conv: cv.Conversation) -> None:
+        self.pane.open(conv)
+        self.refresh()
+        self.pane.box.setFocus()
+
+    def new(self) -> None:
+        self.open(cv.start())
+
+    # ---- its name and its mark ----
+    def _show_head(self) -> None:
+        c = self.pane.conv
+        self.name_label.setText(c.name)
+        self.rename_btn.setVisible(bool(c.exchanges or c.title))
+        self.student_btn.setChecked(c.student_info)
+        self.student_btn.setText(("✓ " if c.student_info else "") + STUDENT)
+        self.student_why.setText(c.student_why if c.student_info else "")
+        self.student_why.setVisible(bool(self.student_why.text()))
+
+    def ask_name(self, now: str) -> str | None:
+        text, ok = QInputDialog.getText(self, "Rename", "Name of this conversation",
+                                        QLineEdit.Normal, now)
+        return text.strip() if ok else None
+
+    def rename(self) -> None:
+        name = self.ask_name(self.pane.conv.title)
+        if name:
+            self.pane.conv.title = name[:120]
+            self.pane.keep()
+            self._show_head()
+
+    # ---- coming and going ----
+    def enter(self, chat: str = "", **kw) -> None:
+        if not self.opened:
+            self.opened = True
+            self.pane.open(self.pane.conv)
+        self.pane.settings_changed()
+        self.refresh()
+        if chat:
+            self.open_id(chat)
+
+    def settings_closed(self, changed: set[str]) -> None:
+        self.pane.settings_changed()
+
+    def unsaved_ok(self, closing: bool = False) -> bool:
+        self.pane.keep()                           # an answer still coming carries on
+        return True
+
+    def save_or_recover(self) -> str:
+        return "Your conversation is saved." if self.pane.keep() and not self.pane.conv.empty \
+            else ""
+
+    def close_ok(self) -> bool:
+        """Painter is closing: an answer still coming is stopped, if the user agrees, and
+        what has come is kept."""
+        if self.pane.job is None:
+            return True
+        if not self.pane.ask.confirm(self.win, "Close Painter?", "A model is still answering. "
+                                     "Stop it and close? What has come so far is kept.",
+                                     "Stop and close"):
+            return False
+        self.pane.finish()
+        return True

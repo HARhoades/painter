@@ -31,7 +31,8 @@ TASKS = (("download", "Download submissions", "download_setup", "Downloading…"
          ("rubrics", "Rubrics", "rubrics_library", "Working on rubrics…"),
          ("grading", "Grade with a rubric", "grade_setup", "Grading…"),
          ("grades", "Post grades", "grades_pick", "Working on grades…"),
-         ("quizzes", "Quizzes", "quizzes_library", "Working on quizzes…"))
+         ("quizzes", "Quizzes", "quizzes_library", "Working on quizzes…"),
+         ("ask", "Ask a model", "ask_model", "Working…"))
 DEFAULT_SIZE = QSize(1240, 860)            # logical pixels; never more than FIT of the screen
 FIT = 0.9                                  # of the screen's free space, on a first launch
 TITLE_SEEN = QSize(120, 30)                # how much of the title bar must be on a screen
@@ -520,6 +521,9 @@ class MainWindow(QMainWindow):
                 ev.accept()
 
     def _closing(self, ev):
+        if not self.views["ask_model"].close_ok():
+            ev.ignore()                         # an answer is still coming, and wanted
+            return
         if self.grade_jobs.running:
             names = ", ".join(j.names for j in self.grade_jobs.pending())
             ans = QMessageBox.question(

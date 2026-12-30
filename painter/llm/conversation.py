@@ -209,6 +209,10 @@ def estimate(msgs) -> int:
                for msg in msgs for p in msg.parts)
 
 
+def estimate_text(text: str) -> int:
+    return m.estimate_tokens(text)
+
+
 def _scale(conv: Conversation) -> float:
     """How this service counts, against the estimate: from the last answer it
     counted. An odd count (input it dropped, say) isn't used."""
