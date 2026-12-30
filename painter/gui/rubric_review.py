@@ -11,9 +11,9 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from painter.gui.chat_text import as_typed
-from painter.gui.rubric_outline import Suggestion
+from painter.gui.rubric_outline import Suggestion, rows_of
 from painter.gui.widgets import Card, button, hbox, label
-from painter.rubric.compare import GONE, MOVED, Accepted, Change, Comparison
+from painter.rubric.compare import GONE, MOVED, NEW, Accepted, Change, Comparison
 
 
 class Review:
@@ -22,11 +22,14 @@ class Review:
     def __init__(self, source: tuple, proposed: dict, base: dict | None):
         self.source, self.proposed, self.base = source, proposed, base
         self.dismissed: set[tuple] = set()
+        self.made: dict[tuple, tuple] = {}         # where what was accepted went
 
     def look(self, doc: dict, locked: bool) -> None:
         """Compare it with the rubric as it is now."""
         self.base = self.base or doc               # given none: it is judged against this
-        self.compared = c = Comparison(doc, self.proposed, self.base, locked)
+        there = rows_of(doc)
+        self.made = {k: at for k, at in self.made.items() if at in there}     # not if undone
+        self.compared = c = Comparison(doc, self.proposed, self.base, locked, self.made)
         self.left = [x for x in c.changes if x.key not in self.dismissed]
         seen = c.preview([x.key for x in self.left])
         self.shown = seen.doc
@@ -54,7 +57,9 @@ class Review:
         return [x.key for x in changes]
 
     def accept(self, where: tuple | None = None) -> Accepted:
-        return self.compared.accept(self.keys(where))
+        got = self.compared.accept(self.keys(where))
+        self.made.update({k: at for k, at in got.made.items() if k[0] == NEW})
+        return got
 
     def dismiss(self, where: tuple) -> None:
         """What a change would bring along is dismissed with it."""

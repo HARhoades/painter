@@ -223,6 +223,39 @@ def test_what_you_edited_since_isnt_undone(mine):
     assert len(Comparison(now, theirs).changes) == 3       # without the version it was given
 
 
+def test_a_code_of_your_own_with_the_same_number_doesnt_hide_the_models(mine):
+    theirs = changed(mine, lambda d: cats(d)["B"]["codes"].append(code("B5", "No comments", 3)))
+    yours = edit.add_code(mine, "B", "My own new one").doc
+    assert "B5" in names(yours)
+    c = Comparison(yours, theirs, mine)
+    assert kinds(c) == [(NEW, ("code", "B5"))]
+    out = everything(c)
+    assert (names(out)["B5"], names(out)["B6"]) == ("My own new one", "No comments")
+
+
+def test_a_category_of_your_own_with_the_same_letter_doesnt_either(mine, split):
+    yours = edit.add_category(mine, "Mine alone", 5).doc
+    assert (NEW, "category", "E") in Comparison(yours, split, mine).by_key
+
+
+def test_what_was_accepted_and_reworded_isnt_suggested_again(mine, split):
+    got = Comparison(mine, split).accept([(NEW, "category", "E")])
+    now = edit.set_field(got.doc, ("code", "C2"), "name", "Say what it does").doc
+    now = edit.set_field(now, ("category", "C"), "name", "Readability").doc
+    left = Comparison(now, split, mine, made=got.made).changes
+    assert not [x for x in left if x.kind == NEW]
+
+
+def test_two_codes_of_one_name_in_a_category_are_told_apart():
+    """"Miscellaneous" moved beside another "Miscellaneous"."""
+    mine = doc(cat("A", "One", 5, code("A1", "Clear"), code("A2", "Miscellaneous")),
+               cat("B", "Two", 5, code("B1", "Late"), code("B2", "Miscellaneous")))
+    theirs = doc(cat("A", "One", 5, code("A1", "Miscellaneous"), code("A2", "Clear"),
+                     code("A3", "Miscellaneous")), cat("B", "Two", 5, code("B1", "Late")))
+    out = everything(Comparison(mine, theirs))
+    assert Comparison(out, theirs, mine).changes == []
+
+
 def test_a_change_to_something_deleted_since_isnt_offered(mine):
     theirs = changed(mine, lambda d: cats(d)["A"]["codes"][1].update(name="Step gone"))
     now = edit.delete_code(mine, "A2").doc

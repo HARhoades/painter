@@ -49,7 +49,28 @@ def match(ref: dict, other: dict) -> Match:
     out = Match(_by_name(ref["categories"], other["categories"]))
     near = {**out.cats, **_same_id(ref, other, out.cats)}
     out.codes = _codes(ref, other, near)
-    _more_cats(ref, other, out)
+    _most_codes(ref, other, out)
+    out.cats.update(_same_id(ref, other, out.cats))
+    _subs(ref, other, out)
+    return out
+
+
+def match_new(ref: dict, other: dict, cats: dict[str, str], ref_old: Match,
+              other_old: Match, codes: dict[str, str]) -> Match:
+    """The same, among what is in neither case from the version both came from (ref_old
+    and other_old say what is). cats, codes: known already. A number proves nothing
+    here: each side gave its new codes the next one."""
+    def new_in(doc: dict, old: dict, done) -> dict:
+        return {"categories": [{**c, "codes": [x for x in c.get("codes", []) if x["code"]
+                                               not in old and x["code"] not in done]}
+                               for c in doc["categories"]]}
+    a, b = new_in(ref, ref_old.codes, codes.values()), new_in(other, other_old.codes, codes)
+    new_a = [c for c in a["categories"] if c["id"] not in ref_old.cats and
+             c["id"] not in cats.values()]
+    new_b = [c for c in b["categories"] if c["id"] not in other_old.cats and c["id"] not in cats]
+    out = Match({**cats, **_by_name(new_a, new_b)})
+    out.codes = {**_codes(a, b, out.cats, by_number=False), **codes}
+    _most_codes({"categories": new_a}, {"categories": new_b}, out)
     _subs(ref, other, out)
     return out
 
@@ -74,7 +95,8 @@ def _listed(doc: dict) -> list[tuple[str, int, dict]]:
             for n, c in enumerate(cat.get("codes", []))]
 
 
-def _codes(ref: dict, other: dict, near: dict[str, str]) -> dict[str, str]:
+def _codes(ref: dict, other: dict, near: dict[str, str],
+           by_number: bool = True) -> dict[str, str]:
     """near: other's category -> the reference's it probably is."""
     here, there = _listed(ref), _listed(other)
     count = Counter(norm(c.get("name")) for _, _, c in here)
@@ -106,7 +128,7 @@ def _codes(ref: dict, other: dict, near: dict[str, str]) -> dict[str, str]:
         if code not in out and was not in used:
             out[code] = was
             used.add(was)
-    for cid, _, c in there:                # nothing better: the same number is the same code
+    for cid, _, c in there if by_number else ():       # nothing better: the same number is the same code
         was = number(cid, c["code"])
         if c["code"] not in out and was not in used and any(r["code"] == was for *_, r in here):
             out[c["code"]] = was
@@ -114,9 +136,8 @@ def _codes(ref: dict, other: dict, near: dict[str, str]) -> dict[str, str]:
     return out
 
 
-def _more_cats(ref: dict, other: dict, m: Match) -> None:
-    """Categories with another name: the one most of its codes come from, else the
-    one with its letter."""
+def _most_codes(ref: dict, other: dict, m: Match) -> None:
+    """Categories with another name: the one most of its codes come from."""
     home = {c["code"]: rid for rid, _, c in _listed(ref)}
     votes = Counter((cid, home[m.codes[c["code"]]]) for cid, _, c in _listed(other)
                     if c["code"] in m.codes)
@@ -125,7 +146,6 @@ def _more_cats(ref: dict, other: dict, m: Match) -> None:
         if cid not in m.cats and rid not in used:
             m.cats[cid] = rid
             used.add(rid)
-    m.cats.update(_same_id(ref, other, m.cats))
 
 
 def _subs(ref: dict, other: dict, m: Match) -> None:

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from painter.rubric import edit
 from painter.rubric.load import load_rubric
-from painter.rubric.match import match
+from painter.rubric.match import match, match_new
 from painter.rubric.model import OFF_THE_TOP, deduction_text, expand_range
 
 NEW, GONE, MOVED, EDITED, ORDER = "new", "gone", "moved", "edited", "order"
@@ -110,11 +110,13 @@ class _Version:
 class Comparison:
     """current, proposed, base: documents in Painter's format (rubric_to_data). base
     None: the model was given the open rubric as it is now. locked: grading has used
-    the rubric, so codes stay in their categories and categories aren't deleted."""
+    the rubric, so codes stay in their categories and categories aren't deleted. made:
+    where what was accepted before went (Accepted.made), to know it again if it has been
+    reworded since."""
 
     def __init__(self, current: dict, proposed: dict, base: dict | None = None,
-                 locked: bool = False):
-        self.current, self.locked = current, locked
+                 locked: bool = False, made: dict[tuple, tuple] | None = None):
+        self.current, self.locked, self.before = current, locked, made or {}
         base = base or current
         self._name_things(current, proposed, base)
         self.changes: list[Change] = [*self._settings(), *self._categories(), *self._all_codes()]
@@ -122,7 +124,16 @@ class Comparison:
 
     # ---- what is what ----
     def _name_things(self, current: dict, proposed: dict, base: dict) -> None:
-        mine, theirs, direct = match(base, current), match(base, proposed), match(current, proposed)
+        mine, theirs = match(base, current), match(base, proposed)
+        back = {b: c for c, b in mine.cats.items()}
+
+        def went(what: str, there: dict) -> dict[str, str]:
+            return {k[2]: at[1] for k, at in self.before.items()
+                    if k[:2] == (NEW, what) and k[2] in there and at[1] in
+                    (_cats(current) if what == "category" else _codes(current))}
+        direct = match_new(current, proposed, {
+            **{p: back[b] for p, b in theirs.cats.items() if b in back},
+            **went("category", _cats(proposed))}, mine, theirs, went("code", _codes(proposed)))
         mine_codes = {c: f"b{b}" for c, b in mine.codes.items()}
         mine_subs = {k: f"b{'/'.join(v)}" for k, v in mine.subs.items()}
         their_codes = {p: f"b{b}" for p, b in theirs.codes.items()}
@@ -132,7 +143,6 @@ class Comparison:
                 their_codes[p] = f"p{p}"
                 mine_codes.setdefault(direct.codes.get(p, ""), f"p{p}")
         # A category: the model's id -> the open rubric's, or None if it isn't there
-        back = {b: c for c, b in mine.cats.items()}
         self.home: dict[str, str | None] = {}
         self.dropped = set()                              # deleted here since
         for cid in _cats(proposed):

@@ -45,6 +45,16 @@ class Suggestion:
     struck: bool = False                             # it would go from here
 
 
+def rows_of(doc: dict) -> set[tuple]:
+    """Every row a rubric has."""
+    out = {SETTINGS}
+    for cat in doc["categories"]:
+        out.add(("category", cat["id"]))
+        out |= {("sub", cat["id"], s["id"]) for s in cat.get("subcategories") or []}
+        out |= {("code", c["code"]) for c in cat.get("codes", [])}
+    return out
+
+
 def _points(d: dict) -> str:
     kind = d.get("kind")
     if kind == "instructor":
@@ -229,20 +239,11 @@ class Outline(QScrollArea):
         if shape != self.shape:
             self._build(shown)
             self.shape = shape
-        self.ghosts = set(self.items) - self._rows_of(doc)
+        self.ghosts = set(self.items) - rows_of(doc)
         self._texts(shown, marks)
         for where, row in self.items.items():
             row.suggest((notes or {}).get(where))
         self.set_selected(selected if tuple(selected) in self.items else SETTINGS)
-
-    @staticmethod
-    def _rows_of(doc: dict) -> set[tuple]:
-        out = {SETTINGS}
-        for cat in doc["categories"]:
-            out.add(("category", cat["id"]))
-            out |= {("sub", cat["id"], s["id"]) for s in cat.get("subcategories") or []}
-            out |= {("code", c["code"]) for c in cat.get("codes", [])}
-        return out
 
     @staticmethod
     def _shape(doc: dict) -> list:

@@ -183,6 +183,16 @@ def test_what_you_change_while_it_answers_stays(ed, ask, window, service, qtbot,
     assert names(ed.doc)["A2"] == "My own words"
 
 
+def test_a_code_accepted_and_reworded_isnt_suggested_again_but_undone_it_is(ed, ask):
+    ask(suggested())
+    ed.accept(("code", "B4"))
+    ed.select(("code", "B4"))
+    ed._edited("name", "Explain each function")
+    assert "New" not in marked(ed).values()
+    ed.undo(), ed.undo()
+    assert marked(ed)["B4"] == "New"
+
+
 def test_the_same_rubric_back_says_so(ed, ask):
     ask(MINE)
     assert "has everything" in words(ed.suggested) and marked(ed) == {}
