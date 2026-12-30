@@ -146,6 +146,8 @@ def wanted(x: cv.Exchange) -> str:
 def _read(found: list[Found], category: str) -> list[ReplyFile]:
     out = []
     for n, f in enumerate(found):
+        if category == RUBRIC and f.is_json and not f.name:
+            f = replace(f, name="rubric.json")
         r = read_rubric(f.text) if category == RUBRIC and f.is_json and f.closed else None
         if r is not None or f.worth_a_card or (category == RUBRIC and f.is_json):
             out.append(ReplyFile(n, f, r))

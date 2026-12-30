@@ -1093,7 +1093,8 @@ holds). It works offline.
    on, e.g. AY27-1 to AY27-2; the copy names its source and gets its saved
    notes). **Rename…** changes the title and file name, never the id, and
    assignments set to the file follow it. **Delete** moves the file to
-   `_deleted` in the rubric folder; nothing is removed.
+   `_deleted` in the rubric folder; nothing is removed. **Draft with a model…**
+   asks a model for a first version (see **Ask a model**).
 3. **New rubric**: a title, an id (suggested as the course number, academic
    year and semester, then the title, e.g. `AI105-AY27-1-lab-4` for the
    course open in the window; at most 60 characters; fixed once the rubric
@@ -1563,6 +1564,33 @@ the whole conversation goes again every time, with every file ticked under "What
 model gets". Untick a file, or press **Leave out** on a message, and it stays here
 but is no longer sent. **See what will be sent** shows the whole of it. If a file
 has changed on disk since you added it, **Use the new one** takes it in again.
+
+*Asking for a rubric.* The list beside **Add files…** is the message's **category**:
+General, or Rubric. For a rubric, Painter adds its rubric format document to the
+files and a short header to the message, both shown by "See what will be sent". "What
+the model gets" then lists what usually helps: the assignment instructions
+(**From Canvas…** reads the points and instructions of an assignment in the open
+course, or use a file) and an older rubric. Neither is required. **Draft with a
+model…** in Rubrics opens such a conversation.
+
+A rubric in the answer gets a card. It says Ready, or how many problems would stop
+you grading with it, and what is worth a look, such as a key the model misspelled.
+Painter changes nothing the model wrote, except for leaving out the keys only it
+writes.
+
+- **Open in the rubric editor** saves it to your rubric folder as a new rubric, with
+  an id of its own, and opens it, problems and all. **Save to rubrics** only saves it.
+- **Grade with it** is there when it has no problems.
+- **Ask the model to fix this** writes a message with Painter's list of problems, for
+  you to read and send.
+- **Look** shows it as an outline and as written. **Copy** and **Save as…** work for
+  any file in an answer.
+
+Each new version gets its own card, so an earlier one isn't lost. **Newest rubric
+only** (ticked at first) leaves the earlier versions out of what is sent, so the
+model works from the last one and messages stay smaller. A rubric cut off by the
+length limit can be read once **Continue** has brought the rest. If you asked under
+General, **Read it as a rubric** on the answer does the same.
 
 *Student information.* While **Contains student information** is on, the
 conversation can only go to models you marked as approved for PII; the others can't

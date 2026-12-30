@@ -69,6 +69,7 @@ class AskModelView(View):
         self.pane.changed.connect(self._show_head)
         self.pane.kept.connect(self.refresh)
         self.pane.fresh.connect(self.open)
+        self.pane.leave.connect(lambda name, kw: win.go(name, **kw))
         self.opened = False
 
     def _tabs(self):
@@ -241,7 +242,9 @@ class AskModelView(View):
             self._show_head()
 
     # ---- coming and going ----
-    def enter(self, chat: str = "", deletion: bool = False, **kw) -> None:
+    def enter(self, chat: str = "", deletion: bool = False, category: str = "",
+              called: str = "", **kw) -> None:
+        """category: start a new conversation that asks for that."""
         if not self.opened:
             self.opened = True
             self.pane.open(self.pane.conv)
@@ -249,6 +252,9 @@ class AskModelView(View):
         self.show_tab(deletion)
         if chat:
             self.open_id(chat)
+        if category:
+            self.open(cv.start(title=called))
+            self.pane.set_category(category)
 
     def settings_closed(self, changed: set[str]) -> None:
         self.pane.settings_changed()

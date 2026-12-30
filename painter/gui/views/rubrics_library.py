@@ -119,11 +119,15 @@ class RubricsLibraryView(View):
         for value, text in STARTS:
             self.new_start.addItem(text, value)
         self.new_btn = button("＋ New rubric", "primary", self.make_new)
+        self.draft_btn = button("Draft with a model…", "", self.draft,
+                                "Ask a model you have set up to write a first version. It "
+                                "opens in Ask a model.")
         row = hbox(self.new_title, self.new_id, label("Points"), self.new_points)
         row.setStretch(0, 2)
         row.setStretch(1, 2)
         card.body.addLayout(row)
-        card.body.addLayout(hbox(label("Start with"), self.new_start, None, self.new_btn))
+        card.body.addLayout(hbox(label("Start with"), self.new_start, None, self.draft_btn,
+                                   self.new_btn))
         return card
 
     def _suggest_id(self, title: str) -> None:
@@ -135,6 +139,12 @@ class RubricsLibraryView(View):
         prefix = course_prefix(getattr(c, "code", ""), getattr(c, "name", ""),
                                getattr(c, "term", "")) if c else ""
         self.new_id.setText(suggest_id(prefix, title) if title.strip() else "")
+
+    def draft(self) -> None:
+        """A conversation that asks for a rubric, with the title typed, if any."""
+        title = self.new_title.text().strip()
+        self.win.go("ask_model", category="rubric",
+                    called=f"Rubric: {title}" if title else "Rubric draft")
 
     def make_new(self) -> None:
         title = self.new_title.text().strip()

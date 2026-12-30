@@ -11,7 +11,9 @@ from painter.gui.chat_text import SentDialog, as_typed, when
 from painter.gui.style import PAINTER
 from painter.gui.widgets import Card, Pill, button, clear, hbox, label, plain, show_now
 from painter.llm import conversation as cv
+from painter.services import ai_categories as cats
 from painter.services import ai_chat as chat
+from painter.services import ai_replies as replies
 from painter.services import ai_sources as src
 
 SENT_TIP = ("The whole conversation goes again with each message, so this grows faster than "
@@ -188,14 +190,60 @@ class ChatSide(QWidget):
         clear(self.files)
         conv, model = self.pane.conv, self.pane.model
         waiting = {f.id for f in conv.waiting}
-        for f in conv.files:
-            w = self._file(f, f.id in waiting, model[1] if model else None)
+        found = replies.versions(conv)
+        newest = len({x.id for x, _ in found})
+        replaced = replies.trim(conv).skip
+        rows = [self._file(f, f.id in waiting, model[1] if model else None, f.id in replaced)
+                for f in conv.files]
+        rows += [self._newest(newest)] if newest else []
+        rows += [self._missing(i) for i in cats.missing(conv)
+                 if not (i.optional and newest)]
+        for w in rows:
             self.files.addWidget(w)
             show_now(w)
             w.show()
-        self.no_files.setVisible(not conv.files)
+        self.no_files.setVisible(not rows)
 
-    def _file(self, f: cv.Attachment, new: bool, model) -> QWidget:
+    def _newest(self, n: int) -> QWidget:
+        """The versions the model has written: the newest alone, or all of them."""
+        only = self.pane.conv.newest_only
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        tick = QCheckBox("Newest rubric only")
+        tick.setToolTip("Ticked: earlier versions the model wrote aren't sent again. They stay "
+                        "in the conversation.")
+        tick.setChecked(only)
+        tick.toggled.connect(self.pane.set_newest_only)
+        lay.addWidget(tick)
+        lay.addWidget(label("One version so far" if n == 1 else
+                            f"Version {n}; earlier ones are left out" if only else
+                            f"All {n} versions are sent", "muted", wrap=True))
+        return w
+
+    def _missing(self, i) -> QWidget:
+        """An input the category expects and doesn't have: pointed out, not required."""
+        pane = self.pane
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        lay.addWidget(label(f"○ {i.title}" + (" (optional)" if i.optional else ""), wrap=True))
+        if i.role == cats.FORMAT:
+            links = [button("Add it", "link", pane.add_format)]
+        else:
+            here = pane.session.canvas is not None and pane.session.course is not None
+            links = [button("From Canvas…", "link", pane.pick_assignment,
+                            "" if here else "Connect to Canvas and choose a course first")
+                     if i.role == cats.INSTRUCTIONS else
+                     button("From your rubrics…", "link", pane.pick_rubric),
+                     button("From a file…", "link", lambda: pane.add_input(i.role))]
+            links[0].setEnabled(here or i.role != cats.INSTRUCTIONS)
+        lay.addLayout(hbox(*links, None, margins=(16, 0, 0, 0)))
+        return w
+
+    def _file(self, f: cv.Attachment, new: bool, model, replaced: bool = False) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -214,6 +262,11 @@ class ChatSide(QWidget):
             notes = ["its contents are missing"]
         elif f.included and model and f.part(model) is None:
             notes = ["this model can't read it"]
+        elif replaced:
+            notes = ["left out: there is a newer version"]
+        role = {i.role: i.title for i in cats.category("rubric").inputs}.get(f.role)
+        if role and f.role != cats.FORMAT:
+            notes.insert(0, role.lower().removeprefix("an "))
         if f.student_info:
             notes.append("student information")
         lay.addWidget(as_typed(" · ".join(notes), "muted"))
@@ -250,12 +303,11 @@ class ChatSide(QWidget):
     def request_text(self) -> tuple[str, str]:
         """(everything the next message would send, how much that is)."""
         pane = self.pane
-        x = cv.next_exchange(pane.conv, pane.box.toPlainText())
-        model = pane.model[1] if pane.model else chat.ANY_MODEL
         c = pane.context()
         head = f"Model: {pane.model[1].shown}, at {pane.model[0].address}\n\n" if pane.model \
             else "No model chosen yet.\n\n"
-        return (head + cv.as_sent(cv.messages(pane.conv, model, x)),
+        return (head + chat.request_text(pane.conv, pane.model[1] if pane.model else None,
+                                         pane.box.toPlainText()),
                 f"About {c.tokens:,} tokens")
 
     def see(self) -> None:

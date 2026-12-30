@@ -13,26 +13,27 @@ import re
 
 from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QFrame, QMessageBox, QScrollArea, QVBoxLayout, QWidget,
+    QApplication, QComboBox, QFileDialog, QFrame, QMessageBox, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from painter.errors import PainterError
-from painter.gui.chat_text import MessageBox, ReplyText, as_typed, when
+from painter.gui.chat_exchange import ExchangeCard
+from painter.gui.chat_inputs import AssignmentPicker, RubricPicker
+from painter.gui.chat_text import MessageBox, ReplyText
 from painter.gui.problems import describe
-from painter.gui.widgets import Banner, Pill, button, clear, hbox, label, show_now
+from painter.gui.widgets import Banner, button, clear, hbox, label, show_now
 from painter.gui.worker import TaskRunner
 from painter.llm import conversation as cv
 from painter.llm import model as m
+from painter.services import ai_categories as cats
 from painter.services import ai_chat as chat
 from painter.services import ai_sources as src
 from painter.services import model_connections as mc
+from painter.services.ai_replies import READY, fix_message
+from painter.services.rubric_authoring import add_draft, course_prefix
 from painter.storage.atomic import atomic_write
 
 CONTINUE = "Continue exactly where you stopped."
-STOPS = {m.CUT_OFF: "It reached its length limit, so it isn't complete.",
-         m.FILTERED: "The service held some of it back.",
-         m.DROPPED: "The connection dropped before it was complete.",
-         m.STOPPED: "Stopped before it was complete."}
 FILES = ("Files a model can read (*.txt *.md *.csv *.tsv *.json *.docx *.xlsx *.pptx *.pdf "
          "*.png *.jpg *.jpeg *.gif *.webp *.py *.html *.xml);;All files (*)")
 
@@ -97,6 +98,7 @@ class ChatPane(QWidget):
     changed = Signal()                 # the conversation, its files or its model
     kept = Signal()                    # it was written to disk
     fresh = Signal(object)             # a new conversation made from this one
+    leave = Signal(str, dict)          # open another screen: its name, what it needs
 
     def __init__(self, session, pane: str):
         super().__init__()
@@ -149,7 +151,16 @@ class ChatPane(QWidget):
         self.why = label("", "muted", wrap=True)
         self.send_btn = button("Send", "primary", self.send)
         self.stop_btn = button("Stop", "secondary", self.stop)
-        lay.addLayout(hbox(self.add_btn, self.why, self.stop_btn, self.send_btn))
+        self.category = QComboBox()
+        self.category.setAccessibleName("Category of the message")
+        self.category.setToolTip("What the message asks for. For a rubric, Painter sends its "
+                                 "format along, and can read the answer.")
+        for c in cats.CATEGORIES.values():
+            self.category.addItem(c.title, c.name)
+        self.category.activated.connect(
+            lambda i: self.set_category(self.category.itemData(i)))
+        lay.addWidget(self.why)
+        lay.addLayout(hbox(self.add_btn, self.category, None, self.stop_btn, self.send_btn))
         self.typed = QTimer(self)                  # counting waits for a pause in typing
         self.typed.setSingleShot(True)
         self.typed.setInterval(250)
@@ -169,6 +180,7 @@ class ChatPane(QWidget):
         self.box.blockSignals(True)
         self.box.setPlainText(conv.draft)
         self.box.blockSignals(False)
+        self._show_category()
         self._show_all()
         if not conv.empty and not self.session.chats.has(conv.id):
             self._save(conv)                       # one started fresh, with its files
@@ -216,6 +228,18 @@ class ChatPane(QWidget):
             self.conv.connection, self.conv.model = pair[0].id, pair[1].name
         self.changed.emit()
 
+    def set_category(self, name: str) -> None:
+        """What the next message asks for. Its format's document joins the files."""
+        cats.choose(self.conv, name)
+        self._show_category()
+        self.keep()
+        self.changed.emit()
+
+    def _show_category(self) -> None:
+        c = cats.category(self.conv.category)
+        self.category.setCurrentIndex(self.category.findData(c.name))
+        self.box.setPlaceholderText(c.hint)
+
     # ---- student information ----
     def mark(self, on: bool) -> bool:
         """The button. Turning it off asks. True if it's now as asked."""
@@ -253,7 +277,44 @@ class ChatPane(QWidget):
     def add_files(self) -> None:
         self.add_paths(self.ask.files(self))
 
-    def add_paths(self, paths) -> None:
+    def add_input(self, role: str) -> None:
+        """A file from disk for one of the inputs the category expects."""
+        self.add_paths(self.ask.files(self), role)
+
+    def add_format(self) -> None:
+        self.set_category(self.conv.category)      # choosing it is what adds it
+
+    def pick_assignment(self) -> None:
+        """An assignment's instructions, from the open course."""
+        self.dialog = d = AssignmentPicker(self, self.session)
+        d.accepted.connect(lambda: self._add_instructions(d.got))
+        d.open()
+
+    def _add_instructions(self, got) -> None:
+        name = re.sub(r'[\\/:*?"<>|]+', "-", got.name)
+        self.conv.waiting.append(cv.Attachment(
+            cv.new_id(), f"Instructions - {name}.md", m.FILE_TEXT, got.text,
+            role=cats.INSTRUCTIONS))
+        self.banner.set("info")
+        if got.linked_files:
+            self.banner.set("info", "Files the instructions link to aren't included",
+                            ", ".join(got.linked_files) + ". Add them with Add files if they "
+                            "matter.")
+        self.keep()
+        self.changed.emit()
+
+    def pick_rubric(self) -> None:
+        """An older rubric, from the rubric folder."""
+        self.dialog = d = RubricPicker(self, self.session.settings.rubric_library)
+        d.accepted.connect(lambda: self.add_paths([d.path], cats.OLDER))
+        d.open()
+
+    def set_newest_only(self, on: bool) -> None:
+        self.conv.newest_only = on
+        self.keep()
+        self.changed.emit()
+
+    def add_paths(self, paths, role: str = "") -> None:
         """Read files into the conversation; those that can't be used are named."""
         bad, marked = [], self.conv.student_info
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -265,9 +326,14 @@ class ChatPane(QWidget):
                     bad.append(str(exc))
                     continue
                 before = [x for x in self.conv.files if x.source == f.source and x.included]
-                if any(x.stamp == f.stamp for x in before):
-                    bad.append(f"{f.name} is already in this conversation.")
+                same = next((x for x in before if x.stamp == f.stamp), None)
+                if same is not None:
+                    if role and same.role != role:
+                        same.role = role           # it's here; now it's also known what for
+                    else:
+                        bad.append(f"{f.name} is already in this conversation.")
                     continue
+                f.role = role or next((x.role for x in before), "")
                 for x in before:                   # its older copy
                     x.included = False
                 self.conv.waiting = [x for x in self.conv.waiting if x not in before]
@@ -304,8 +370,8 @@ class ChatPane(QWidget):
         return self.job is not None and self.job.conv is self.conv
 
     def context(self) -> cv.Context:
-        return cv.context(self.conv, self.model[1] if self.model else None,
-                          self.box.toPlainText())
+        return chat.context(self.conv, self.model[1] if self.model else None,
+                            self.box.toPlainText())
 
     def why_not(self, retry: bool = False) -> str:
         """Why the next message can't go, or "" (an empty box isn't a reason)."""
@@ -334,6 +400,7 @@ class ChatPane(QWidget):
         why = self.why_not()
         nothing = not self.box.toPlainText().strip()
         self.why.setText(why)
+        self.why.setVisible(bool(why))
         self.send_btn.setEnabled(not why and not nothing and self.job is None)
         self.send_btn.setVisible(not self.busy_here)
         self.stop_btn.setVisible(self.busy_here)
@@ -345,7 +412,7 @@ class ChatPane(QWidget):
     # ---- sending ----
     def send(self) -> None:
         text = self.box.toPlainText()
-        if text.strip() and self.job is None and self._go(cv.next_exchange(self.conv, text), True):
+        if text.strip() and self.job is None and self._go(chat.next_exchange(self.conv, text), True):
             self.box.blockSignals(True)
             self.box.clear()
             self.box.blockSignals(False)
@@ -356,7 +423,9 @@ class ChatPane(QWidget):
         """Continue an answer that was cut off."""
         if self.job is None:
             x = cv.next_exchange(self.conv, CONTINUE)
-            x.files = []
+            x.files, x.continues = [], True
+            x.category, x.read_as = (self.conv.exchanges[-1].category,
+                                     self.conv.exchanges[-1].read_as)
             self._go(x, True)
 
     def try_again(self) -> None:
@@ -501,122 +570,69 @@ class ChatPane(QWidget):
         text = self.box.toPlainText()
         self.box.clear()
         self.keep()
-        self.fresh.emit(cv.fresh(self.conv, text))
+        self.fresh.emit(chat.fresh(self.conv, text))
 
     def save_answer(self, a: cv.Answer) -> None:
         slug = re.sub(r"[^\w\- ]+", "", self.conv.name).strip()[:60] or "answer"
-        path = self.ask.save_as(self, slug + ".md")
+        self.save_text(a.text, slug + ".md")
+
+    def save_text(self, text: str, name: str) -> None:
+        """Save an answer, or a file in one, where the user says."""
+        path = self.ask.save_as(self, name)
         if not path:
             return
         try:
             with atomic_write(Path(path), "w", encoding="utf-8", newline="\n") as f:
-                f.write(a.text)
+                f.write(text)
         except OSError as exc:
-            self.banner.set("error", "The answer wasn't saved", str(exc))
+            self.banner.set("error", "It wasn't saved", str(exc))
             return
-        self.banner.set("ok", "Answer saved", path)
+        self.banner.set("ok", "Saved", path)
 
+    # ---- a rubric in an answer (gui/reply_cards.py) ----
+    def read_as(self, x: cv.Exchange, name: str) -> None:
+        """Give an answer a category after it came."""
+        x.read_as = name
+        self.keep()
+        self._show(x)
+        self.changed.emit()
 
-class ExchangeCard(QWidget):
-    """One message and its answers."""
+    def saved_at(self, x: cv.Exchange, f) -> Path | None:
+        """The rubric file this was saved as, if it's still there."""
+        path = x.answer.saved.get(f.key) if x.answer else None
+        return Path(path) if isinstance(path, str) and Path(path).is_file() else None
 
-    def __init__(self, pane: ChatPane, x: cv.Exchange):
-        super().__init__()
-        self.pane, self.x = pane, x
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(6)
-        waiting = pane.busy_here and pane.job.exchange is x
-        lay.addWidget(self._question(waiting))
-        for a in x.answers:
-            old = a is not x.answer and not (a is x.last and not a.text)
-            if a.text or a is x.last and not waiting:
-                lay.addWidget(self._answer(a, old))
-        if waiting:
-            lay.addWidget(self._coming())
-        elif x.last is None:
-            lay.addWidget(label("No answer yet.", "muted"))
-        if x is pane.conv.exchanges[-1] and x.needs_answer and not waiting:
-            more = button("Continue", "secondary", pane.go_on,
-                          "Ask for the rest of the answer") if x.answer is x.last and x.last \
-                else None
-            self.again = button("Try again", "", pane.try_again, "Send the same message again")
-            lay.addLayout(hbox(more, self.again, None) if more else hbox(self.again, None))
+    def keep_rubric(self, x: cv.Exchange, f) -> Path | None:
+        """Save it to the rubric folder as a new rubric, once; None if it can't be."""
+        path = self.saved_at(x, f)
+        if path is not None:
+            return path
+        c = self.session.course
+        prefix = course_prefix(c.code, c.name, c.term) if c else ""
+        try:
+            path = add_draft(self.session.settings.rubric_library, f.rubric.doc, prefix)
+        except (PainterError, OSError) as exc:
+            self.banner.set("error", "The rubric wasn't saved", str(exc))
+            return None
+        x.answer.saved[f.key] = str(path)
+        self.keep()
+        self._show(x)
+        self.banner.set("ok", "Saved to your rubrics", f"{path.name}, as a new rubric with an "
+                        "id of its own.")
+        return path
 
-    def _question(self, waiting: bool) -> QFrame:
-        x = self.x
-        box = QFrame()
-        box.setObjectName("asked")
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(14, 10, 14, 12)
-        lay.setSpacing(6)
-        self.leave = button("Leave out" if x.included else "Include again", "link",
-                            lambda: self.pane.leave_out(x, x.included),
-                            "Keeps it here, but stops sending this message and its answer "
-                            "from now on" if x.included else
-                            "Sends this message and its answer again from now on")
-        self.leave.setEnabled(not waiting)
-        lay.addLayout(hbox(label("<b>You</b>"), label(when(x.at), "muted"),
-                           None if x.included else Pill("cached", "Left out"), None, self.leave))
-        lay.addWidget(as_typed(x.text))
-        if x.files:
-            lay.addWidget(as_typed("Files: " + ", ".join(f.name for f in x.files), "muted"))
-        return box
+    def open_rubric(self, x: cv.Exchange, f) -> None:
+        path = self.keep_rubric(x, f)
+        if path is not None:
+            self.leave.emit("rubric_editor", {"path": path, "back": ("ask_model", {})})
 
-    def _answer(self, a: cv.Answer, old: bool) -> QFrame:
-        box = QFrame()
-        box.setObjectName("answered")
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(14, 4, 14, 6)
-        lay.setSpacing(4)
-        name = as_typed(a.shown, "h2")
-        name.setWordWrap(False)
-        about = "" if a.usage.reported else "about "
-        count = label(f"{when(a.at)} · {about}{a.usage.sent:,} sent · {a.usage.received:,} "
-                      "received" if a.usage.sent else when(a.at), "muted", wrap=True)
-        count.setToolTip("Tokens. Sent is the whole conversation, which goes again with each "
-                         "message." + ("" if a.usage.reported else
-                                       " The service doesn't report them, so Painter estimates."))
-        tools = [button("Copy", "link", lambda: QApplication.clipboard().setText(a.text)),
-                 button("Save…", "link", lambda: self.pane.save_answer(a))] if a.text else []
-        lay.addLayout(hbox(name, None, *tools))
-        lay.addWidget(count)
-        if old:
-            lay.addLayout(hbox(Pill("cached", "Earlier try, not sent again"), None))
-        if a.text:
-            lay.addWidget(ReplyText(a.text))
-        note = Banner()
-        for part in (note.title, note.text):
-            part.setTextFormat(Qt.PlainText)
-        if a.error:
-            note.set("error", "No answer" if not a.text else "Not the whole answer", a.error)
-        elif not a.complete:
-            note.set("attention", "Not the whole answer", STOPS[a.stop])
-        elif not a.text.strip():
-            note.set("attention", "The model answered without any text", "")
-        elif a.cut_input and not old:
-            note.set("attention", "Some of what was sent was probably dropped",
-                     f"Painter sent about {a.estimate:,} tokens, and the service counted "
-                     f"{a.usage.sent:,}. A model on a local server can have a smaller context "
-                     "window than the model allows; check the server's setting.")
-        if note.title.text():
-            lay.addWidget(note)
-        return box
+    def grade_with(self, x: cv.Exchange, f) -> None:
+        path = self.keep_rubric(x, f) if f.rubric.state == READY else None
+        if path is not None:
+            self.leave.emit("grade_setup", {"pick": (None, path)})
 
-    def _coming(self) -> QFrame:
-        pane = self.pane
-        box = QFrame()
-        box.setObjectName("answered")
-        lay = QVBoxLayout(box)
-        lay.setContentsMargins(14, 4, 14, 6)
-        name = as_typed(pane.job.shown, "h2")
-        lay.addWidget(name)
-        pane.wait_note = label("Waiting for the answer… A model on this computer can take a "
-                               "while to start.", "muted", wrap=True)
-        lay.addWidget(pane.wait_note)
-        pane.live = ReplyText()
-        if pane.job.text:
-            pane.live.add(pane.job.text)
-            pane.wait_note.setVisible(False)
-        lay.addWidget(pane.live)
-        return box
+    def ask_to_fix(self, reading) -> None:
+        """Write the follow-up message; the user reads and sends it."""
+        typed = self.box.toPlainText().rstrip()
+        self.box.setPlainText((typed + "\n\n" if typed else "") + fix_message(reading))
+        self.box.setFocus()

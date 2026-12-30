@@ -313,6 +313,8 @@ class RubricEditorView(View):
     def enter(self, path=None, back=None, **kw):
         if back is not None:
             self.back_to = back
+            self.back_btn.setText("← Rubrics" if back[0] == "rubrics_library" else
+                                  "← Ask a model" if back[0] == "ask_model" else "← Back")
         if path is None or (self.path is not None and same_file(self.path, path)
                             and self.doc is not None):
             return
