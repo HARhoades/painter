@@ -19,14 +19,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 
-from PySide6.QtCore import QMimeData, QPoint, Qt, Signal
+from PySide6.QtCore import QEvent, QMimeData, QPoint, Qt, Signal
 from PySide6.QtGui import QDrag
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QFrame, QHBoxLayout, QLabel, QScrollArea,
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from painter.gui.widgets import button, restyle
+from painter.gui.widgets import button, restyle, show_now
 from painter.rubric.edit import KEEP
 from painter.rubric.model import OFF_THE_TOP, fmt, to_c
 
@@ -234,6 +234,8 @@ class Outline(QScrollArea):
         changed (something added, removed or moved); otherwise their text and
         marks are updated where they are. shown: the document with what is suggested
         as new in it; notes: what is suggested, by row."""
+        bar = self.verticalScrollBar()
+        at, before, seen = bar.value(), self.current, self.sees(self.current)
         self.doc, shown = doc, shown or doc
         shape = self._shape(shown)
         if shape != self.shape:
@@ -243,7 +245,35 @@ class Outline(QScrollArea):
         self._texts(shown, marks)
         for where, row in self.items.items():
             row.suggest((notes or {}).get(where))
-        self.set_selected(selected if tuple(selected) in self.items else SETTINGS)
+        self._lay_out()
+        bar.setValue(at)                             # rows made again: stay where it was
+        chosen = tuple(selected) if tuple(selected) in self.items else SETTINGS
+        there = chosen == tuple(selected)            # or it's gone: nothing to scroll to
+        self.set_selected(chosen, follow=there and (seen or chosen != before))
+
+    def _lay_out(self) -> None:
+        """Place the rows now, not on a later turn of the event loop, so that scrolling
+        to one goes where it will be."""
+        show_now(self.inner)
+        QApplication.sendPostedEvents(None, QEvent.LayoutRequest)    # a row's new height
+        self.col.activate()
+        QApplication.sendEvent(self, QEvent(QEvent.LayoutRequest))
+
+    def top_of(self, where: tuple) -> int:
+        """How far down the visible part a row begins."""
+        return self.items[where].mapTo(self.inner, QPoint(0, 0)).y() - \
+            self.verticalScrollBar().value()
+
+    def sees(self, where: tuple) -> bool:
+        """Whether a row is in the visible part."""
+        return where in self.items and \
+            -self.items[where].height() < self.top_of(where) < self.viewport().height()
+
+    def bring(self, where: tuple, top: int) -> None:
+        """Scroll so that a row begins there, or as near as the ends allow."""
+        most = self.viewport().height() - self.items[where].height()
+        bar = self.verticalScrollBar()
+        bar.setValue(bar.value() + self.top_of(where) - max(0, min(top, most)))
 
     @staticmethod
     def _shape(doc: dict) -> list:
@@ -348,7 +378,7 @@ class Outline(QScrollArea):
         self.set_selected(where)
         self.chosen.emit(where)
 
-    def set_selected(self, where: tuple) -> None:
+    def set_selected(self, where: tuple, follow: bool = True) -> None:
         where = tuple(where)
         if self.current in self.items:
             self.items[self.current].select(False)
@@ -356,6 +386,7 @@ class Outline(QScrollArea):
         row = self.items.get(self.current)
         if row is not None:
             row.select(True)
+        if row is not None and follow:
             self.ensureWidgetVisible(row, 0, 24)
 
     def selected(self) -> tuple:

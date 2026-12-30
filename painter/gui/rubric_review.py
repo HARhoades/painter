@@ -66,6 +66,20 @@ class Review:
         for x in self.rows.get(tuple(where), []):
             self.dismissed |= {x.key, *x.brings}
 
+    def after(self, where: tuple, order: list[tuple]) -> list[tuple]:
+        """The changes to come to after deciding a row: those below it in the outline
+        (order: its rows), then those above. Known by key, as numbers may change."""
+        rows = [w for w in order if w in self.rows]
+        i = rows.index(where) if where in rows else -1
+        return [x.key for w in rows[i + 1:] + rows[:max(i, 0)] for x in self.rows[w]]
+
+    def row_of(self, keys: list[tuple]) -> tuple | None:
+        """The row of the first of these still to decide: one that can be accepted, if
+        there is any."""
+        at = {x.key: (w, not x.blocked) for w, xs in self.rows.items() for x in xs}
+        left = [at[k] for k in keys if k in at]
+        return next((w for w, can in left if can), left[0][0] if left else None)
+
     def words(self) -> tuple[str, str, str]:
         """(kind, title, text) for the line above the outline."""
         n, held = len(self.open_ones), len(self.left) - len(self.open_ones)

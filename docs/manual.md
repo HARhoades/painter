@@ -1161,7 +1161,8 @@ holds). It works offline.
      changes until you accept it**. A row says New, Changed, Removed, Reordered or
      where the code moves to; choose it to read each change, old and new. Use ✓ or ✕
      on the row (**Accept** or **Dismiss** beside it), or **Accept all** or
-     **Discard** above the outline.
+     **Discard** above the outline. After ✓ or ✕ the next suggestion is chosen and comes
+     to the same place, so you can go through them without moving the mouse.
    - Undo takes back each acceptance in one step, and what you undo is suggested
      again. Nothing is written to the file until you save.
    - Codes keep their numbers even if the model numbered them again: Painter knows a

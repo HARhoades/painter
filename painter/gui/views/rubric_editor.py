@@ -188,8 +188,8 @@ class RubricEditorView(View):
         self.outline.setFocusPolicy(Qt.StrongFocus)
         self.outline.chosen.connect(self._outline_chosen)
         self.outline.move_requested.connect(self.moved)
-        self.outline.accepted.connect(self.accept)
-        self.outline.dismissed.connect(self.dismiss)
+        self.outline.accepted.connect(self.accept_row)
+        self.outline.dismissed.connect(self.dismiss_row)
         self.outline.refused.connect(lambda why: self.banner.set("attention", "Not moved", why))
         left.body.addWidget(label("<b>Outline</b> · drag, or Alt+Shift+↑/↓, to reorder",
                                   "muted", wrap=True))
@@ -575,6 +575,9 @@ class RubricEditorView(View):
         """Mark what a version of the rubric in a model's answer would change."""
         self.review = Review((conv.id, x.id, f.key), f.rubric.doc, given(conv, x))
         self._rebuild()
+        first = next((w for w in self.outline.items if w in self.review.rows), None)
+        if first is not None and not self.outline.sees(first):
+            self.outline.bring(first, 0)           # the chosen row stays: it may be in use
 
     def _show_review(self) -> None:
         r = self.review
@@ -603,8 +606,8 @@ class RubricEditorView(View):
         changes = self.review.rows.get(self.selected) if self.review else None
         if changes:
             self.suggestion = card = SuggestionCard(changes)
-            card.accept.connect(lambda: self.accept(self.selected))
-            card.dismiss.connect(lambda: self.dismiss(self.selected))
+            card.accept.connect(lambda: self.accept_row(self.selected, True))
+            card.dismiss.connect(lambda: self.dismiss_row(self.selected, True))
             self.suggest_box.addWidget(card)
             card.show()
 
@@ -622,6 +625,37 @@ class RubricEditorView(View):
         self.banner.set("info")
         self.apply(edit.EditResult(got.doc), got.made.get(
             self.review.keys(where)[0]) if where is not None else None)
+
+    def accept_row(self, where: tuple, on_card: bool = False) -> None:
+        self._decide(where, self.accept, "yes", on_card)
+
+    def dismiss_row(self, where: tuple, on_card: bool = False) -> None:
+        self._decide(where, self.dismiss, "no", on_card)
+
+    def _decide(self, where: tuple, decide, pressed: str, on_card: bool) -> None:
+        """Accept or dismiss a row, and go on to the next suggestion. It comes to where
+        this one was, so the mouse is on the same button again."""
+        out, review = self.outline, self.review
+        top = out.top_of(where) if out.sees(where) else None
+        coming = review.after(where, list(out.items))
+        out.setFocus()                             # the button goes; Qt would pick another
+        doc, left = self.doc, len(review.left)     # widget, and scroll the page to it
+        decide(where)
+        if self.doc is doc and len(review.left) == left:
+            return                                 # it couldn't be done; the banner says why
+        to = review.row_of(coming)
+        if to is None:
+            return
+        self.select(to)
+        if top is not None:
+            out.bring(to, top)
+        self.form_scroll.verticalScrollBar().setValue(0)
+        at = self.suggestion if on_card else out.items[to]
+        if not on_card:
+            self.area.ensureWidgetVisible(at, 0, 8)
+        at = getattr(at, pressed)
+        if at.isEnabled():
+            at.setFocus()
 
     def dismiss(self, where: tuple) -> None:
         """Not that one. The rubric stays as it is."""
@@ -803,8 +837,12 @@ class RubricEditorView(View):
             self._restore(self.history.redo())
 
     def _restore(self, doc: dict) -> None:
+        before = {x.key for x in self.review.left} if self.review else set()
         self.doc = doc
         self._rebuild()
+        back = [x.key for x in self.review.left if x.key not in before] if self.review else []
+        if back:                                   # a suggestion that was accepted is open again
+            self.select(self.review.row_of(back))
 
     # ---- renumbering (saved at once) ----
     def renumber(self) -> None:

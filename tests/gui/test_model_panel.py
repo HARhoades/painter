@@ -9,11 +9,12 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtWidgets import QCheckBox  # noqa: E402
 
 import fake_model_service  # noqa: E402
 from painter.gui.reply_cards import RubricCard  # noqa: E402
+from painter.rubric.edit import EditResult  # noqa: E402
 from painter.rubric.load import load_rubric, rubric_to_data  # noqa: E402
 from painter.services import ai_chat as chat  # noqa: E402
 from painter.storage.rubriclib import RubricLibrary, read_doc  # noqa: E402
@@ -153,8 +154,90 @@ def test_a_row_spells_its_changes_out_and_can_be_decided_there(ed, ask):
     ed.delete(), ed.duplicate_code(), ed.step(1)             # by keyboard: nothing happens
     assert ed.doc == MINE
     press(ed.suggestion, "Accept")
-    assert ed.selected == ("code", "B4") and ed.del_btn.isEnabled()
-    assert ed.suggestion is None
+    assert ed.selected == ("code", "A1") and ed.suggestion is not None    # on to the next
+    ed.select(("code", "B4"))                                # in the rubric now
+    assert ed.del_btn.isEnabled() and ed.suggestion is None
+
+
+def long_one() -> tuple[dict, dict]:
+    """A rubric longer than the outline, and a version with four changes in each part."""
+    mine = doc(*[cat(c, f"Part {c}", 20, *[code(f"{c}{i}", f"Problem {c}{'x' * i}", 1)
+                                           for i in range(1, 11)]) for c in "ABCDE"])
+    theirs = copy.deepcopy(mine)
+    for z in theirs["categories"]:
+        z["codes"][3]["deduction"]["points"] = 2
+        z["codes"][7]["name"] += " reworded"
+        z["codes"].append(code(z["id"] + "40", "Brand new " + z["id"], 3))
+        del z["codes"][5]
+    return mine, theirs
+
+
+@pytest.fixture
+def deciding(window, ed, ask, qtbot):
+    """The editor with that version marked, and C4 (its first change in C) in view."""
+    mine, theirs = long_one()
+    ed.apply(EditResult(mine))
+    ask(theirs)
+    ed.outline.ensureWidgetVisible(ed.outline.items[("code", "C4")], 0, 60)
+    qtbot.wait(20)
+    return ed
+
+
+def place(e, where, window) -> int:
+    return e.outline.items[where].yes.mapTo(window, QPoint(0, 0)).y()
+
+
+@pytest.mark.parametrize("which", ["yes", "no"])
+def test_a_decision_goes_on_to_the_next_which_comes_under_the_mouse(window, deciding, qtbot,
+                                                                    which):
+    ed, seen, where = deciding, [], ("code", "C4")
+    page = ed.area.verticalScrollBar().value()
+    for _ in range(4):
+        at = place(ed, where, window)
+        qtbot.mouseClick(getattr(ed.outline.items[where], which), Qt.LeftButton)
+        qtbot.wait(20)
+        where = ed.selected
+        seen.append(where[1])
+        assert abs(place(ed, where, window) - at) <= 1
+    assert seen == ["C6", "C8", "C11", "D4"] and ed.area.verticalScrollBar().value() == page
+    assert ed.suggestion is not None                         # and it's spelled out beside
+
+
+def test_after_the_last_one_come_those_above_and_then_it_stays(deciding, qtbot):
+    ed, where, order = deciding, ("code", "E11"), []
+    ed.outline.ensureWidgetVisible(ed.outline.items[where], 0, 0)
+    while ed.review.left:
+        at = ed.outline.verticalScrollBar().value()
+        ed.outline.items[where].no.click()
+        where = ed.selected
+        order.append(where[-1])
+    qtbot.wait(20)
+    assert order[:2] == ["A4", "A6"] and len(order) == 20
+    assert at > 0 and abs(ed.outline.verticalScrollBar().value() - at) < 60
+
+
+def test_deciding_on_the_card_goes_on_there(deciding):
+    ed = deciding
+    ed.select(("code", "C4"))
+    ed.suggestion.yes.click()
+    assert ed.selected == ("code", "C6") and ed.focusWidget() is ed.suggestion.yes
+    assert ed.outline.sees(("code", "C6"))
+
+
+def test_undo_goes_back_to_the_suggestion_it_opens_again(deciding):
+    ed = deciding
+    ed.outline.items[("code", "C4")].yes.click()
+    ed.outline.items[("code", "C6")].yes.click()
+    ed.undo()
+    assert ed.selected == ("code", "C6") and ed.outline.sees(("code", "C6"))
+
+
+def test_typing_doesnt_scroll_the_outline(deciding, qtbot):
+    ed = deciding                                            # Rubric settings is chosen
+    at = ed.outline.verticalScrollBar().value()
+    ed._edited("title", "Another title")
+    qtbot.wait(20)
+    assert at > 0 and ed.outline.verticalScrollBar().value() == at
 
 
 def test_used_for_grading_codes_dont_move_and_it_says_why(ed, ask):
