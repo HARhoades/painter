@@ -10,7 +10,8 @@ from PySide6.QtCore import QObject, Signal
 from painter import credentials as default_store
 from painter.canvas.client import Canvas, check_base_url
 from painter.config import (
-    Settings, app_data_dir, cache_root, default_grades_root, load_settings, save_settings,
+    Settings, app_data_dir, cache_root, default_grades_root, read_settings, save_settings,
+    set_damaged_aside, settings_path as default_settings_path,
 )
 from painter.services.courses import CourseInfo, identify, list_courses
 from painter.storage.cache import CacheStore, Entry
@@ -45,7 +46,9 @@ class Session(QObject):
                              else app_data_dir()) / "recovery"
         self.user_id: int | None = None
         self.courses_at: datetime | None = None
-        self.settings: Settings = load_settings(settings_path)
+        # damaged: why the settings file couldn't be read. Nothing is written over
+        # it until the user has decided (app.py's message).
+        self.settings, self.damaged = read_settings(settings_path)
         self.env = env
         self.store = store
         self.canvas: Canvas | None = None
@@ -124,7 +127,27 @@ class Session(QObject):
         self.save()
         self.course_changed.emit(course)
 
+    def settings_file(self) -> Path:
+        return Path(self.settings_path or default_settings_path())
+
+    def reread_settings(self) -> bool:
+        """Try the settings file again; True if it could be read this time."""
+        settings, damaged = read_settings(self.settings_path)
+        if not damaged:
+            self.settings, self.damaged = settings, ""
+        return not damaged
+
+    def replace_settings(self) -> Path | None:
+        """Start from the settings in use; the damaged file is kept beside the
+        new one. OSError if it can't be renamed (then nothing changes)."""
+        aside = set_damaged_aside(self.settings_path)
+        self.damaged = ""
+        self.save()
+        return aside
+
     def save(self) -> None:
+        if self.damaged:
+            return                         # never over a file that may be recovered
         try:
             save_settings(self.settings, self.settings_path)
         except OSError:

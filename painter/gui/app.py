@@ -2,7 +2,7 @@
 at a time, and Settings in a window of its own over the task in progress."""
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, fields
 import copy
 import sys
 
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from painter.gui.error_hub import ErrorHub
+from painter.gui.file_viewers import open_folder
 from painter.gui.grade_jobs import GradePostJobs
 from painter.gui.message_bar import ERROR, NEWS, Message, MessageBar
 from painter.gui.session import Session
@@ -98,6 +99,8 @@ class MainWindow(QMainWindow):
         self._course_label(None)
         self.current = None
         self.go("connect", auto=True)
+        if self.session.damaged:
+            self._say_settings_damaged()
 
     # ---- chrome ----
     def _topbar(self) -> QWidget:
@@ -185,6 +188,39 @@ class MainWindow(QMainWindow):
         if not job.pending:
             job.seen = True
         self.go("grades_result", job=job)
+
+    # ---- a settings file that can't be read ----
+    def _say_settings_damaged(self, problem: str = "") -> None:
+        s = self.session
+        self.messages.post(Message(
+            "settings", "error", "Painter couldn't read your settings",
+            f"Default settings are in use because {s.damaged}. Nothing will be saved to "
+            f"{s.settings_file().name} until you choose. Your grades, rubrics and quizzes "
+            f"aren't affected.{problem}", ERROR,
+            [("Replace with defaults", self._replace_settings),
+             ("Try again", self._reread_settings),
+             ("Open folder", lambda: open_folder(s.settings_file().parent))], closable=False))
+
+    def _replace_settings(self) -> None:
+        try:
+            aside = self.session.replace_settings()
+        except OSError as exc:
+            self._say_settings_damaged(f" It couldn't be replaced: {exc.strerror or exc}.")
+            return
+        self.messages.post(Message(
+            "settings", "ok", "Settings replaced",
+            f"The damaged file was kept as {aside.name}." if aside else ""))
+
+    def _reread_settings(self) -> None:
+        if not self.session.reread_settings():
+            self._say_settings_damaged(" It still can't be read.")
+            return
+        self.messages.post(Message("settings", "ok", "Your settings are back"))
+        self._fold(bool(self.session.settings.sidebar_collapsed))
+        if self.current is self.views["connect"]:
+            self.go("connect", auto=True)
+        elif self.current is not None:
+            self.current.settings_closed({f.name for f in fields(self.session.settings)})
 
     def _sidebar(self) -> QWidget:
         side = self.side = QWidget()

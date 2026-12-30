@@ -48,3 +48,28 @@ def test_reporters(capsys):
     assert rec.text() == "x\ny" and rec.text("warning") == "y"
     assert rec.cancelled() is False and rec.cancelled() is True
     NULL.info("ignored")
+
+
+# ---- a settings file that can't be read ----------------------------------------------
+def test_missing_is_not_damaged_but_unreadable_is(tmp_path):
+    from painter.config import Settings, read_settings
+    f = tmp_path / "settings.json"
+    assert read_settings(f) == (Settings(), "")
+    for bad in (b"{\"base_url\": ", b"[1]", b"\xff\xfe\x00", b""):
+        f.write_bytes(bad)
+        assert read_settings(f) == (Settings(), "its contents are damaged")
+    f.unlink()
+    f.mkdir()                                       # can't be opened as a file
+    assert "couldn't be opened" in read_settings(f)[1]
+
+
+def test_a_damaged_file_is_set_aside_never_over_another(tmp_path):
+    from painter.config import set_damaged_aside
+    f = tmp_path / "settings.json"
+    assert set_damaged_aside(f) is None
+    names = []
+    for text in ("one", "two"):
+        f.write_text(text)
+        names.append(set_damaged_aside(f))
+    assert [p.read_text() for p in names] == ["one", "two"] and not f.exists()
+    assert names[0].name.startswith("settings.damaged-20")

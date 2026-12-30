@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field, fields
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -152,13 +153,43 @@ def settings_path(env=None, platform: str | None = None) -> Path:
 
 def load_settings(path: Path | None = None) -> Settings:
     """Missing or unreadable file: defaults. Unknown keys are kept in .extra."""
+    return read_settings(path)[0]
+
+
+def read_settings(path: Path | None = None) -> tuple[Settings, str]:
+    """(settings, what's wrong with the file). A file that is there but can't be
+    read gives defaults and the reason, so the caller doesn't write over it."""
     path = Path(path) if path else settings_path()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return Settings()
+    except FileNotFoundError:
+        return Settings(), ""
+    except OSError as exc:
+        return Settings(), f"it couldn't be opened ({exc.strerror or exc})"
+    except (ValueError, RecursionError):
+        return Settings(), "its contents are damaged"
     if not isinstance(data, dict):
-        return Settings()
+        return Settings(), "its contents are damaged"
+    return _checked(data), ""
+
+
+def set_damaged_aside(path: Path | None = None) -> Path | None:
+    """Rename a damaged settings file to settings.damaged-<date>.json, never over
+    an earlier one. None if there's no file. OSError if it can't be renamed."""
+    path = Path(path) if path else settings_path()
+    if not path.exists():
+        return None
+    base, n = f"{path.stem}.damaged-{date.today():%Y-%m-%d}", 1
+    aside = path.with_name(f"{base}{path.suffix}")
+    while aside.exists():
+        n += 1
+        aside = path.with_name(f"{base}-{n}{path.suffix}")
+    path.rename(aside)
+    return aside
+
+
+def _checked(data: dict) -> Settings:
+    """Settings from the file's data, each value of the wrong kind set to its default."""
     known = {f.name for f in fields(Settings)} - {"extra"}
     s = Settings(**{k: v for k, v in data.items() if k in known})
     s.extra = {k: v for k, v in data.items() if k not in known}
