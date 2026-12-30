@@ -301,7 +301,7 @@ class DownloadSetupView(View):
         self.lists_checking, self.lists_error = True, ""
         self._lookup_course = self.session.course.id
         self._tags()
-        self.lookup.start(load_choices, self.session.canvas, self._lookup_course,
+        self.lookup.start(load_choices, self.session.task_canvas(), self._lookup_course,
                           opts.get("tz") or None)
 
     def _loaded(self, result):
@@ -448,7 +448,7 @@ class DownloadSetupView(View):
         self._recount = False
         self.fetching, self.counts_error = set(need), ""
         self._counts_course = self.session.course.id
-        self.counter.start(file_counts, self.session.canvas, self._counts_course, need)
+        self.counter.start(file_counts, self.session.task_canvas(), self._counts_course, need)
         self._apply_counts()
 
     def _counted(self, result):

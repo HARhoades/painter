@@ -111,3 +111,12 @@ def test_rate_limiting_is_reported_at_the_end(fake_canvas, run_cli, tmp_path, mo
     assert code == exit_codes.OK
     assert "Canvas rate limiting during this run: 1 request(s) refused, waited 2s " \
            "(4 file(s) at a time)" in err
+
+
+@pytest.mark.parametrize("saved, used", [(3, 3), (12, 12), (0, 8), (99, 8), ("many", 8),
+                                         (True, 8), (None, 8)])
+def test_requests_at_once_out_of_range_falls_back(tmp_path, saved, used):
+    import json
+    p = tmp_path / "s.json"
+    p.write_text(json.dumps({"canvas_requests": saved}), encoding="utf-8")
+    assert load_settings(p).canvas_requests == used

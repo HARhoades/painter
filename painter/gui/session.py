@@ -10,7 +10,7 @@ from PySide6.QtCore import QObject, Signal
 from painter import credentials as default_store
 from painter.canvas.client import Canvas, check_base_url
 from painter.config import (
-    Settings, app_data_dir, cache_root, default_grades_root, read_settings, save_settings,
+    Settings, app_data_dir, cache_root, clamp_requests, default_grades_root, read_settings, save_settings,
     set_damaged_aside, settings_path as default_settings_path,
 )
 from painter.services.courses import CourseInfo, identify, list_courses
@@ -106,6 +106,13 @@ class Session(QObject):
         last = next((c for c in courses if c.id == self.settings.course_id), None)
         if last:
             self.choose_course(last)
+
+    def task_canvas(self) -> Canvas:
+        """A client for one task: its own connection and cancel, sharing the
+        token's allowance with the others. Every task that runs off the window's
+        thread takes one, never self.canvas."""
+        self.canvas.allowance.set_limit(clamp_requests(self.settings.canvas_requests))
+        return self.canvas.clone()
 
     # ---- the local cache (see storage/cache.py) ----
     def cache_key(self, course_id: int) -> str:

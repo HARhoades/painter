@@ -165,7 +165,7 @@ class HomeView(View):
             self.session.choose_course(item.data(Qt.UserRole))
 
     def _task(self, view):
-        if not self.session.course:
+        if not self.session.course and self.win.views[view].needs_canvas:
             self.banner.set("attention", "Choose a course first", "Click a course in the list above.")
             return
         self.banner.set("info")
@@ -179,7 +179,7 @@ class HomeView(View):
             self.banner.clear_actions()
             self.banner.set("info", "Refreshing the course list…",
                             "Asking Canvas for the courses you teach or assist in.")
-            self.lookup.start(list_courses, self.session.canvas)
+            self.lookup.start(list_courses, self.session.task_canvas())
             self._tags()
 
     def _refresh_done(self):

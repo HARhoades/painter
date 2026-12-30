@@ -389,7 +389,7 @@ class GradeFilesMakeView(View):
         self._cid = self.session.course.id
         self._tag()
         tz = (self.session.settings.options or {}).get("tz") or None
-        self.lookup.start(load_choices, self.session.canvas, self._cid, tz)
+        self.lookup.start(load_choices, self.session.task_canvas(), self._cid, tz)
 
     def _loaded(self, result):
         assignments, roster = result
@@ -542,7 +542,7 @@ class GradeFilesMakeView(View):
                               bases=dict(self.bases))
         self.make_btn.setEnabled(False)
         self.done.set("info", "Making grade files…", "Reading the roster and instructors.")
-        self.maker.start(make_grade_files_for, self.session.canvas, req)
+        self.maker.start(make_grade_files_for, self.session.task_canvas(), req)
 
     def _made(self, result):
         self._changed()

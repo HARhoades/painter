@@ -6,8 +6,11 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QCheckBox, QFrame, QMessageBox, QVBoxLayout
 
+from painter.gui.message_bar import ERROR, NEWS, Message
 from painter.gui.views import View
-from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label, show_problem
+from painter.gui.widgets import (
+    Banner, Card, button, clear, heading, hbox, label, plain, show_problem,
+)
 from painter.quiz.sync import UNCHANGED
 from painter.services.quiz_sync import (
     PushRequest, also_lines, execute_push, plan_push, plan_sections,
@@ -54,6 +57,7 @@ class QuizPushView(View):
         self.path: Path | None = None
         self.plan = None
         self._busy = None                        # "plan" | "push" while the runner is ours
+        self.pushing: Path | None = None         # the draft being pushed now
         self.confirm = confirm
         win.runner.finished.connect(self._finished)
         win.runner.failed.connect(self._failed)
@@ -83,21 +87,35 @@ class QuizPushView(View):
             return
         self.banner.set("info", "Comparing with Canvas…", "Reading only; nothing is sent.")
         self._busy = "plan"
-        self.win.runner.start(plan_push, self.session.canvas, PushRequest(self.path,
+        self.win.runner.start(plan_push, self.session.task_canvas(), PushRequest(self.path,
                                                                            course.id))
 
     def _finished(self, value) -> None:
-        busy, self._busy = self._busy, None
+        busy, self._busy, self.pushing = self._busy, None, None
         if busy == "plan":
             self.show_plan(value)
         elif busy == "push":
             self.show_result(value)
+            if self.win.current is not self:
+                self._say_elsewhere(value)
+
+    def _say_elsewhere(self, result) -> None:
+        """The user went on to another screen while it was being pushed."""
+        title = result.plan.doc.get("title") or "The quiz"
+        text = self.banner.text.text() if result.ok else "; ".join(
+            result.failed + result.unverified)
+        self.win.messages.post(Message(
+            "quiz-push", "ok" if result.ok else "error",
+            f"Pushed {title}" if result.ok else f"Pushing {title} had problems", text,
+            NEWS if result.ok else ERROR))
 
     def _failed(self, exc) -> None:
-        busy, self._busy = self._busy, None
+        busy, self._busy, self.pushing = self._busy, None, None
         if busy:
-            show_problem(self.banner, exc, self.win.open_settings)
             self.again_btn.setEnabled(True)
+            if self.win.current is not self:
+                return                           # said in the message bar (error_hub.py)
+            show_problem(self.banner, exc, self.win.open_settings)
             if busy == "push":
                 self.banner.text.setText(self.banner.text.text() + " What was done before "
                                          "this is recorded: Check again shows what's left.")
@@ -164,7 +182,7 @@ class QuizPushView(View):
         if not e.choice:
             mark = {"painter": "~", "new": "+", "other": "·"}.get(sec.key, "~")
             return label(f"{mark} {e.label}", "muted" if sec.key == "other" else "")
-        box = QCheckBox(f"{e.label} — tick to {e.choice}")
+        box = QCheckBox(plain(f"{e.label} — tick to {e.choice}"))
         if e.diff is None:                                   # the quiz's settings
             box.setChecked(plan.replace_quiz)
             box.toggled.connect(lambda on: (setattr(plan, "replace_quiz", on),
@@ -190,8 +208,8 @@ class QuizPushView(View):
         self.push_btn.setEnabled(False)
         self.again_btn.setEnabled(False)
         self.banner.set("info", "Pushing…", "Each change is recorded as it's made.")
-        self._busy = "push"
-        self.win.runner.start(execute_push, self.session.canvas, self.plan,
+        self._busy, self.pushing = "push", self.path
+        self.win.runner.start(execute_push, self.session.task_canvas(), self.plan,
                               cancellable=False)
 
     def show_result(self, result) -> None:

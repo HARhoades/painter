@@ -25,6 +25,20 @@ def clamp_workers(value) -> int:
     return value if 1 <= value <= MAX_WORKERS else DEFAULT_WORKERS
 
 
+# Requests to Canvas in the air at once, over everything the window is doing
+# (one token has one rate limit). Not the same as the files above: those come
+# from the file store, and don't count against it.
+DEFAULT_REQUESTS = 8
+MAX_REQUESTS = 12
+
+
+def clamp_requests(value) -> int:
+    """Requests at once from a settings file: 1..MAX_REQUESTS, else the default."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return DEFAULT_REQUESTS
+    return value if 1 <= value <= MAX_REQUESTS else DEFAULT_REQUESTS
+
+
 LEGACY_BROWSER_PROFILE = "canvas-browser-profile"   # old default, relative to cwd
 
 
@@ -97,6 +111,20 @@ def exposed_in_repo(path) -> bool:
     return not rel.parts or rel.parts[0] not in IGNORED_DIRS
 
 
+def in_source_folder(path) -> bool:
+    """True when `path` is inside Painter's own folder (the checkout, or the
+    installed package): no place for the user's quizzes and rubrics, which an
+    update, a clean or a reinstall could remove."""
+    if not str(path).strip():
+        return False
+    root = project_root() or Path(__file__).resolve().parent
+    try:
+        Path(path).expanduser().resolve().relative_to(root.resolve())
+    except (ValueError, OSError):
+        return False
+    return True
+
+
 def default_browser_profile(env=None, platform: str | None = None) -> Path:
     """Where the signed-in browser profile for `painter quiz uploads` lives."""
     return app_data_dir(env, platform) / "browser-profile"
@@ -129,6 +157,7 @@ class Settings:
                                                         #   "bases": {assignment id: base}}
     confirm_save: bool = True                       # ask before saving edits to grade files
     download_workers: int = DEFAULT_WORKERS         # files a download fetches at once
+    canvas_requests: int = DEFAULT_REQUESTS         # requests to Canvas at once, all tasks
     quiz_library: str = ""                          # the folder the user chose for drafts
     rubric_library: str = ""                        # the folder the user chose for rubrics
     rubric_choices: dict = field(default_factory=dict)  # assignment id -> rubric file last used
@@ -194,6 +223,7 @@ def _checked(data: dict) -> Settings:
     s = Settings(**{k: v for k, v in data.items() if k in known})
     s.extra = {k: v for k, v in data.items() if k not in known}
     s.download_workers = clamp_workers(s.download_workers)
+    s.canvas_requests = clamp_requests(s.canvas_requests)
     if not isinstance(s.quiz_library, str):
         s.quiz_library = ""
     if not isinstance(s.rubric_library, str):

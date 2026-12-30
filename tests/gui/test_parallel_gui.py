@@ -205,3 +205,27 @@ def test_timing_tile_wording():
     r = DownloadResult([], 0, [], elapsed=65, downloaded_bytes=3 << 20, workers=6)
     assert timing_tile(r, stopped=True) == (
         "1 min 05 s", "run time before you stopped · 3.0 MB new at 47.3 KB/s · 6 files at a time")
+
+
+def test_requests_at_once_is_a_setting_the_next_task_uses(window, qtbot, tmp_path):
+    from conftest import connect_window
+    connect_window(window, qtbot)
+    s = window.session
+    task = s.task_canvas()
+    assert task is not s.canvas and task.allowance is s.canvas.allowance
+    assert task.allowance.limit == 8
+    prefs = window.views["connect"].download_prefs
+    prefs.load()
+    prefs.requests.setValue(3)
+    assert load_settings(tmp_path / "settings.json").canvas_requests == 3
+    assert task.allowance.limit == 8                     # the task in progress goes on as it is
+    assert s.task_canvas().allowance.limit == 3
+
+
+def test_no_task_runs_on_the_windows_own_client():
+    import re
+    from pathlib import Path
+    gui = Path(__file__).resolve().parents[2] / "painter" / "gui"
+    for f in gui.rglob("*.py"):
+        assert not re.search(r"start\([\w.]+,\s*self\.(win\.)?session\.canvas\b",
+                             f.read_text(encoding="utf-8")), f.name

@@ -243,7 +243,7 @@ class GradesReviewView(View):
         self.new_quiz_box.setEnabled(False)
         self.post_btn.setVisible(False)
         self.errors.set("info", "Checking against Canvas again…", "Reading only; nothing is sent.")
-        self.win.runner.start(plan_grades, self.session.canvas, self.paths, None,
+        self.win.runner.start(plan_grades, self.session.task_canvas(), self.paths, None,
                               self.allow_dup, on)
 
     def _mine(self):

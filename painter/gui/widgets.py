@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QScrollBar, QSizePolicy, QToolButton, QVBoxLayout, QWidget, QWidgetItem,
 )
 
+from painter.config import in_source_folder
 from painter.domain.freshness import Freshness, describe
 from painter.gui.style import ICONS as ICON_DIR, PAINTER
 
@@ -64,6 +65,11 @@ def restyle(w: QWidget, **props) -> QWidget:
     w.style().unpolish(w)
     w.style().polish(w)
     return w
+
+
+def plain(text: str) -> str:
+    """Text for a button or tick box as written: a single & would become a shortcut."""
+    return text.replace("&", "&&")
 
 
 def button(text: str, role: str = "", slot=None, tip: str = "") -> QPushButton:
@@ -355,6 +361,22 @@ class Banner(QFrame):
                 self.actions.takeAt(i)
                 w.hide()                    # gone at once, as in clear()
                 w.deleteLater()
+
+
+def source_folder_banner(path: str, what: str) -> Banner:
+    """Says so when a library folder is inside Painter's own folder; else hidden."""
+    b = Banner()
+    show_source_folder(b, path, what)
+    return b
+
+
+def show_source_folder(banner: Banner, path: str, what: str) -> None:
+    if in_source_folder(path or ""):
+        banner.set("attention", "This folder is inside Painter's own folder",
+                   f"Updating or reinstalling Painter could remove your {what}. Move them to "
+                   "a folder of your own, such as one beside Painter's, and choose it here.")
+    else:
+        banner.set("info")
 
 
 def show_problem(banner: Banner, exc: BaseException, open_settings=None) -> None:

@@ -217,7 +217,7 @@ class LateMixin:
     def check_canvas(self) -> None:
         if self.can_check_canvas() and not self.late_runner.running:
             self.banner.set("info", "Checking Canvas…", "Submission times, read only.")
-            self.late_runner.start(fresh_from_canvas, self.session.canvas, self.s.course_id,
+            self.late_runner.start(fresh_from_canvas, self.session.task_canvas(), self.s.course_id,
                                    self.s.assignment_id, cancellable=False)
 
     def _canvas_checked(self, result) -> None:

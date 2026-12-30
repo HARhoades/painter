@@ -301,7 +301,7 @@ class DownloadRunView(View):
         self.started = time.monotonic()
         self._tick()
         self.ticker.start()
-        self.win.runner.start(download_submissions, self.session.canvas, request)
+        self.win.runner.start(download_submissions, self.session.task_canvas(), request)
 
     def _tick(self):
         self.clock.setText(f"{fmt_clock(time.monotonic() - self.started)} elapsed")

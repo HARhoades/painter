@@ -429,7 +429,7 @@ class GradesPreviewView(View):
                         "Reading the saved files again; nothing is sent.")
         self._checking = True
         self.check_btn.setEnabled(False)
-        self.win.runner.start(plan_grades, self.session.canvas,
+        self.win.runner.start(plan_grades, self.session.task_canvas(),
                               [c.path for c in self.cards], None, self.allow_dup)
 
     def _mine(self):

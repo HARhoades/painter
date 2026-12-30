@@ -129,7 +129,7 @@ class GradePostJobs(QObject):
         self._count += 1
         runner = TaskRunner(self)
         job = PostJob(self._count, plans, allow_dup, runner,
-                      self.win.session.canvas.clone(), plan_keys(plans))
+                      self.win.session.task_canvas(), plan_keys(plans))
         runner.event.connect(lambda e, j=job: self._event(j, e))
         runner.progress.connect(lambda d, t, _l, j=job: self._progress(j, d, t))
         runner.finished.connect(lambda v, j=job: self._finished(j, v))

@@ -1,5 +1,5 @@
-"""Settings › Downloads: how many files a download fetches at once, and (Windows)
-marking files downloaded before Painter marked them. Folded away under
+"""Settings › Downloads: how many files a download fetches at once, how many
+requests Painter makes to Canvas at once, and (Windows) marking files downloaded before Painter marked them. Folded away under
 "Advanced": most people never need to change it."""
 from __future__ import annotations
 
@@ -7,7 +7,9 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog, QSpinBox, QVBoxLayout, QWidget
 
-from painter.config import DEFAULT_WORKERS, MAX_WORKERS, clamp_workers
+from painter.config import (
+    DEFAULT_REQUESTS, DEFAULT_WORKERS, MAX_REQUESTS, MAX_WORKERS, clamp_requests, clamp_workers,
+)
 from painter.gui.widgets import Card, FoldButton, button, hbox, label
 from painter.services.submission_files import mark_earlier_downloads
 from painter.storage.files import IS_WINDOWS
@@ -15,6 +17,10 @@ from painter.storage.files import IS_WINDOWS
 HINT = (f"{DEFAULT_WORKERS} suits most connections. Lower it if Canvas reports rate "
         "limiting or your network is slow; 1 downloads one file at a time, in order. "
         "Applies from the next download.")
+REQUESTS_HINT = ("Everything Painter asks Canvas for (lists, grades, quiz pushes), over all "
+                 f"tasks together. Canvas limits these for each token. {DEFAULT_REQUESTS} suits "
+                 "most courses; lower it if Canvas reports rate limiting. Files don't count: "
+                 "they come from a separate file store. Applies from the next task.")
 MARK_HINT = ("Painter marks every file it downloads as coming from the internet, so Word, "
              "Excel and PowerPoint open students' files in Protected View with macros "
              "blocked. Files downloaded before this version aren't marked: choose their "
@@ -41,6 +47,12 @@ class DownloadPrefs(Card):
         self.workers.valueChanged.connect(self._save)
         lay.addLayout(hbox(label("Files to download at once"), self.workers, None))
         lay.addWidget(label(HINT, "muted", wrap=True))
+        self.requests = QSpinBox()
+        self.requests.setRange(1, MAX_REQUESTS)
+        self.requests.setAccessibleName("Requests to Canvas at once")
+        self.requests.valueChanged.connect(self._save)
+        lay.addLayout(hbox(label("Requests to Canvas at once"), self.requests, None))
+        lay.addWidget(label(REQUESTS_HINT, "muted", wrap=True))
         self.mark_btn = button("Mark files downloaded earlier…", "secondary", self.mark_earlier)
         self.mark_result = label("", "muted", wrap=True)
         self.mark_hint = label(MARK_HINT, "muted", wrap=True)
@@ -53,12 +65,16 @@ class DownloadPrefs(Card):
         self.body.addWidget(self.box)
 
     def load(self) -> None:
-        self.workers.blockSignals(True)
-        self.workers.setValue(clamp_workers(self.session.settings.download_workers))
-        self.workers.blockSignals(False)
+        s = self.session.settings
+        for box, value in ((self.workers, clamp_workers(s.download_workers)),
+                           (self.requests, clamp_requests(s.canvas_requests))):
+            box.blockSignals(True)
+            box.setValue(value)
+            box.blockSignals(False)
 
     def _save(self, *_):
         self.session.settings.download_workers = self.workers.value()
+        self.session.settings.canvas_requests = self.requests.value()
         self.session.save()
 
     def mark_earlier(self) -> None:

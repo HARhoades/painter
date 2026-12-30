@@ -1,6 +1,7 @@
 """Canvas REST client: auth, retry, rate-limit pacing, pagination, downloads."""
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 import random
@@ -9,6 +10,7 @@ import time
 
 import requests
 
+from painter.canvas.allowance import Allowance
 from painter.canvas.jobs import poll_until
 from painter.storage.atomic import atomic_write
 from painter.errors import Cancelled, InvalidInput, error_for_status
@@ -104,7 +106,8 @@ def check_base_url(base_url: str) -> str:
 
 
 class Canvas:
-    def __init__(self, base_url: str, token: str, per_page: int = 100):
+    def __init__(self, base_url: str, token: str, per_page: int = 100,
+                 allowance: Allowance | None = None):
         self.base = check_base_url(base_url)
         self.per_page = per_page
         self.session = requests.Session()
@@ -118,27 +121,28 @@ class Canvas:
                       "paced_seconds": 0.0, "min_remaining": None,
                       "throttle_seconds": 0.0}
         self._mark_min: float | None = None  # lowest remaining since rate_mark()
-        # Parallel downloads: stats and the throttle gate are shared between
-        # threads, so every change to them goes through this lock. Held only
-        # for the update itself, never across a request or a sleep.
+        # Shared with every clone: the pause after throttling, and how many
+        # requests are in the air at once (canvas/allowance.py).
+        self.allowance = allowance or Allowance()
+        # Parallel downloads: stats are shared between threads, so every change
+        # to them goes through this lock. Held only for the update itself,
+        # never across a request or a sleep.
         self._lock = threading.Lock()
         self._local = threading.local()      # per-thread session (download workers)
         self.clock = time.monotonic          # swapped out in tests
-        # Throttle gate: when one thread is throttled, the others hold off
-        # until resume_at instead of hammering Canvas meanwhile.
-        self._resume_at = 0.0
-        self._gate_owner: int | None = None  # thread that set it waits on its own
 
     # ---- threads -----------------------------------------------------------
     def clone(self) -> "Canvas":
-        """A second client for the same Canvas and token, sharing nothing.
+        """A second client for the same Canvas and token, for one task. Its
+        session, counts and cancel are its own; the token's allowance is shared.
 
         on_wait / should_stop are set per running service (events.watch) and
         requests.Session is not thread-safe, so a service that runs alongside
         another one (grade posting confirming in the background while a
-        download runs) needs its own client rather than this one.
+        download runs) needs its own client rather than this one: on a shared
+        one, stopping a lookup could stop a push.
         """
-        twin = Canvas(self.base, "", self.per_page)
+        twin = Canvas(self.base, "", self.per_page, self.allowance)
         twin.session.headers.update(self.session.headers)
         twin.sleep, twin.clock = self.sleep, self.clock
         return twin
@@ -163,17 +167,12 @@ class Canvas:
 
     def _hold_off(self, seconds: float) -> None:
         """Tell the other threads to wait `seconds` before their next request."""
-        with self._lock:
-            self._resume_at = max(self._resume_at, self.clock() + seconds)
-            self._gate_owner = threading.get_ident()
+        self.allowance.hold_off(self.clock() + seconds)
 
     def _await_gate(self) -> None:
         """Wait out another thread's throttling pause, if one is running.
         The thread that was throttled already waits in _request itself."""
-        with self._lock:
-            if self._gate_owner == threading.get_ident():
-                return
-            delay = self._resume_at - self.clock()
+        delay = self.allowance.delay(self.clock())
         if delay > 0:
             self.wait(delay, "Canvas is rate-limiting requests; waiting")
 
@@ -210,6 +209,10 @@ class Canvas:
             self.sleep(step)
             remaining -= step
 
+    def _check_stop(self) -> None:
+        if self.should_stop and self.should_stop():
+            raise Cancelled("stopped while waiting to ask Canvas")
+
     def _pace(self, remaining: float | None, cancellable: bool = True) -> None:
         """Slow down before the bucket runs dry, instead of after a 429."""
         if remaining is None or remaining >= RATE_LOW_WATER:
@@ -243,9 +246,11 @@ class Canvas:
             final = attempt == MAX_ATTEMPTS - 1
             self._await_gate()
             try:
-                self._bump("requests")
-                resp = self._session().request(method, url, timeout=timeout,
-                                            headers=headers or None, **kw)
+                # Pre-signed file links carry no token, so they don't take a place.
+                with self.allowance.request(self._check_stop) if auth else nullcontext():
+                    self._bump("requests")
+                    resp = self._session().request(method, url, timeout=timeout,
+                                                headers=headers or None, **kw)
             except (requests.ConnectionError, requests.Timeout):
                 if not idempotent or final:
                     raise

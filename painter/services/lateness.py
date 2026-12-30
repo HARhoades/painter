@@ -142,6 +142,5 @@ def canvas_late_policy_on(canvas, course_id: int) -> bool | None:
 def fresh_from_canvas(canvas, course_id: int, assignment_id: int):
     """Runs on a worker thread: (facts from Canvas, whether Canvas's own late policy
     is on). A clone of the client, so the window's own isn't shared across threads."""
-    twin = canvas.clone()
-    return (check_canvas(twin, course_id, assignment_id),
-            canvas_late_policy_on(twin, course_id))
+    return (check_canvas(canvas, course_id, assignment_id),
+            canvas_late_policy_on(canvas, course_id))
