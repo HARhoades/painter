@@ -9,6 +9,7 @@ description = "Automates Canvas pain points for instructors: bulk submission dow
 requires-python = ">=3.10"
 dependencies = [
     "requests>=2.28",
+    "tzdata>=2024.1; sys_platform == 'win32'",   # Windows has no time zone data of its own
 ]
 
 [project.optional-dependencies]
