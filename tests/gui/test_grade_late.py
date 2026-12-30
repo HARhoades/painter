@@ -157,3 +157,25 @@ def test_a_group_s_penalty_goes_to_each_late_member(window, setup, downloads):
     assert g.apply_late(RICK)
     assert [a["points"] for a in g.s.state(RICK).adjustments] == ["-1.00"]
     assert [a["points"] for a in g.s.state(ANA).adjustments] == ["-2.00"]   # her own lateness
+
+
+def test_with_no_policy_set_apply_takes_10_percent_per_day_off_the_top(window, setup,
+                                                                       downloads):
+    from painter.services.grading_session import result_for
+    manifest(downloads, ana_late=2 * 86400 + 60)               # into a third day
+    g = start(window, setup)                                   # no late policy saved
+    assert g.late_policy()[1] == "default"
+    g.go_to(RICK)
+    card = g.late_card
+    assert "10% per day late (default) → -2.00" in card.values["Policy"].plain   # of 20
+    assert card.apply_btn.isVisibleTo(g) and card.apply_btn.text() == "Apply -2.00"
+    before = result_for(g.s, RICK).total_c
+    card.apply_btn.click()
+    st = g.s.state(RICK)
+    assert late_decision(st) == APPLIED and [a["points"] for a in st.adjustments] == ["-2.00"]
+    assert result_for(g.s, RICK).total_c == max(0, before - 200)
+    g.go_to(ANA)
+    assert g.suggestion(ANA).points == "-6.00"                 # 3 days × 10% of 20
+    g.late_card.apply_btn.click()
+    assert [a["points"] for a in g.s.state(ANA).adjustments] == ["-6.00"]
+    assert late_decision(g.s.state(RICK)) == APPLIED           # each their own

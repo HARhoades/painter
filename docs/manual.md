@@ -1190,6 +1190,9 @@ Post grades. It works without connecting; the course comes from the file.
        only: none, a percent of the rubric's total or points per day (or
        hour) late, at most so much, a grace period, whether part of a day
        counts as a whole one, and a zero after so many days.
+     - Until a policy is set, Painter suggests **10% of the rubric's total per
+       day late** (part of a day counts as a day), with no cap short of the
+       total. Apply takes it off the top of the student's score.
      - If the course has **Canvas's own late policy** turned on, Check Canvas
        says so: Canvas may take points off again when grades are posted.
      - **Late (N)…** above the panes lists every late student with the times,

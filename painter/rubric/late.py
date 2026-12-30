@@ -58,6 +58,13 @@ class LatePolicy:
         return text
 
 
+def default_policy() -> LatePolicy:
+    """Used until a course or assignment has a policy of its own: 10% of the
+    rubric's total per day late (part of a day counts as a day), no cap beyond
+    the total itself. Applied as an adjustment, so off the top of the score."""
+    return LatePolicy(PERCENT, 10.0, "day", None, 0, True, None)
+
+
 def _number(value, default):
     try:
         return float(value)

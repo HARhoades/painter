@@ -26,7 +26,9 @@ from PySide6.QtWidgets import (
 
 from painter.gui.submissions_pane import canvas_id
 from painter.gui.widgets import button, hbox, label
-from painter.rubric.late import NONE, PERCENT, POINTS, LatePolicy, lateness_text, suggest_late
+from painter.rubric.late import (
+    NONE, PERCENT, POINTS, LatePolicy, default_policy, lateness_text, suggest_late,
+)
 from painter.services.grading_actions import GROUP, INDIVIDUAL
 from painter.services.grading_session import (
     APPLIED, WAIVED, decide_late, late_decision,
@@ -62,14 +64,15 @@ class LateMixin:
         return lp.setdefault(str(self.s.course_id or "none"), {})
 
     def late_policy(self) -> tuple[LatePolicy, str]:
-        """(the policy, where it's from: 'assignment', 'course' or 'none')."""
+        """(the policy, where it's from: 'assignment', 'course' or 'default', Painter's
+        own 10% of the total per day late when neither has one)."""
         store = self.session.settings.late_policies.get(str(self.s.course_id or "none")) or {}
         own = (store.get("assignments") or {}).get(str(self.s.assignment_id))
         if own is not None:
             return LatePolicy.from_data(own), "assignment"
         if store.get("default") is not None:
             return LatePolicy.from_data(store["default"]), "course"
-        return LatePolicy(), "none"
+        return default_policy(), "default"
 
     def save_late_policy(self, policy: LatePolicy, for_assignment: bool) -> None:
         store = self._policy_store()
@@ -293,10 +296,8 @@ class LateCard(QFrame):
                               lateness_text(f.seconds_late or 0)) + f" · {f.as_of}")
         policy, where = view.late_policy()
         sug = view.suggestion(view.key)
-        self._set(
-            "Policy", "none set" if where == "none" else
-            f"{policy.describe()} ({'this assignment' if where == 'assignment' else 'course'})"
-            + (f" → {sug.points}" if sug else ""))
+        whose = {"assignment": "this assignment", "course": "course"}.get(where, "default")
+        self._set("Policy", f"{policy.describe()} ({whose})" + (f" → {sug.points}" if sug else ""))
         self.apply_btn.setText(f"Apply {sug.points}" if sug else "Apply")
         self.apply_btn.setVisible(sug is not None and not f.excused)
         for b in (self.other_btn, self.waive_btn):
@@ -402,8 +403,7 @@ class LateReview(QDialog):
         self.setWindowTitle("Late submissions")
         lay = QVBoxLayout(self)
         policy, where = view.late_policy()
-        lay.addWidget(label(f"Policy: {policy.describe()}"
-                            + ("" if where == "none" else f" ({where})"), "muted", wrap=True))
+        lay.addWidget(label(f"Policy: {policy.describe()} ({where})", "muted", wrap=True))
         self.table = QTableWidget(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels(self.COLS)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)

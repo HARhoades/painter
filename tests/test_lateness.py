@@ -84,3 +84,12 @@ def test_facts_from_canvas_use_its_own_due_date():
     assert facts[502].submitted_at and facts[502].due_at
     assert facts[503].status == "missing" and not facts[503].late
     assert LateFacts(1, seconds_late=60, status="extended").late is False
+
+
+def test_the_default_policy_is_10_percent_of_the_total_per_day_uncapped():
+    from painter.rubric.late import default_policy
+    p = default_policy()
+    assert p.describe() == "10% per day late"
+    assert suggest_late(DAY, p, 7500).points == "-7.50"
+    assert suggest_late(DAY + 60, p, 7500).points == "-15.00"        # part of a day: a day
+    assert suggest_late(12 * DAY, p, 7500).points == "-75.00"        # never past the total
