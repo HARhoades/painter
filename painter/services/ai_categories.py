@@ -13,9 +13,10 @@ from painter.formats import FORMATS, Format
 from painter.llm import conversation as cv
 from painter.llm import model as m
 
-GENERAL, RUBRIC = "", "rubric"
+GENERAL, RUBRIC, NOTE, GRADES = "", "rubric", "note", "grades"
 # Roles: which expected input a file is
 FORMAT, INSTRUCTIONS, OLDER, NEWEST = "format", "instructions", "older", "newest"
+STUDENT, GRADED, SUBMISSION = "student", "graded", "submission"      # when grading
 OPEN = "open"                          # what is open in the screen beside the conversation
 
 
@@ -33,6 +34,8 @@ class Category:
     hint: str                          # shown in the empty message box
     format_name: str = ""
     inputs: tuple[Input, ...] = ()
+    block: str = "json"                # how the file is asked for, as a fenced block
+    ask: str = ""                      # for one without a file: what the answer should be
 
     @property
     def format(self) -> Format | None:
@@ -47,6 +50,14 @@ CATEGORIES: dict[str, Category] = {c.name: c for c in (
              (Input(FORMAT, "Painter rubric format"),
               Input(INSTRUCTIONS, "Assignment instructions"),
               Input(OLDER, "An older rubric", optional=True))),
+    Category(NOTE, "Grading note",
+             "Say how to word the note to the student. Enter sends it, Shift+Enter starts a "
+             "new line.", ask="If the answer has a wording for the note in it: give only the "
+             "note's own text, as plain text."),
+    Category(GRADES, "Grade file",
+             "Say how to reword the comments. Enter sends it, Shift+Enter starts a new line.",
+             "grade-file", (Input(FORMAT, "Painter grade file format"),
+                            Input(GRADED, "The grades and comments")), "text"),
 )}
 
 
@@ -59,14 +70,15 @@ def header(conv: cv.Conversation) -> str:
     """What goes above the next message, for a category with a format; "" for General."""
     cat = category(conv.category)
     if cat.format is None:
-        return ""
+        return f"Category: {cat.title}\n{cat.ask}" if cat.ask else ""
     names = "; ".join(f.name for f in conv.files if f.included)
     lines = [f"Category: {cat.title}", f"Format: {cat.format.version or cat.format.title}"]
     if names:
         lines.append(f"Files: {names}")
     lines.append(f"If the answer has a {cat.title.lower()} in it: give the whole file, in one "
-                 f"```json block.")
-    mine = next((f for f in reversed(conv.files) if f.role == OPEN and f.included), None)
+                 f"```{cat.block} block.")
+    mine = None if cat.name != RUBRIC else next(
+        (f for f in reversed(conv.files) if f.role == OPEN and f.included), None)
     if mine is not None:
         lines.append(f"The {cat.title.lower()} to change is in the file \"{mine.name}\". Keep "
                      "what the message doesn't ask about exactly as it is, code numbers "

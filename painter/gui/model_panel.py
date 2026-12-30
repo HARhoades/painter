@@ -7,13 +7,15 @@ save can't undo another, and one answer comes at a time.
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtWidgets import QComboBox, QFrame, QScrollArea, QVBoxLayout
+from PySide6.QtWidgets import (
+    QCheckBox, QComboBox, QFrame, QScrollArea, QVBoxLayout, QWidget,
+)
 
 from painter.errors import PainterError
 from painter.gui.assist import Assist
 from painter.gui.chat_side import ChatSide
 from painter.gui.chat_text import as_typed
-from painter.gui.widgets import FoldButton, button, hbox, label
+from painter.gui.widgets import FoldButton, button, clear, hbox, label, plain, show_now
 from painter.llm import conversation as cv
 from painter.services import ai_categories as cats
 from painter.services import ai_replies as replies
@@ -36,6 +38,8 @@ class ModelPanel(QFrame):
         self.here = False                          # the widget is in this panel now
         self.assist: Assist | None = None
         self.shown = None
+        self.offers: list = []
+        self.tabbed = None                         # what the tabs were drawn for
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 12, 14, 14)
         lay.setSpacing(8)
@@ -49,8 +53,16 @@ class ModelPanel(QFrame):
                                "Carry on with this conversation in Ask a model")
         head = hbox(self.picker, self.new_btn, self.full_btn)
         head.setStretch(0, 1)
-        lay.addWidget(label("Model assistance", "h2"))
+        self.head = label("Model assistance", "h2")
+        lay.addWidget(self.head)
+        self.tabs = QWidget()                      # more than one conversation (Assist.tabs)
+        self.tabs_lay = hbox(spacing=8)
+        self.tabs.setLayout(self.tabs_lay)
+        lay.addWidget(self.tabs)
         lay.addLayout(head)
+        self.option = QCheckBox()
+        self.option.toggled.connect(lambda on: self.assist.option[2](on))
+        lay.addWidget(self.option)
         self.student_btn = button(STUDENT, "chip", lambda on: self.pane.mark(on), STUDENT_TIP)
         self.student_btn.setCheckable(True)
         self.student_why = as_typed("", "muted")
@@ -82,6 +94,7 @@ class ModelPanel(QFrame):
         """Stand beside a screen, with the newest conversation about what is open."""
         moved = not self.here
         self.assist = self.pane.assist = assist
+        self._show_tabs()
         if moved:
             self.home.lend()
             self.here = True
@@ -95,6 +108,10 @@ class ModelPanel(QFrame):
         elif self.shown != assist.shown:           # the cards say which one is shown
             self.pane._show_all()
         self.shown = assist.shown
+        offers = [(x.role, x.title) for x in assist.more]
+        if offers != self.offers:                  # what the screen can add is different now
+            self.offers = offers
+            self.pane.changed.emit()
         self.later.start()
 
     def give_back(self, same: bool) -> None:
@@ -129,15 +146,41 @@ class ModelPanel(QFrame):
         """Not on disk until something is written in it."""
         a = self.assist
         conv = cv.start(about=a.about, student_info=a.student_info,
-                        student_why="On because this screen handles student information."
+                        student_why="On because it was started beside a screen with student "
+                                    "information."
                         if a.student_info else "")
         cats.choose(conv, a.category)
+        conv.whose, conv.place = dict(a.whose), dict(a.place)
         return conv
+
+    def _show_tabs(self) -> None:
+        a = self.assist
+        now = (a.tabs, a.tab, a.option[:2] if a.option else None)
+        if now == self.tabbed:                     # not again for each key typed in the screen
+            return
+        self.tabbed = now
+        clear(self.tabs_lay)
+        self.head.setVisible(not a.tabs)
+        self.tabs.setVisible(bool(a.tabs))
+        for name, title in a.tabs:
+            b = button(plain(title), "chip", lambda _=False, name=name: a.set_tab(name))
+            b.setCheckable(True)
+            b.setChecked(name == a.tab)
+            self.tabs_lay.addWidget(b)
+        self.tabs_lay.addStretch(1)
+        show_now(self.tabs)
+        self.option.setVisible(a.option is not None)
+        if a.option is not None:
+            self.option.blockSignals(True)
+            self.option.setText(a.option[0])
+            self.option.setChecked(a.option[1])
+            self.option.blockSignals(False)
 
     def _open(self, conv: cv.Conversation) -> None:
         self.pane.open(conv)
         self.pane.catch_up()
-        self.fold.setChecked(not conv.exchanges)   # what goes along is settled first
+        self.fold.setChecked(not conv.exchanges and   # what goes along is settled first
+                             (self.assist.settle_first or self.pane.model is None))
         self._list()
 
     def new(self) -> None:
@@ -163,7 +206,11 @@ class ModelPanel(QFrame):
         if not self.here or self.isHidden() or self.assist is None:
             return
         self.fold.setChecked(False)                # room for the conversation now
-        found = [f for f in replies.files_in(self.pane.conv, x) if f.is_version]
+        if self.assist.note and replies.wanted(x) == cats.NOTE:
+            self.assist.note(x, replies.whole(self.pane.conv, x))
+            return
+        found = [f for f in replies.files_in(self.pane.conv, x) if f.is_version and
+                 self.assist.fits(f)]
         if found:
             self.pane.show_changes(x, found[-1])
 

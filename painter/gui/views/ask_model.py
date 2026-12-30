@@ -103,6 +103,7 @@ class AskModelView(View):
         self.pane.leave.connect(lambda name, kw: win.go(name, **kw))
         self.opened = False
         self.folded: set[str] = set()              # headings whose conversations are hidden
+        self.unfolded: set[str] = set()            # and of those that start so, the shown
         self.rows = []
         self.has_pane, self.mine = True, ""        # lent to the side panel; what was open then
 
@@ -203,6 +204,8 @@ class AskModelView(View):
         self.pane.open(conv)
         self.title_box.kept = conv.title
         self.title_box.setText(conv.title)
+        if same and conv.whose.get("students"):    # or it would be out of sight
+            self.unfolded.add(Heading("", under=conv.group.get("name", "")).key)
         self.refresh()
 
     # ---- the list ----
@@ -240,7 +243,7 @@ class AskModelView(View):
         room = NAME_WIDTH + 8 - self.chats.fontMetrics().horizontalAdvance(f"{n:,}  ▾ ") \
             if n else NAME_WIDTH
         name = self.chats.fontMetrics().elidedText(h.text, Qt.ElideRight, room)
-        it = QListWidgetItem(f"{'▸' if h.text in self.folded else '▾'} {name}"
+        it = QListWidgetItem(f"{'    ' * bool(h.under)}{'▸' if self.is_folded(h) else '▾'} {name}"
                              + (f"  {n:,}" if n else ""))
         it.setData(HEADING, h)
         font = it.font()
@@ -251,24 +254,27 @@ class AskModelView(View):
                       else h.text)
         return it
 
+    def is_folded(self, h: Heading) -> bool:
+        return h.key not in self.unfolded if h.under else h.key in self.folded
+
     def _filter(self) -> None:
         shown, pinned = 0, self.pinned_btn.isChecked()
-        head, under = None, 0
+        heads = []                                 # the headings over the row, outermost first
         for i in range(self.chats.count()):
             it = self.chats.item(i)
-            if it.data(HEADING):
-                head, under = it, 0
+            h = it.data(HEADING)
+            if h:
+                heads = [*heads[:1], it] if h.under else [it]
                 it.setHidden(True)                 # until something under it matches
                 continue
             s = it.data(Qt.UserRole)
             ok = self.search.matches(s.name, s.group.get("name", "")) and \
                 (s.pinned or not pinned)
             shown += ok
-            under += ok
-            if head is not None and under:
-                head.setHidden(False)
+            for head in heads if ok else ():
+                head.setHidden(not ok)
                 ok = ok and (self.search.active or pinned or
-                             head.data(HEADING).text not in self.folded)
+                             not self.is_folded(head.data(HEADING)))
             it.setHidden(not ok)
         self.none.setText("No conversations yet." if not self.rows else
                           "No conversations match." if self.search.active else
@@ -326,7 +332,10 @@ class AskModelView(View):
     def _clicked(self, item) -> None:
         h = item.data(HEADING)
         if h:                                      # fold its conversations away, or open them
-            self.folded ^= {h.text}
+            if h.under:
+                self.unfolded ^= {h.key}
+            else:
+                self.folded ^= {h.key}
             self.refresh()
             return
         self.open_id(item.data(Qt.UserRole).id)

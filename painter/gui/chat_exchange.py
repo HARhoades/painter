@@ -10,8 +10,8 @@ from painter.gui.widgets import Banner, Pill, button, hbox, label
 from painter.llm import conversation as cv
 from painter.llm import model as m
 from painter.llm.replies import find_files
-from painter.services.ai_categories import RUBRIC, category
-from painter.services.ai_replies import files_in, shown_text, wanted
+from painter.services.ai_categories import NOTE, RUBRIC, category
+from painter.services.ai_replies import files_in, shown_text, wanted, whole
 
 STOPS = {m.CUT_OFF: "It reached its length limit, so it isn't complete.",
          m.FILTERED: "The service held some of it back.",
@@ -63,7 +63,8 @@ class ExchangeCard(QWidget):
                            "readable as an earlier version")
         self.edit.setEnabled(self.pane.job is None)
         self.edit.setVisible(not x.continues and self.pane.editing != x.id)
-        lay.addLayout(hbox(label("<b>You</b>"), label(when(x.at), "muted"),
+        at = [] if self.pane.assist else [label(when(x.at), "muted")]     # no room in the panel
+        lay.addLayout(hbox(label("<b>You</b>"), *at,
                            Pill("cached", category(x.category).title) if x.category else None,
                            None if x.included else Pill("cached", "Left out"), None, self.edit,
                            self.leave))
@@ -123,6 +124,14 @@ class ExchangeCard(QWidget):
         files = [] if old or not a.text else files_in(self.pane.conv, self.x)
         if a.text:
             lay.addWidget(ReplyText(shown_text(self.x, files) if files else a.text))
+        assist = self.pane.assist
+        if a.text and not old and wanted(self.x) == NOTE and assist and assist.note:
+            on = assist.noted(self.x)
+            b = button("✓ Beside your note" if on else "Put it beside the note", "secondary",
+                       lambda: assist.note(self.x, whole(self.pane.conv, self.x)), "" if on else
+                       "To use it, change it, or keep yours")
+            b.setEnabled(not on)
+            lay.addLayout(hbox(b, None))
         for f in files:
             lay.addWidget(card_for(self.pane, self.x, f, wanted(self.x)))
         note = Banner()

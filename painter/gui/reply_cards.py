@@ -12,7 +12,9 @@ from painter.gui.chat_text import as_typed
 from painter.gui.widgets import Card, FoldButton, Pill, button, hbox, label
 from painter.rubric.model import fmt_grade
 from painter.rubric.outline import outline
-from painter.services.ai_replies import NOT_ONE, PROBLEMS, READY, ReplyFile
+from painter.services.ai_replies import (
+    NOT_ONE, PROBLEMS, READY, STUDENT_BLOCK, ReplyFile,
+)
 
 FIRST = 4                              # problems shown before the rest are folded away
 
@@ -146,7 +148,33 @@ class RubricCard(FileCard):
                           self.f.found.text])
 
 
+class GradesCard(FileCard):
+    """A grade file. It's compared with your grading; saving it is never offered as the
+    way to use it, because its grading record would be lost."""
+
+    def head(self) -> None:
+        text = self.f.found.text
+        n = len(STUDENT_BLOCK.findall(text))
+        self.body.addWidget(label("Grade file", "h2"))
+        self.body.addWidget(label(f"{n} student{'s' * (n != 1)}", "muted"))
+        if not self.f.grades:
+            self.body.addWidget(label("The answer ended before the file did. Continue asks for "
+                                      "the rest.", "muted", wrap=True))
+
+    def actions(self) -> None:
+        if self.f.grades:
+            self.body.addLayout(hbox(button(
+                "Compare with your notes", "secondary",
+                lambda: self.pane.show_changes(self.x, self.f),
+                "Shows what it words differently. You choose what goes into your notes"), None))
+        super().actions()
+        self.body.addWidget(label("Posting a saved copy would work, but its grading couldn't be "
+                                  "rebuilt afterwards.", "muted", wrap=True))
+
+
 def card_for(pane, x, f: ReplyFile, category: str) -> FileCard:
     """The card for a file, by the category its answer is read as."""
+    if category == "grades" and STUDENT_BLOCK.search(f.found.text):
+        return GradesCard(pane, x, f)
     cls = RubricCard if category == "rubric" and f.found.is_json else FileCard
     return cls(pane, x, f)

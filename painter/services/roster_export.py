@@ -40,17 +40,9 @@ class RosterExportResult:
     sections_without_instructor: list[str]
 
 
-@watches_canvas()
-def export_roster_csv(canvas: Canvas, req: RosterExportRequest,
-                      reporter: Reporter = NULL) -> RosterExportResult:
-    """One line per student (per section), sorted by last name."""
-    roster = Roster.load(canvas, req.course_id)
-    chosen = req.selection.resolve_assigned(canvas, roster, req.course_id,
-                                            req.assignment_ids)
-    emit(chosen.notes, reporter)
-    student_ids, section_ids = chosen.student_ids, chosen.section_ids
-    instructors = section_instructors(canvas, req.course_id)
-
+def roster_rows(roster: Roster, instructors: dict, student_ids=None, section_ids=None
+                ) -> list[dict]:
+    """The lines of the class list, sorted by last name. None: everyone, every section."""
     rows = []
     for uid, user in roster.users.items():
         if student_ids is not None and uid not in student_ids:
@@ -78,7 +70,21 @@ def export_roster_csv(canvas: Canvas, req: RosterExportRequest,
                              r["Student First Name"].casefold(),
                              str(r["Student Canvas ID"]),
                              r["Section Name"].casefold()))
+    return rows
 
+
+@watches_canvas()
+def export_roster_csv(canvas: Canvas, req: RosterExportRequest,
+                      reporter: Reporter = NULL) -> RosterExportResult:
+    """One line per student (per section), sorted by last name."""
+    roster = Roster.load(canvas, req.course_id)
+    chosen = req.selection.resolve_assigned(canvas, roster, req.course_id,
+                                            req.assignment_ids)
+    emit(chosen.notes, reporter)
+    student_ids, section_ids = chosen.student_ids, chosen.section_ids
+    instructors = section_instructors(canvas, req.course_id)
+
+    rows = roster_rows(roster, instructors, student_ids, section_ids)
     path = write_csv(Path(req.path), ROSTER_CSV_COLUMNS, rows)
     reporter.event(ItemDone("file", path.name, "written", f"{len(rows)} line(s)", path))
 

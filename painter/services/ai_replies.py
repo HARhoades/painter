@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, replace
 from difflib import get_close_matches
 from functools import lru_cache
 import json
+import re
 
 from painter.llm import conversation as cv
 from painter.llm import model as m
@@ -20,13 +21,15 @@ from painter.rubric.load import (
     CATEGORY_KEYS, CODE_KEYS, PAGE, RUBRIC_KEYS, load_rubric, rubric_to_data,
 )
 from painter.rubric.model import Rubric
-from painter.services.ai_categories import NEWEST, OPEN, RUBRIC
+from painter.services.ai_categories import GRADES, NEWEST, OPEN, RUBRIC
 
 READY, PROBLEMS, NOT_ONE = "ready", "problems", "not one"
 OLDER_VERSION = "[An earlier version of the {} was here. A newer one replaces it.]"
 # Only Painter writes these; a draft starts without them.
 PAINTERS_OWN = {"rubric": ("derived_from", "tests"), "category": ("retired",),
                 "code": ("aliases",)}
+STUDENT_BLOCK = re.compile(r"^\s*\[\s*STUDENT\s*\]\s*$", re.I | re.M)
+FIRST_BLOCK = re.compile(r"^\s*\[\s*(?:ASSIGNMENT|SECTION|STUDENT)\s*\]\s*$", re.I | re.M)
 DEDUCTION_KEYS = {"kind", "points", "max_count", "max_points", "min", "max", "default",
                   "comment_required"}
 
@@ -127,6 +130,7 @@ class ReplyFile:
     found: Found
     rubric: RubricReading | None = None
     joined: bool = False               # read from this answer and those it continues
+    grades: bool = False               # it has students' blocks, as a grade file does
 
     @property
     def key(self) -> str:
@@ -136,7 +140,7 @@ class ReplyFile:
     @property
     def is_version(self) -> bool:
         """A whole file of the category's kind: a later one takes its place."""
-        return self.rubric is not None and self.rubric.state != NOT_ONE
+        return self.grades or self.rubric is not None and self.rubric.state != NOT_ONE
 
 
 def wanted(x: cv.Exchange) -> str:
@@ -146,6 +150,10 @@ def wanted(x: cv.Exchange) -> str:
 def _read(found: list[Found], category: str) -> list[ReplyFile]:
     out = []
     for n, f in enumerate(found):
+        if category == GRADES and STUDENT_BLOCK.search(f.text):
+            out.append(ReplyFile(n, f if f.name else replace(f, name="grades.txt"),
+                                 grades=f.closed))
+            continue
         if category == RUBRIC and f.is_json and not f.name:
             f = replace(f, name="rubric.json")
         r = read_rubric(f.text) if category == RUBRIC and f.is_json and f.closed else None
@@ -170,12 +178,26 @@ def _chain(conv: cv.Conversation, x: cv.Exchange) -> tuple[str, list[tuple[str, 
     return text, places
 
 
+def whole(conv: cv.Conversation, x: cv.Exchange) -> str:
+    """An answer's words, with those it continues in front."""
+    return _chain(conv, x)[0]
+
+
+def _found(text: str, category: str) -> list[Found]:
+    """The files in a reply. A grade file may have been written without a block."""
+    found = find_files(text)
+    bare = FIRST_BLOCK.search(text) if category == GRADES and STUDENT_BLOCK.search(text) else None
+    if bare is None or any(STUDENT_BLOCK.search(f.text) for f in found):
+        return found
+    return [Found(text[bare.start():].strip(), bare.start(), len(text), "grades.txt")]
+
+
 def files_in(conv: cv.Conversation, x: cv.Exchange) -> list[ReplyFile]:
     """The files in an exchange's answer. If it is the rest of a cut-off answer and
     holds none that can be read by itself, the parts are read as one."""
     if x.answer is None:
         return []
-    own = _read(find_files(x.answer.text), wanted(x))
+    own = _read(_found(x.answer.text, wanted(x)), wanted(x))
     if not x.continues or any(f.is_version for f in own):
         return own
     text, places = _chain(conv, x)

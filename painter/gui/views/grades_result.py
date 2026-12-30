@@ -13,6 +13,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QProgressBar
 
 from painter.gui.views import View
+from painter.gui.finished_chats import FinishedChats
 from painter.services.grade_check import UNCHECKED
 from painter.gui.widgets import (
     Banner, Card, StepBar, button, clear, heading, hbox, label, pill_cell, show_problem,
@@ -46,6 +47,8 @@ class GradesResultView(View):
         self.page.addWidget(self.banner)
         self.records = Banner()             # grading records kept, and the delete offer
         self.page.addWidget(self.records)
+        self.chats = FinishedChats(win)     # conversations about grades that are confirmed
+        self.page.addWidget(self.chats)
         self.again_all = button("↻  Post again", "primary", lambda: self.post_again(None))
         card = Card()
         card.body.addLayout(hbox(label("Verification", "h2"), None, label("Problems first", "muted")))
@@ -110,6 +113,7 @@ class GradesResultView(View):
 
     def _show_pending(self):
         job = self.job
+        self.chats.hide()
         self.result = None
         checking = job.phase == "rechecking"
         self.h1.setText("Checking what Canvas shows" if checking else "Posting…")
@@ -241,6 +245,7 @@ class GradesResultView(View):
             self.log_text.setText(f"Log: {res.log_path}")
             self.open_log.setVisible(True)
         self._show_records()
+        self.chats.show_for(self.job, res)
 
     # ---- grading records (Grade student submissions) ----
     def _show_records(self):

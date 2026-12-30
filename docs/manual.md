@@ -1405,6 +1405,41 @@ Post grades. It works without connecting; the course comes from the file.
      records* removes grading records posted before then, and the rubric
      copies no remaining record uses. Without its record, a session can
      only be rebuilt from the grade file's comments.
+9. **Model assistance**, in the top bar while you grade, puts a conversation with a model
+   beside the screen. It can help with the wording of your notes and answer questions
+   about the grading. **It can't change a code, points or a grade.**
+   - **This student** has a conversation of its own for each student, and one for each
+     group graded together (a group whose members change gets another). It changes as you
+     move between students, and is made when you send its first message. The model gets
+     the rubric and the student's codes, score, comment and note, as they are when you
+     send, and nothing about anyone else. What they submitted is offered under **Model
+     and files**; it goes only if you add it.
+   - **Section** is one conversation for the section. Each message takes along whichever
+     student is open; **Everyone done so far** is offered there too. **Share across all
+     sections** uses one for the whole assignment, and is remembered for it.
+   - These conversations are marked **Contains student information** from the start, so
+     only models approved for PII can be used. If you turn that off in the Section
+     conversation, adding another student's grading turns it on again.
+   - **Grading note**, beside the message box, asks for a wording. The answer appears
+     under your note, beside your own words: **Use this wording**, **Edit it**, or **Keep
+     mine**. Used, it is as if you had typed it: Ctrl+Z in the note or **Put mine back**
+     undoes it, and exporting, posting and rebuilding work as always. For a group it goes
+     into the group comment, or into one member's note while "Only…" is chosen. Choose
+     **General** to ask a question.
+   - **Grade file**, in Section, asks for everyone's comments at once. Add **Everyone done
+     so far** first. The notes it words differently are then shown student by student:
+     deciding on one goes on to the next, and **Use all** and **Put all mine back** do
+     them together. A changed code, points or grade is shown and can't be used. The
+     model's own file is never saved over yours.
+   - In a narrower window (1366 pixels, say) the panel takes the place of the student
+     list and the submissions. A drop-down picks the student, **Pop out submissions**
+     puts the files in a window, and the section summary is folded. To make groups,
+     close the panel.
+10. **After posting**, if you talked with a model about these grades, Painter offers to
+   put those conversations on the deletion list in Ask a model. It offers only students
+   whose grades Canvas confirmed. The section's is ticked once everyone in it is
+   confirmed, and one shared across sections is offered after the last section is
+   posted. **Not now** changes nothing, and nothing is deleted until you do it there.
 
 Grading with a rubric replaces the standalone browser grader (the HTML page),
 which is retired: its rubric files open in Painter as they are, its grade
@@ -1620,7 +1655,7 @@ but is no longer sent. **See what will be sent** shows the whole of it. If a fil
 has changed on disk since you added it, **Use the new one** takes it in again.
 
 *Asking for a rubric.* The list beside **Add files…** is the message's **category**:
-General, or Rubric. For a rubric, Painter adds its rubric format document to the
+General, Rubric, or Grade file. For a rubric, Painter adds its rubric format document to the
 files and a short header to the message, both shown by "See what will be sent". "What
 the model gets" then lists what usually helps: the assignment instructions
 (**From Canvas…** reads the points and instructions of an assignment in the open
@@ -1647,6 +1682,17 @@ model works from the last one and messages stay smaller. A rubric cut off by the
 length limit can be read once **Continue** has brought the rest. If you asked under
 General, **Read it as a rubric** on the answer does the same.
 
+*From your course.* **Add from your course…** under "What the model gets" adds one of its
+grade files, its class list (the whole course or a section), or submissions you have
+downloaded: pick the assignment, then tick the students' files. Each turns on
+**Contains student information**.
+
+*A grade file in the answer.* Under the category Grade file, a grade file the model
+returns gets a card. **Compare with your notes** opens the grading it is about in Grade
+student submissions and shows, student by student, the notes it words differently.
+Nothing goes in until you say so, and codes, points and grades stay yours. A copy you
+save and post yourself has no grading record, so its grading can't be rebuilt.
+
 *Student information.* While **Contains student information** is on, the
 conversation can only go to models you marked as approved for PII; the others can't
 be chosen. It covers the whole conversation. Painter turns it on, and says why, when
@@ -1672,7 +1718,9 @@ new one. The list then has a heading for each group, with the tokens its convers
 have sent and received; click a heading to fold it. If the instructions came from an
 assignment, Painter offers that assignment's group, or a new one named after it. A
 conversation is in one group or none. Right-click a heading to rename the group or
-ungroup its conversations; that never deletes any.
+ungroup its conversations; that never deletes any. Conversations from grading go in
+their assignment's group by themselves, those about students folded together under
+**Students**.
 
 An answer can be copied or saved to a file. Nothing in it is run, and its links and
 pictures are never fetched.

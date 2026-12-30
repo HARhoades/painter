@@ -34,6 +34,15 @@ def write_csv(path: Path, columns: Sequence[str], rows: Iterable) -> Path:
     return Path(path)
 
 
+def csv_text(columns: Sequence[str], rows: Iterable[dict]) -> str:
+    """The same as text, to be shown or sent rather than saved: no BOM, plain line ends."""
+    out = io.StringIO()
+    w = csv.DictWriter(out, fieldnames=list(columns), restval="", lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    return out.getvalue()
+
+
 def preview_rows(text: str, tab_separated: bool, limit: int) -> tuple[list[list[str]], bool]:
     """Up to limit rows after the header from CSV text (the delimiter guessed
     unless tab_separated), and whether there were more."""

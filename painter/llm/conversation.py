@@ -8,6 +8,7 @@ message's, and why the context grows with each turn.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 import uuid
@@ -106,6 +107,7 @@ class Exchange:
     header: str = ""                   # what Painter put above the text, as sent
     read_as: str = ""                  # a category given to the answer afterwards
     continues: bool = False            # it asked for the rest of the answer before it
+    subject: str = ""                  # who was open in the Grade screen when it was asked
 
     @property
     def sent_text(self) -> str:
@@ -155,6 +157,7 @@ class Conversation:
     about: str = ""                    # what it was started beside: "rubric:<its id>"
     place: dict = field(default_factory=dict)   # the assignment its instructions are from
     group: dict = field(default_factory=dict)   # {} or {"name", and its assignment's place}
+    whose: dict = field(default_factory=dict)   # whose grading it is about (ai_grading)
     replaced: list[Exchange] = field(default_factory=list)    # only in earlier versions
     versions: list[Version] = field(default_factory=list)     # the earlier ones, oldest first
     extra: dict = field(default_factory=dict)
@@ -332,7 +335,7 @@ def fresh(conv: Conversation, text: str = "") -> Conversation:
     return start(student_info=conv.student_info, student_why=conv.student_why,
                  connection=conv.connection, model=conv.model, draft=text,
                  category=conv.category, newest_only=conv.newest_only, about=conv.about,
-                 place=dict(conv.place), group=dict(conv.group),
+                 place=dict(conv.place), group=dict(conv.group), whose=deepcopy(conv.whose),
                  waiting=[f.copy() for f in conv.files if f.included])
 
 

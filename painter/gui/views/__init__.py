@@ -29,6 +29,9 @@ class View(QWidget):
         or None if it doesn't here."""
         return None
 
+    def beside(self, on: bool) -> None:
+        """Model assistance opened beside this screen, or closed."""
+
     def unsaved_ok(self, closing: bool = False) -> bool:
         """Called before the window shows another screen: False stays here
         (the view has asked about, and kept, changes not saved yet)."""

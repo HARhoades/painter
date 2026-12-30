@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QInputDialog, QMenu, QWidget
 from painter.gui.widgets import button, hbox, plain
 from painter.services import ai_prompts as groups
 
-PINNED, REST = "Pinned", "Not in a group"
+PINNED, REST, STUDENTS = "Pinned", "Not in a group", "Students"
 LONGEST = 80
 SHOWN = 26                             # letters of a name on the line under the title
 
@@ -36,6 +36,19 @@ class Heading:
     group: str = ""
     sent: int = 0
     received: int = 0
+    under: str = ""                    # the group it is a part of; starts folded
+
+    @property
+    def key(self) -> str:
+        return f"{self.under}\n{STUDENTS}" if self.under else self.text
+
+
+def _students_last(name: str, rows: list) -> list:
+    """A group's conversations; those about one student or group under a line of their
+    own, because grading makes many."""
+    some = [s for s in rows if s.whose.get("students")]
+    return [s for s in rows if s not in some] + (
+        [Heading(f"{STUDENTS} ({len(some)})", under=name), *some] if some else [])
 
 
 def arranged(rows) -> list:
@@ -47,7 +60,8 @@ def arranged(rows) -> list:
     parts = [(Heading(PINNED), [s for s in rows if s.pinned])]
     for name in there:
         parts.append((Heading(name, name, *groups.totals(rows, name)),
-                      [s for s in rows if s.group.get("name") == name and not s.pinned]))
+                      _students_last(name, [s for s in rows if s.group.get("name") == name
+                                            and not s.pinned])))
     parts.append((Heading(REST), [s for s in rows if not s.group and not s.pinned]))
     return [x for head, some in parts if some or head.group for x in (head, *some)]
 

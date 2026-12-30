@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 
 from PySide6.QtCore import QTimer, Qt, Signal
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QCursor, QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QMessageBox, QScrollArea, QVBoxLayout, QWidget,
 )
@@ -21,6 +21,7 @@ from painter.errors import PainterError
 from painter.gui.chat_exchange import ExchangeCard
 from painter.gui.chat_inputs import AssignmentPicker, RubricPicker
 from painter.gui.chat_prompts import SavePrompt, VersionsDialog, prompt_menu
+from painter.gui.chat_sources import course_menu
 from painter.gui.chat_text import MessageBox, ReplyText
 from painter.gui.problems import describe
 from painter.gui.widgets import Banner, FlowLayout, button, clear, hbox, label, show_now
@@ -33,6 +34,7 @@ from painter.services import ai_prompts as prompts
 from painter.services import ai_sources as src
 from painter.services import model_connections as mc
 from painter.services.ai_categories import INSTRUCTIONS
+from painter.services.ai_grading import session_for
 from painter.services.ai_prompts import to_fill
 from painter.services.ai_replies import READY, fix_message
 from painter.services.rubric_authoring import add_draft, course_prefix, find_rubric
@@ -40,6 +42,7 @@ from painter.storage import promptlib
 from painter.storage.atomic import atomic_write
 
 CONTINUE = "Continue exactly where you stopped."
+ASKED_HERE = (cats.GENERAL, cats.RUBRIC, cats.GRADES)
 ANYTHING = "Ask anything. Files you add go with every message until you untick them."
 STARTS = 4                             # prompts offered in an empty conversation
 FILES = ("Files a model can read (*.txt *.md *.csv *.tsv *.json *.docx *.xlsx *.pptx *.pdf "
@@ -173,8 +176,6 @@ class ChatPane(QWidget):
         self.category.setAccessibleName("Category of the message")
         self.category.setToolTip("What the message asks for. For a rubric, Painter sends its "
                                  "format along, and can read the answer.")
-        for c in cats.CATEGORIES.values():
-            self.category.addItem(c.title, c.name)
         self.category.activated.connect(
             lambda i: self.set_category(self.category.itemData(i)))
         why = hbox(self.why, self.prompts_btn)
@@ -264,15 +265,31 @@ class ChatPane(QWidget):
 
     def _show_category(self) -> None:
         c = cats.category(self.conv.category)
+        names = self.assist.categories if self.assist else ASKED_HERE
+        self.category.clear()
+        for name in dict.fromkeys((*names, c.name)):
+            self.category.addItem(cats.category(name).title, name)
         self.category.setCurrentIndex(self.category.findData(c.name))
-        self.box.setPlaceholderText(self.assist.hint if self.assist else c.hint)
+        self.box.setPlaceholderText(self.assist.hint if self.assist and c.name not in (
+            cats.NOTE, cats.GRADES) else c.hint)
+        self.add_btn.setText("Files…" if self.assist else "Add files…")
         self.empty.setText(self.assist.about_it if self.assist else ANYTHING)
 
     def catch_up(self) -> None:
         """What is open in the screen beside it goes as it is now."""
-        a = self.assist
-        if a is not None and a.about == self.conv.about and \
-                chat.offer(self.conv, a.name, a.text()):
+        a, c = self.assist, self.conv
+        if a is None or a.about != c.about:
+            return
+        moved = [chat.offer(c, i.name, i.text, i.role, i.student_info) for i in a.items(c)]
+        seen = c.whose.setdefault("seen", []) if a.subject else []
+        if a.subject and a.subject not in seen:
+            # Somebody else's work goes along now, whatever was said about the others'
+            again = bool(seen) and not c.student_info
+            seen.append(a.subject)
+            if again and a.student_info:
+                chat.mark(c, "On again because another student's grading was added.")
+                self._marked()
+        if any(moved):
             self.changed.emit()
 
     # ---- student information ----
@@ -339,6 +356,22 @@ class ChatPane(QWidget):
         self.keep()
         self.changed.emit()
 
+    def from_course(self) -> None:
+        """A grade file, the class list or submissions of the open course."""
+        self.menu = course_menu(self)
+        self.menu.popup(QCursor.pos())
+
+    def add_text(self, name: str, text: str, why: str, role: str = "") -> None:
+        """Something Painter wrote out itself. why: what makes it student information."""
+        marked = self.conv.student_info
+        f = cv.Attachment(cv.new_id(), name, m.FILE_TEXT, text, role=role,
+                          student_info=bool(why))
+        chat.add_file(self.conv, f, why)
+        if self.conv.student_info and not marked:
+            self._marked()
+        self.keep()
+        self.changed.emit()
+
     def pick_rubric(self) -> None:
         """An older rubric, from the rubric folder."""
         self.dialog = d = RubricPicker(self, self.session.settings.rubric_library)
@@ -350,8 +383,10 @@ class ChatPane(QWidget):
         self.keep()
         self.changed.emit()
 
-    def add_paths(self, paths, role: str = "") -> None:
-        """Read files into the conversation; those that can't be used are named."""
+    def add_paths(self, paths, role: str = "", because: str = "", names=None) -> None:
+        """Read files into the conversation; those that can't be used are named.
+        because: why they hold student information, where that's known already; names:
+        path -> what to call it, where its own name wouldn't say whose it is."""
         bad, marked = [], self.conv.student_info
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
@@ -361,6 +396,9 @@ class ChatPane(QWidget):
                 except (PainterError, OSError) as exc:
                     bad.append(str(exc))
                     continue
+                if because:
+                    f.student_info, why = True, because
+                f.name = (names or {}).get(path, f.name)
                 before = [x for x in self.conv.files if x.source == f.source and x.included]
                 same = next((x for x in before if x.stamp == f.stamp), None)
                 if same is not None:
@@ -633,6 +671,17 @@ class ChatPane(QWidget):
         """The message is on disk before it is sent; if it can't be, it isn't sent."""
         c = self.conv
         before = (c.waiting, c.title, c.used, c.draft)
+        a = self.assist
+        if new and a is not None:
+            x.subject = a.subject
+            if not c.exchanges:                    # it begins: it gets a name and a group
+                c.title = c.title or a.title
+                if a.whose and not c.group:
+                    c.group = prompts.suggested(a.place, {}, prompts.groups(
+                        self.session.chats.list()))
+            sections = c.whose.get("sections")
+            if sections is not None:
+                sections += [i for i in a.whose.get("sections", []) if i not in sections]
         if new:
             x.id = cv.new_id()
             c.exchanges.append(x)
@@ -809,6 +858,9 @@ class ChatPane(QWidget):
         if self.assist is not None:
             self.assist.show(self.conv, x, f)
             return
+        if f.grades:
+            self._compare(f.found.text)
+            return
         path = find_rubric(self.session.settings.rubric_library,
                            self.conv.about.partition(":")[2])
         if path is None:
@@ -817,6 +869,17 @@ class ChatPane(QWidget):
             return
         self.leave.emit("rubric_editor", {"path": path, "back": ("ask_model", {}),
                                           "beside": (self.conv.id, x.id, f.key)})
+
+    def _compare(self, text: str) -> None:
+        """A grade file in an answer, against the grading it is about: in the Grade
+        screen, which opens it as Grade setup does."""
+        pair = session_for(text, self.session.grades_root)
+        if pair is None:
+            self.banner.set("attention", "Painter can't tell which grading this is about",
+                            "It compares a grade file with grading you've begun in Grade "
+                            "student submissions, for the same assignment and section.")
+            return
+        self.leave.emit("grade_setup", {"pick": pair, "start": True, "compare": text})
 
     def grade_with(self, x: cv.Exchange, f) -> None:
         path = self.keep_rubric(x, f) if f.rubric.state == READY else None

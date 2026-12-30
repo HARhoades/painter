@@ -84,6 +84,7 @@ class GradeSetupView(View):
         self.grade_file: Path | None = None
         self.rubric_file: Path | None = None
         self.ask, self.tell = ask, tell            # replaced in tests
+        self.compare = ""
         self._save_first = False                   # the session opened differs from its file
 
     # ---- the last pair ----
@@ -308,7 +309,8 @@ class GradeSetupView(View):
         if "rubric_library" in changed:
             self.scan_rubrics()
 
-    def enter(self, pick=None, start=False, **kw):
+    def enter(self, pick=None, start=False, compare="", **kw):
+        self.compare = compare                    # an answer to look at once it opens
         self.banner.set("info")
         self.scan_files()
         self.scan_rubrics()
@@ -363,7 +365,8 @@ class GradeSetupView(View):
         self.session.settings.last_grading = {"grade_file": str(self.grade_file),
                                               "rubric": str(self.rubric_file)}
         self.session.save()
-        self.win.go("grade_session", session=s, report=report)
+        compare, self.compare = self.compare, ""
+        self.win.go("grade_session", session=s, report=report, compare=compare)
         if self._save_first or report is not None:
             self.win.views["grade_session"].save_now()       # says so if it can't
 

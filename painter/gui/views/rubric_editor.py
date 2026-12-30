@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from painter.errors import InvalidInput, LibraryUnavailable, RubricFileError
-from painter.gui.assist import Assist
+from painter.gui.assist import Assist, Item
 from painter.gui.quiz_picker import History
 from painter.gui.rubric_forms import CategoryForm, CodeForm, RubricForm, SubForm
 from painter.gui.grade_panes import scroller
@@ -559,8 +559,8 @@ class RubricEditorView(View):
             return None
         return Assist(
             pane="rubrics", about=f"rubric:{self.original_id}", category="rubric",
-            student_info=False, name="This rubric, as it stands.json",
-            text=lambda: as_given(self.doc),
+            student_info=False,
+            items=lambda _: [Item("This rubric, as it stands.json", as_given(self.doc))],
             hint="Ask about this rubric, or for a change to it. Enter sends it, Shift+Enter "
                  "starts a new line.",
             about_it="Ask about this rubric, or for a change to it. What the model suggests is "

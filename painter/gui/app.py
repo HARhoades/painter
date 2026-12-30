@@ -368,6 +368,8 @@ class MainWindow(QMainWindow):
         on = a is not None and self.assist_open
         self.assist_btn.setVisible(a is not None)
         self.assist_btn.setChecked(on)
+        if self.current is not None:
+            self.current.beside(on)
         if on:
             self.panel.use(a)
         elif not self.panel.isHidden():

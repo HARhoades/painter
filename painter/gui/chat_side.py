@@ -105,6 +105,9 @@ class ChatSide(QWidget):
         self.gets.body.addLayout(self.files)
         self.no_files = label("Your messages. No files yet.", "muted", wrap=True)
         self.gets.body.addWidget(self.no_files)
+        self.course_btn = button("Add from your course…", "link", self.pane.from_course,
+                                 "A grade file, the class list, or submissions you downloaded")
+        self.gets.body.addLayout(hbox(self.course_btn, None))
         self.see_btn = button("See what will be sent", "link", self.see)
         self.gets.body.addLayout(hbox(self.see_btn, None))
         lay.addWidget(self.gets)
@@ -196,12 +199,18 @@ class ChatSide(QWidget):
         found = replies.versions(conv)
         newest = len({x.id for x, _ in found})
         replaced = replies.trim(conv).skip
-        open_ones = [f.id for f in conv.files if f.role == cats.OPEN]
+        latest = {f.role: f.id for f in conv.files if f.auto}
+        stale = {f.id for f in conv.files if f.auto and latest[f.role] != f.id}
         rows = [self._file(f, f.id in waiting, model[1] if model else None, f.id in replaced)
-                for f in conv.files if f.id not in open_ones[:-1]]     # its newest state
+                for f in conv.files if f.id not in stale]
         rows += [self._newest(newest)] if newest else []
+        more = self.pane.assist.more if self.pane.assist else []
+        offered = {x.role for x in more}
         rows += [self._missing(i) for i in cats.missing(conv)
-                 if not (i.optional and newest)]
+                 if not (i.optional and newest) and i.role not in offered]
+        there = {f.role for f in conv.files}
+        rows += [self._more(x) for x in more if x.again or x.role not in there]
+        self.course_btn.setVisible(self.pane.assist is None)
         for w in rows:
             self.files.addWidget(w)
             show_now(w)
@@ -215,7 +224,8 @@ class ChatSide(QWidget):
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(1)
-        tick = QCheckBox("Newest rubric only")
+        grades = replies.versions(self.pane.conv)[-1][1].grades
+        tick = QCheckBox(f"Newest {'grade file' if grades else 'rubric'} only")
         tick.setToolTip("Ticked: earlier versions the model wrote aren't sent again. They stay "
                         "in the conversation.")
         tick.setChecked(only)
@@ -224,6 +234,18 @@ class ChatSide(QWidget):
         lay.addWidget(label("One version so far" if n == 1 else
                             f"Version {n}; earlier ones are left out" if only else
                             f"All {n} versions are sent", "muted", wrap=True))
+        return w
+
+    @staticmethod
+    def _more(x) -> QWidget:
+        """Something the screen beside the conversation can add, if you want it."""
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(1)
+        lay.addWidget(label(f"○ {x.title}", wrap=True))
+        lay.addLayout(hbox(button(x.link, "link", lambda: x.add()), None,
+                           margins=(16, 0, 0, 0)))
         return w
 
     def _missing(self, i) -> QWidget:
@@ -237,6 +259,10 @@ class ChatSide(QWidget):
         if i.role == cats.FORMAT:
             links = [button("Add it", "link", pane.add_format)]
         else:
+            if i.role == cats.GRADED:
+                lay.addLayout(hbox(button("From your course…", "link", pane.from_course), None,
+                                   margins=(16, 0, 0, 0)))
+                return w
             here = pane.session.canvas is not None and pane.session.course is not None
             links = [button("From Canvas…", "link", pane.pick_assignment,
                             "" if here else "Connect to Canvas and choose a course first")
@@ -259,7 +285,7 @@ class ChatSide(QWidget):
         tick.setEnabled(bool(f.text or f.data))
         tick.toggled.connect(lambda on: self.pane.tick(f, on))
         take = button("✕", "icon", lambda: self.pane.drop_file(f), "Remove this file") \
-            if new and f.role != cats.OPEN else None
+            if new and not (f.auto and f.role != cats.FORMAT) else None
         lay.addLayout(hbox(tick, None, take) if take else hbox(tick, None))
         notes = [f"about {f.tokens:,} tokens"]
         if not (f.text or f.data):

@@ -123,24 +123,25 @@ def fresh(conv: Conversation, text: str = "") -> Conversation:
     return new
 
 
-def offer(conv: Conversation, name: str, text: str) -> bool:
+def offer(conv: Conversation, name: str, text: str, role: str = OPEN,
+          student_info: bool = False) -> bool:
     """What is open in the screen beside the conversation, as it is now. Only its newest
     state goes with a message; each earlier one stays with the message it went with. The
     user's tick stays. True if anything changed."""
-    sent = [f for x in conv.exchanges for f in x.files if f.role == OPEN]
-    waiting = [f for f in conv.waiting if f.role == OPEN]
+    sent = [f for x in conv.exchanges for f in x.files if f.role == role and f.auto]
+    waiting = [f for f in conv.waiting if f.role == role and f.auto]
     newest = (sent + waiting)[-1] if sent or waiting else None
     if newest is not None and newest.text == text:
         return False
     ticked = newest is None or newest.included
-    conv.waiting = [f for f in conv.waiting if f.role != OPEN]
+    conv.waiting = [f for f in conv.waiting if f not in waiting]
     if sent and sent[-1].text == text:             # changed and changed back
         sent[-1].included = ticked
         return True
     for f in sent:
         f.included = False
-    conv.waiting.insert(0, cv.Attachment(cv.new_id(), name, m.FILE_TEXT, text, role=OPEN,
-                                         included=ticked, auto=True))
+    conv.waiting.insert(0, cv.Attachment(cv.new_id(), name, m.FILE_TEXT, text, role=role,
+                                         included=ticked, auto=True, student_info=student_info))
     return True
 
 

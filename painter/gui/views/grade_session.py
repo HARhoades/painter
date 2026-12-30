@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from painter.gui.grade_summary import StripFigures, SummaryStrip
+from painter.gui.views.grade_assist import AssistMixin
 from painter.gui.views.grade_grouping import GroupingMixin
 from painter.gui.views.grade_late import LateCard, LateMixin, LateQuestion
 from painter.gui.views.grade_notes import NotesMixin
@@ -55,7 +56,7 @@ GRID_BOTTOM_MIN = 400          # grid: the row of submissions and score
 TOP_MIN = {"columns": COLUMNS_MIN_HEIGHT, "stacked": STACKED_TOP_MIN, "grid": GRID_TOP_MIN}
 
 
-class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
+class GradeSessionView(AssistMixin, SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
     name = "grade_session"
     section = "grading"
     title = "Grade student submissions"
@@ -87,7 +88,8 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         split = QSplitter(Qt.Horizontal)
         split.setObjectName("gradepanes")
         split.setHandleWidth(SPLITTER_HANDLE)
-        split.addWidget(self._students_pane())
+        self.students_w = self._students_pane()
+        split.addWidget(self.students_w)
         self.files = SubmissionsPane()
         self.files.folder_chosen.connect(self._folder_chosen)
         self.files.popout_requested.connect(self.toggle_popout)
@@ -125,6 +127,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.cats: dict[str, CategoryBox] = {}
         self.ask, self.tell = ask, tell                       # replaced in tests
         self._saving_setup()
+        self._assist_setup()
         self.timekeeper: TimeKeeper | None = None
         self.clock = time.monotonic                           # replaced in tests
         self._keys()
@@ -176,6 +179,9 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
     def toggle_files(self) -> None:
         if self.files_window is not None:
             self.dock_files()
+            return
+        if self._files_make_way():                 # no room beside the panel: a window
+            self.toggle_popout()
             return
         st = self.session.settings
         st.grade_files_open = not st.grade_files_open
@@ -234,8 +240,12 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
 
     def _show_files_pane(self) -> None:
         opened = self.session.settings.grade_files_open
-        self.files.setVisible(opened)
-        self.files_btn.setText("Hide submissions" if opened else "Show submissions")
+        if self.files_window is not None:
+            return
+        away = self._files_make_way()
+        self.files.setVisible(opened and not away)
+        self.files_btn.setText("Pop out submissions" if away else
+                               "Hide submissions" if opened else "Show submissions")
 
     def _folder_chosen(self, folder: str, course_folder: bool) -> None:
         """A course folder serves every assignment of the course; any other folder
@@ -257,8 +267,12 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         return self.strip
 
     def toggle_summary(self) -> None:
-        self.session.settings.grade_summary_open = not self.session.settings.grade_summary_open
-        self.session.save()
+        if self.compact:                           # beside the panel: just for now
+            self.summary_here = not self.summary_here
+        else:
+            self.session.settings.grade_summary_open = not \
+                self.session.settings.grade_summary_open
+            self.session.save()
         self.refresh_summary()
 
     def summary_figures(self) -> StripFigures:
@@ -272,6 +286,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
     def refresh_summary(self) -> None:
         if self.s is not None:
             self.strip.update_figures(self.summary_figures(),
+                                      self.summary_here if self.compact else
                                       self.session.settings.grade_summary_open)
 
     # ---- panes ----
@@ -346,7 +361,8 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.own_note = QPlainTextEdit()
         self.own_note.setMaximumHeight(70)
         self.own_note.textChanged.connect(self._note_changed)
-        for x in (self.note_label, self.note, self.own_label, self.own_note):
+        for x in (self.note_label, self.note, self.own_label, self.own_note,
+                  self._wording_box()):
             lay.addWidget(x)
         self.done_btn = button("Mark done and go to next", "primary", self.done_next)
         self.undone_btn = button("Not done", "secondary", self.not_done)
@@ -385,7 +401,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         super().keyPressEvent(ev)
 
     # ---- entering and leaving ----
-    def enter(self, session=None, report=None, **kw):
+    def enter(self, session=None, report=None, compare="", **kw):
         if session is not None:
             self.load(session)
             self.banner.clear_actions()
@@ -395,6 +411,8 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
                 self.offer_regroup(report.likely_groups)
             else:
                 self.banner.set("info")
+            if compare:                              # a grade file from Ask a model
+                self.compare(compare)
         if self.s is not None:
             if self.layout_now != self.session.settings.grade_layout:
                 self.arrange()                       # changed in Settings meanwhile
@@ -403,6 +421,8 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
 
     def load(self, s) -> None:
         self.s = s
+        self._forget_wording()
+        self._show_review()
         self._let_go()
         self.last_saved = None
         self.picking, self.likely_groups = False, []
@@ -521,6 +541,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.refresh_student()
         self.refresh_list_row(self.key)
         self.save_timer.start()
+        self.assist_changed.emit()
 
     def _note_changed(self) -> None:
         if self.s is None or self.key is None or getattr(self, "_loading", False):
@@ -618,7 +639,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
 
     def _set_item(self, item: QListWidgetItem, key: str) -> None:
         score, status = self.status_of(key)
-        late = self.late_list_text(key)
+        late = " · ".join(x for x in (self.late_list_text(key), self.wording_text(key)) if x)
         item.setText(f"{self.s.name_of(key)}    {score}\n{status}" + (f" · {late}" if late else ""))
 
     def refresh_list_row(self, key: str | None) -> None:
@@ -634,6 +655,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.progress_text.setText(f"{done} of {n} done")
         self.progress.setMaximum(max(n, 1))
         self.progress.setValue(done)
+        self._show_who()
         self.refresh_summary()
 
     def show_student(self) -> None:
@@ -664,6 +686,10 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.own_note.setPlainText(st.own_note)
         self._loading = False
         self.refresh_student()
+        if self.who_box.count() == len(self.s.keys):
+            self.who_box.setCurrentIndex(self.s.keys.index(self.key))
+        self._show_wording()
+        self.assist_changed.emit()
 
     def refresh_student(self) -> None:
         res = result_for(self.s, self.key)

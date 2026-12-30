@@ -109,12 +109,12 @@ def rules_from(data) -> list[OpenRule]:
     return [r for r in rules if r is not None]
 
 
-def _openable(nodes: list["Node"], depth: int = 0):
+def openable(nodes: list["Node"], depth: int = 0):
     """(node, depth) for every file the pane can open: not folders, not an archive
     that wasn't unpacked (its members are listed under it)."""
     for n in nodes:
         if n.is_dir or (n.kind == "zip" and n.member is None):
-            yield from _openable(n.children, depth + 1)
+            yield from openable(n.children, depth + 1)
         else:
             yield n, depth
 
@@ -124,7 +124,7 @@ def pick_first(nodes: list["Node"],
     """The file to open first and the rule that chose it, or (None, None) when no rule
     matches. Rules are tried in order; among the files one rule matches, the one
     nearest the student's folder, then the largest, then by name."""
-    files = list(_openable(nodes))
+    files = list(openable(nodes))
     for rule in rules:
         hits = [(n, d) for n, d in files if rule.matches(n.name)]
         if hits:

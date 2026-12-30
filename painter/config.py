@@ -160,6 +160,8 @@ class Settings:
     canvas_requests: int = DEFAULT_REQUESTS         # requests to Canvas at once, all tasks
     quiz_library: str = ""                          # the folder the user chose for drafts
     rubric_library: str = ""                        # the folder the user chose for rubrics
+    shared_chats: list = field(default_factory=list)  # assignments ("course:assignment") whose
+                                                      #   sections share one model conversation
     prompt_folder: str = ""                         # the folder the user chose for prompts
     rubric_choices: dict = field(default_factory=dict)  # assignment id -> rubric file last used
     last_grading: dict = field(default_factory=dict)    # {"grade_file", "rubric"} graded last
@@ -231,6 +233,8 @@ def _checked(data: dict) -> Settings:
         s.quiz_library = ""
     if not isinstance(s.rubric_library, str):
         s.rubric_library = ""
+    if not isinstance(s.shared_chats, list):
+        s.shared_chats = []
     if not isinstance(s.prompt_folder, str):
         s.prompt_folder = ""
     if not isinstance(s.rubric_choices, dict):

@@ -46,6 +46,7 @@ class Summary:
     group: dict = field(default_factory=dict)
     sent: int = 0                      # tokens, every version and try
     received: int = 0
+    whose: dict = field(default_factory=dict)
 
 
 # ---- to and from JSON ------------------------------------------------------------------
@@ -53,10 +54,11 @@ _FILE_KEYS = ("id", "name", "kind", "media_type", "student_info", "included", "s
               "stamp", "role", "auto")
 _ANSWER_KEYS = tuple(f.name for f in fields(Answer) if f.name != "usage")
 _USAGE_KEYS = tuple(f.name for f in fields(Usage))
-_ASKED_KEYS = ("id", "at", "text", "included", "category", "header", "read_as", "continues")
+_ASKED_KEYS = ("id", "at", "text", "included", "category", "header", "read_as", "continues",
+               "subject")
 _CONV_KEYS = ("id", "title", "created", "used", "student_info", "student_why", "connection",
               "model", "pinned", "draft", "category", "newest_only", "to_delete",
-              "about", "place", "group")
+              "about", "place", "group", "whose")
 
 
 def _pick(obj, keys) -> dict:
@@ -136,6 +138,7 @@ def _tokens(d: dict) -> tuple[int, int]:
 class ChatStore:
     def __init__(self, root: Path):
         self.root = Path(root)
+        self._seen: dict[str, tuple[tuple, Summary]] = {}   # what list() read, while unchanged
 
     def _folder(self, chat_id: str) -> Path:
         """The conversation's own folder: a plain folder directly inside root. Nothing
@@ -213,12 +216,24 @@ class ChatStore:
             if not _ID.match(folder.name) or not folder.is_dir():
                 continue
             try:
+                st = (folder / FILE).stat()
+                stamp = (st.st_mtime_ns, st.st_size)
+            except OSError:
+                stamp = None
+            known = self._seen.get(folder.name)
+            if stamp is not None and known is not None and known[0] == stamp:
+                out.append(known[1])
+                continue
+            try:
                 d = self._read(folder.name)
+                whose = d.get("whose")
                 out.append(Summary(folder.name, str(d.get("title") or "New conversation"),
                                    str(d.get("used") or ""), d.get("student_info") is True,
                                    d.get("pinned") is True, str(d.get("to_delete") or ""),
                                    about=str(d.get("about") or ""), group=group_of(d),
+                                   whose=whose if isinstance(whose, dict) else {},
                                    **dict(zip(("sent", "received"), _tokens(d)))))
+                self._seen[folder.name] = (stamp, out[-1])
             except ChatError as exc:
                 out.append(Summary(folder.name, "Can't be read", problem=str(exc),
                                    to_delete=self._noted(folder)))
