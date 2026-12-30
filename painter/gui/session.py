@@ -10,7 +10,7 @@ from PySide6.QtCore import QObject, Signal
 from painter import credentials as default_store
 from painter.canvas.client import Canvas, check_base_url
 from painter.config import (
-    Settings, cache_root, default_grades_root, load_settings, save_settings,
+    Settings, app_data_dir, cache_root, default_grades_root, load_settings, save_settings,
 )
 from painter.services.courses import CourseInfo, identify, list_courses
 from painter.storage.cache import CacheStore, Entry
@@ -40,6 +40,9 @@ class Session(QObject):
         # Where Make grade files saves and Post grades looks (gitignored grade-files/).
         self.grades_root = Path(grades_dir or (Path(settings_path).parent / "grade-files"
                                                if settings_path else default_grades_root()))
+        # Grading that couldn't be saved where it belongs (views/grade_saving.py).
+        self.recovery_dir = (Path(settings_path).parent if settings_path
+                             else app_data_dir()) / "recovery"
         self.user_id: int | None = None
         self.courses_at: datetime | None = None
         self.settings: Settings = load_settings(settings_path)

@@ -20,7 +20,9 @@ from painter.gui.widgets import (
 )
 from painter.services.grade_files import GradeFileError, find_grade_files, parse_grade_file
 from painter.services.grading_rebuild import rebuild_session
-from painter.services.grading_session import SessionRequest, open_session, save_session, use_new_rubric
+from painter.services.grading_session import (
+    SessionRequest, newer_safety_copy, open_session, set_safety_copy_aside, use_new_rubric,
+)
 from painter.services.rubric_authoring import close_gaps, same_id_conflicts
 from painter.services.rubric_usage import grades_roots, scan_usage
 from painter.storage.rubricfile import read_rubric_file
@@ -79,6 +81,7 @@ class GradeSetupView(View):
         self.grade_file: Path | None = None
         self.rubric_file: Path | None = None
         self.ask, self.tell = ask, tell            # replaced in tests
+        self._save_first = False                   # the session opened differs from its file
 
     # ---- the last pair ----
     def _resume_card(self) -> Card:
@@ -312,7 +315,7 @@ class GradeSetupView(View):
         if not self._rubric_ok():
             return
         try:
-            opened = open_session(self.request())
+            opened = self._open()
         except InvalidInput as exc:
             show_problem(self.banner, exc)
             return
@@ -326,7 +329,6 @@ class GradeSetupView(View):
                 "comment doesn't match the rubric exactly is left not started.",
                 "Rebuild", "Start blank"):
             report = rebuild_session(s)
-            save_session(s)
             self.tell(self, "Rebuilt", rebuild_text(s, report))
         if opened.missing:
             self.tell(self, "Students not in the file",
@@ -339,6 +341,27 @@ class GradeSetupView(View):
                                               "rubric": str(self.rubric_file)}
         self.session.save()
         self.win.go("grade_session", session=s, report=report)
+        if self._save_first or report is not None:
+            self.win.views["grade_session"].save_now()       # says so if it can't
+
+    def _open(self):
+        """The session to grade in: a safety copy from when it couldn't be saved,
+        if there's a newer one and the user wants it."""
+        self._save_first = False
+        opened = open_session(self.request())
+        folder = self.session.recovery_dir
+        copy = newer_safety_copy(opened.session, folder)
+        if copy is None:
+            return opened
+        when = str(copy.get("updated") or "").replace("T", " ")[:16]
+        if not self.ask(self, "Newer grading was kept",
+                        f"Painter couldn't save this grading last time, so it kept a copy "
+                        f"from {when}. Carry on from that copy, or from what was saved "
+                        "before it?", "Use the newer copy", "Use the saved one"):
+            set_safety_copy_aside(opened.session, folder)
+            return opened
+        self._save_first = True
+        return open_session(self.request(), copy)
 
     def _rubric_ok(self) -> bool:
         """Before the first Start with a rubric: offer to close gaps in its code
@@ -390,6 +413,6 @@ class GradeSetupView(View):
                     f"{self.rubric_file.name}. Grade with the file as it is now?{gone}",
                     "Use the new rubric", "Keep the session's copy"):
             dropped = use_new_rubric(opened.session, change)
-            save_session(opened.session)
+            self._save_first = True
             if dropped:
                 self.tell(self, "Codes dropped", "\n".join(dropped))

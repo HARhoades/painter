@@ -13,6 +13,7 @@ the files mean is services/grading_session.py and friends.
 from __future__ import annotations
 
 from datetime import datetime
+import hashlib
 import json
 from pathlib import Path
 
@@ -85,6 +86,15 @@ def load_rubric_snapshot(root: Path, rubric_hash: str) -> dict | None:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+# ---- safety copies ----------------------------------------------------------------------
+# A session that can't be saved where it belongs (the file is in use, the drive is
+# gone) is kept in the per-user app data folder until a save works again.
+def safety_copy_path(folder: Path, session: Path) -> Path:
+    """One copy per session file; the hash keeps two grades folders apart."""
+    where = hashlib.sha256(str(Path(session).absolute()).lower().encode("utf-8")).hexdigest()
+    return Path(folder) / f"{Path(session).stem}_{where[:10]}.json"
 
 
 def read_records(root: Path, course=None, assignment=None,

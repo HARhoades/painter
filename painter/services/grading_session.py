@@ -20,7 +20,7 @@ import re
 import time
 
 from painter.config import default_grades_root
-from painter.errors import InvalidInput
+from painter.errors import GradingDataError, InvalidInput
 from painter.rubric import (
     ENGINE_VERSION, GROUP_LABEL, SINGLE_LABEL, Result, Rubric, fmt_grade, format_comment,
     load_rubric, rubric_hash, rubric_to_data, score_member,
@@ -160,6 +160,46 @@ def save_session(s: Session) -> Path:
     return store.write_json(s.path, session_to_data(s))
 
 
+# ---- when it can't be saved ---------------------------------------------------------
+def save_safety_copy(s: Session, folder: Path) -> Path:
+    """Keep the session in `folder` (outside the grades folder) until a save works."""
+    data = {**session_to_data(s), "updated": now_text()}
+    return store.write_json(store.safety_copy_path(folder, s.path), data)
+
+
+def save_copy_as(s: Session, path: Path) -> Path:
+    """A copy where the user chose; it opens as a session if put in _sessions."""
+    return store.write_json(Path(path), {**session_to_data(s), "updated": now_text()})
+
+
+def drop_safety_copy(s: Session, folder: Path) -> None:
+    try:
+        store.safety_copy_path(folder, s.path).unlink(missing_ok=True)
+    except OSError:
+        pass                               # an old copy is offered only if it's newer
+
+
+def newer_safety_copy(s: Session, folder: Path) -> dict | None:
+    """The safety copy's data, if it's newer than the session as saved."""
+    path = store.safety_copy_path(folder, s.path)
+    if not path.is_file():
+        return None
+    try:
+        data = store.read_json(path, store.SESSION_SCHEMA)
+    except GradingDataError:
+        return None
+    return data if str(data.get("updated") or "") > (s.updated or "") else None
+
+
+def set_safety_copy_aside(s: Session, folder: Path) -> None:
+    """The user chose the saved session: keep the copy, but don't offer it again."""
+    path = store.safety_copy_path(folder, s.path)
+    try:
+        path.replace(path.with_suffix(".old"))
+    except OSError:
+        pass
+
+
 def delete_session(s: Session) -> None:
     """Forget the work in progress (offered after a clean post: the record stays)."""
     s.path.unlink(missing_ok=True)
@@ -217,21 +257,22 @@ def _course(req: SessionRequest, gf) -> int | None:
     return gf.course_id if gf.course_id is not None else req.course_id
 
 
-def open_session(req: SessionRequest) -> OpenedSession:
+def open_session(req: SessionRequest, copy: dict | None = None) -> OpenedSession:
     """The session for this grade file and rubric: the saved one if there is
-    one, else a new one. Reads only; nothing is written until a change."""
+    one, else a new one. Reads only; nothing is written until a change.
+    copy: open this data (newer_safety_copy) in place of the saved session."""
     gf = _read_grade_file(req.grade_file)
     rubric = _read_rubric(req.rubric_file)
     root = Path(req.root) if req.root else default_grades_root()
     path = store.session_path(root, gf.assignment_id, gf.section_id, rubric.id)
     course = _course(req, gf)
-    if not path.exists():
+    if copy is None and not path.exists():
         s = Session(path, root, Path(req.grade_file), rubric, str(req.rubric_file),
                     rubric_hash(rubric), gf.assignment_id, gf.assignment_title, gf.section_id,
                     gf.section_title, gf.instructor, course, req.course_name, req.host,
                     req.term, entries=gf.students, stamp=Stamp.of(Path(req.grade_file)))
         return OpenedSession(s, False, any(e.grade or e.comments for e in gf.students))
-    s = _saved_session(path, root, Path(req.grade_file), gf)
+    s = _saved_session(path, root, Path(req.grade_file), gf, copy)
     if course is not None and s.course_id not in (None, course):
         raise InvalidInput(f"The saved session for {s.grade_file.name} is for course "
                            f"{s.course_id}, not {course}.")
@@ -245,9 +286,10 @@ def open_session(req: SessionRequest) -> OpenedSession:
     return OpenedSession(s, True, False, change, missing)
 
 
-def _saved_session(path: Path, root: Path, grade_file: Path, gf) -> Session:
+def _saved_session(path: Path, root: Path, grade_file: Path, gf,
+                   data: dict | None = None) -> Session:
     """A saved session, with the grade file as it is now."""
-    data = store.read_json(path, store.SESSION_SCHEMA)
+    data = store.read_json(path, store.SESSION_SCHEMA) if data is None else data
     saved = data.get("rubric") or {}
     check = load_rubric(saved.get("data") or {})
     if not check.ok:

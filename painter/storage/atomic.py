@@ -17,6 +17,10 @@ def atomic_write(path: Path, mode: str = "w", durable: bool = False, **open_kwar
         with atomic_write(dest, "w", newline="", encoding="utf-8-sig") as fh:
             ...
 
+    If the file can't be finished or renamed (it's open in Excel, OneDrive is
+    syncing it, the disk is full), the error is raised, the old file is as it
+    was, and the .part file is removed.
+
     durable=True also flushes the file to the disk before the rename, so when
     the block ends the new content is really written out (grade file edits).
     """
@@ -28,12 +32,20 @@ def atomic_write(path: Path, mode: str = "w", durable: bool = False, **open_kwar
     fh = open(tmp, mode, **open_kwargs)
     try:
         yield fh
-    except BaseException:
+        if durable:
+            fh.flush()
+            os.fsync(fh.fileno())
         fh.close()
-        tmp.unlink(missing_ok=True)
+        tmp.replace(path)
+    except BaseException:
+        _drop(fh, tmp)
         raise
-    if durable:
-        fh.flush()
-        os.fsync(fh.fileno())
-    fh.close()
-    tmp.replace(path)
+
+
+def _drop(fh, tmp: Path) -> None:
+    """Close and remove an unfinished file, without hiding the error it's for."""
+    for step in (fh.close, lambda: tmp.unlink(missing_ok=True)):
+        try:
+            step()
+        except OSError:
+            pass

@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 import time
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
@@ -23,6 +23,7 @@ from painter.gui.grade_summary import StripFigures, SummaryStrip
 from painter.gui.views.grade_grouping import GroupingMixin
 from painter.gui.views.grade_late import LateCard, LateMixin
 from painter.gui.views.grade_notes import NotesMixin
+from painter.gui.views.grade_saving import SavingMixin
 from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
 from painter.gui.views import View
@@ -30,12 +31,12 @@ from painter.gui.views.grade_setup import ask, rebuild_text, tell
 from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label
 from painter.rubric import fmt, fmt_grade, summarize, time_left
 from painter.rubric.model import INSTRUCTOR, PER
-from painter.services.grade_edits import FileChanged
+from painter.services.grade_edits import EditRefused, FileChanged
+from painter.services.grade_files import GradeFileError
 from painter.services.grading_actions import GROUP, INDIVIDUAL, Editor, describe
 from painter.services.submission_files import find_root, rules_from
 from painter.services.grading_session import (
     TimeKeeper, comment_for, export_grades, grading_units, is_done, mark_done, result_for,
-    save_session,
 )
 
 
@@ -52,6 +53,7 @@ def scroller(inner: QWidget) -> QScrollArea:
     return area
 
 
+EXPORT_ERRORS = (FileChanged, EditRefused, GradeFileError, OSError, UnicodeDecodeError)
 PANE_PADDING = 10             # inside each pane, off its edges
 SPLITTER_HANDLE = 14         # the gap between panes, with the divider line in it
 
@@ -75,7 +77,7 @@ GRID_BOTTOM_MIN = 400          # grid: the row of submissions and score
 TOP_MIN = {"columns": COLUMNS_MIN_HEIGHT, "stacked": STACKED_TOP_MIN, "grid": GRID_TOP_MIN}
 
 
-class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
+class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
     name = "grade_session"
     section = "grading"
     title = "Grade with a rubric"
@@ -142,10 +144,7 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
         self.rows: dict[str, CodeRow] = {}
         self.cats: dict[str, CategoryBox] = {}
         self.ask, self.tell = ask, tell                       # replaced in tests
-        self.save_timer = QTimer(self)
-        self.save_timer.setSingleShot(True)
-        self.save_timer.setInterval(400)
-        self.save_timer.timeout.connect(self.save_now)
+        self._saving_setup()
         self.timekeeper: TimeKeeper | None = None
         self.clock = time.monotonic                           # replaced in tests
         self._keys()
@@ -436,6 +435,8 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
 
     def load(self, s) -> None:
         self.s = s
+        self._let_go()
+        self.last_saved = None
         self.picking, self.likely_groups = False, []
         self.list.setSelectionMode(QAbstractItemView.SingleSelection)
         self._show_picking()
@@ -465,10 +466,6 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
         self.timekeeper = TimeKeeper(self.s, self.clock)
         self._focus_time()
 
-    def unsaved_ok(self, closing: bool = False) -> bool:
-        self.stop()
-        return True
-
     def settings_opened(self) -> None:
         """Settings over the Grade screen: the clock stops and the work is saved."""
         if self.timekeeper is not None:
@@ -487,14 +484,14 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
             if self.files.index is not None and self.files.student[0] is not None:
                 self.files.open_first()
 
-    def stop(self) -> None:
-        """Leaving the screen: stop the clock and save now."""
+    def stop(self) -> bool:
+        """Leaving the screen: stop the clock and save now. False: not saved."""
         QApplication.instance().removeEventFilter(self)
         if self.files_window is not None:
             self.files_window.close()
         if self.timekeeper is not None:
             self.timekeeper.window_active(False)
-        self.save_now()
+        return self.save_now()
 
     def eventFilter(self, obj, ev):
         if self.timekeeper is not None and ev.type() in (QEvent.KeyPress, QEvent.MouseButtonPress):
@@ -510,15 +507,6 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
             return
         g = self.s.group_of(self.key)
         self.timekeeper.focus(g.members if g and self.scope == GROUP else [self.key])
-
-    def save_now(self) -> None:
-        self.save_timer.stop()
-        if self.s is None:
-            return
-        if self.timekeeper is not None:
-            self.timekeeper.flush()
-        self.s.current = self.key
-        save_session(self.s)
 
     # ---- the rubric pane ----
     def _build_rubric(self) -> None:
@@ -866,8 +854,27 @@ class GradeSessionView(GroupingMixin, NotesMixin, LateMixin, View):
                             "read it. Write the done students' grades and comments over it? The "
                             "rest of the file stays as it is now.", "Write over it", "Cancel"):
                 return
-            r = export_grades(s, overwrite=True)
+            try:
+                r = export_grades(s, overwrite=True)
+            except EXPORT_ERRORS as exc:
+                self._not_exported(exc)
+                return
+        except EXPORT_ERRORS as exc:
+            self._not_exported(exc)
+            return
         self._exported(r)
+
+    def _not_exported(self, exc) -> None:
+        """The grade file is as it was: written whole or not at all."""
+        if isinstance(exc, FileChanged):
+            why = "It was changed by another program just now. Export again."
+        elif isinstance(exc, PermissionError):
+            why = "It's open in another program, or being synced. Close it there and export again."
+        else:
+            why = str(exc).split(": ", 1)[-1]
+        self.banner.clear_actions()
+        self.banner.set("error", f"Nothing was written to {self.s.grade_file.name}", why)
+        self.banner.add_action(button("Try again", "link", self.export))
 
     def _exported(self, r) -> None:
         if r.problems:
