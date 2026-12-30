@@ -212,7 +212,7 @@ QLabel#pill[kind="check"] { background: ${primary_tint}; border: 1px solid ${pri
 QLabel#pill[kind="bad"] { background: ${highlight_tint}; border: 2px solid ${highlight}; }
 QLabel#btitle { font-weight: 600; }
 QLabel#badge { padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; }
-QLabel#badge[kind="warn"] { background: ${primary_tint}; border: 1px solid ${primary}; }
+QLabel#badge[kind="warn"] { background: ${primary_tint}; border: 1px solid ${primary}; padding: 1px 9px; }
 QLabel#badge[kind="count"] { background: ${well}; border: 1px solid ${line}; }
 QLabel#badge[kind="plain"] { background: #FFFFFF; border: 1px solid ${line}; }
 QLabel#step { padding: 6px 14px; border-radius: 15px; font-size: 13px; border: 1px solid ${line}; background: ${surface}; color: ${muted}; }
