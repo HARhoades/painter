@@ -569,11 +569,15 @@ def _cut_off(plans: list[GradePlan], exc: Exception, reporter: Reporter) -> list
     return rows
 
 
+def post_log_path(folder: Path, run_started: datetime) -> Path:
+    return Path(folder) / run_started.strftime("grade_post_log_%Y%m%d_%H%M%S.csv")
+
+
 class _PostLog:
     """The CSV record of what was sent, rewritten whole after every step."""
 
     def __init__(self, folder: Path, run_started: datetime):
-        self.file = folder / run_started.strftime("grade_post_log_%Y%m%d_%H%M%S.csv")
+        self.file = post_log_path(folder, run_started)
         self.path: Path | None = None            # once written
         self.error: OSError | None = None
 

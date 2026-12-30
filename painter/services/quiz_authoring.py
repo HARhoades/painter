@@ -5,10 +5,11 @@ from dataclasses import dataclass, field
 import json
 from pathlib import Path
 
-from painter.errors import InvalidInput, QuizFileError
+from painter.errors import InvalidInput, LibraryUnavailable, QuizFileError
 from painter.quiz.document import new_quiz, quiz_from_canvas
 from painter.quiz.fields import Problem
 from painter.quiz.validate import check_quiz
+from painter.storage.quizbind import host_of, unfinished
 from painter.storage.quizlib import QuizLibrary, load_quiz, quiz_file
 
 
@@ -62,6 +63,24 @@ def pushed_to(draft: Path) -> list[str]:
         host, _, course = p.stem.rpartition("__")
         out.append(f"{host}, course {course}" if host else p.stem)
     return out
+
+
+@dataclass
+class UnfinishedPush:
+    draft: Path
+    title: str
+    course_id: int
+
+
+def unfinished_pushes(library, base_url: str) -> list[UnfinishedPush]:
+    """Drafts whose last push to this Canvas was interrupted (none if the library
+    isn't there: its own screen says that)."""
+    try:
+        drafts = QuizLibrary(library).drafts()
+    except (LibraryUnavailable, OSError):
+        return []
+    return [UnfinishedPush(d.folder, d.title, course) for d in drafts if not d.problem
+            for host, course in unfinished(d.folder) if host == host_of(base_url)]
 
 
 def delete_draft(library, draft: Path) -> None:

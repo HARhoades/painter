@@ -44,6 +44,7 @@ class Session(QObject):
         # Grading that couldn't be saved where it belongs (views/grade_saving.py).
         self.recovery_dir = (Path(settings_path).parent if settings_path
                              else app_data_dir()) / "recovery"
+        self.pending_dir = self.recovery_dir.parent / "pending"    # posts not confirmed yet
         self.user_id: int | None = None
         self.courses_at: datetime | None = None
         # damaged: why the settings file couldn't be read. Nothing is written over
@@ -107,6 +108,9 @@ class Session(QObject):
         if last:
             self.choose_course(last)
 
+    def host(self) -> str:
+        return (self.canvas.base if self.canvas else self.settings.base_url).split("//")[-1]
+
     def task_canvas(self) -> Canvas:
         """A client for one task: its own connection and cancel, sharing the
         token's allowance with the others. Every task that runs off the window's
@@ -118,8 +122,7 @@ class Session(QObject):
     def cache_key(self, course_id: int) -> str:
         """Per Canvas host, signed-in user and course, so a TA's and a teacher's
         views of the same course (or two accounts) never mix."""
-        host = (self.canvas.base if self.canvas else self.settings.base_url).split("//")[-1]
-        return f"{host}_{self.user_id or 'unknown'}_{course_id}"
+        return f"{self.host()}_{self.user_id or 'unknown'}_{course_id}"
 
     def cached(self, kind: str, course_id: int) -> Entry | None:
         return self.cache.read(kind, self.cache_key(course_id))

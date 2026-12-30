@@ -27,8 +27,12 @@ from PySide6.QtCore import QObject, Signal
 
 from painter.events import ItemDone, Stage, Waiting
 from painter.gui.worker import TaskRunner
-from painter.services.grading import post_grade_plans, replan_failed
+from painter.services.grade_recheck import (
+    OpenPost, begin_post, recheck_log, recheck_post, settled,
+)
+from painter.services.grading import post_grade_plans, post_log_path, replan_failed
 from painter.services.grading_records import record_posts
+from painter.storage import pending_posts
 
 KEEP_DONE = 5          # finished jobs kept, so "Show results" still works
 
@@ -42,12 +46,13 @@ def plan_keys(plans) -> dict[tuple[int, int], str]:
 class PostJob:
     """One confirmed post: its files, where it is, and how it ended."""
     number: int
-    plans: object                       # GradePlanSet
+    plans: object                       # GradePlanSet; None: an earlier run's post, from its log
     allow_dup: bool
     runner: TaskRunner
     canvas: object                      # this job's own Canvas client
     keys: dict = field(default_factory=dict)
-    phase: str = "sending"              # sending | confirming | verifying | replanning | done | failed
+    phase: str = "sending"              # sending | confirming | verifying | replanning
+                                        # | rechecking | done | failed
     file: str = ""                      # the file being posted now
     canvas_state: str = ""              # Canvas's word for its job: queued, running, ...
     percent: float | None = None
@@ -60,6 +65,8 @@ class PostJob:
     seen: bool = False                  # the user has looked at the outcome
     records: list = field(default_factory=list)   # grading records kept (grading_records.Recorded)
     record_error: str = ""              # why keeping them failed, if it did
+    marker: Path | None = None          # the note that it's not confirmed yet
+    files: list[str] = field(default_factory=list)     # its grade files, when plans is None
 
     @property
     def pending(self) -> bool:
@@ -87,6 +94,8 @@ class PostJob:
             return f"Canvas confirmed the job. Reading every grade back{of}…"
         if self.phase == "replanning":
             return "Checking the failed rows against Canvas…"
+        if self.phase == "rechecking":
+            return "Reading the grades from Canvas. Nothing is sent."
         return ""
 
     def elapsed(self) -> str:
@@ -99,6 +108,7 @@ class GradePostJobs(QObject):
     changed = Signal(object)            # status moved on
     done = Signal(object)               # a post finished: result or error set
     replanned = Signal(object, object)  # job, GradePlanSet (or an exception)
+    recheck_failed = Signal(object, object)    # job, the exception; its result stands
 
     def __init__(self, win):
         super().__init__(win)
@@ -127,9 +137,20 @@ class GradePostJobs(QObject):
         if self.conflicts(plans):
             raise RuntimeError("an assignment in these files is still being posted")
         self._count += 1
+        job = self._add(plans, allow_dup, plan_keys(plans))
+        log_dir, started = Path(plans.plans[0].source.path).parent, datetime.now()
+        session = self.win.session
+        job.marker = begin_post(session.pending_dir, session.host(), plans,
+                                post_log_path(log_dir, started), started)
+        job.runner.start(post_grade_plans, job.canvas, plans, log_dir, started,
+                         cancellable=False)
+        self.changed.emit(job)
+        return job
+
+    def _add(self, plans, allow_dup: bool, keys: dict) -> PostJob:
         runner = TaskRunner(self)
         job = PostJob(self._count, plans, allow_dup, runner,
-                      self.win.session.task_canvas(), plan_keys(plans))
+                      self.win.session.task_canvas(), keys)
         runner.event.connect(lambda e, j=job: self._event(j, e))
         runner.progress.connect(lambda d, t, _l, j=job: self._progress(j, d, t))
         runner.finished.connect(lambda v, j=job: self._finished(j, v))
@@ -137,9 +158,24 @@ class GradePostJobs(QObject):
         runner.failed.connect(lambda e, j=job: self._failed(j, e))
         self.jobs.append(job)
         self._trim()
-        log_dir = Path(plans.plans[0].source.path).parent
-        runner.start(post_grade_plans, job.canvas, plans, log_dir, datetime.now(),
-                     cancellable=False)
+        return job
+
+    def recheck(self, job: PostJob) -> bool:
+        """Compare what wasn't confirmed with Canvas as it is now (reads only)."""
+        if job.runner.running or job.pending or job.result is None:
+            return False
+        job.phase = "rechecking"
+        self.changed.emit(job)
+        job.runner.start(recheck_post, job.canvas, job.result)
+        return True
+
+    def reopen(self, post: OpenPost) -> PostJob:
+        """A post an earlier run never saw confirmed: check it from its log."""
+        self._count += 1
+        name = ", ".join(post.names)
+        job = self._add(None, False, {k: name for k in post.keys})
+        job.marker, job.files, job.phase = post.marker, post.files, "rechecking"
+        job.runner.start(recheck_log, job.canvas, post.log)
         self.changed.emit(job)
         return job
 
@@ -158,6 +194,8 @@ class GradePostJobs(QObject):
 
     # ---- runner signals ----
     def _event(self, job, e):
+        if job.phase == "rechecking":
+            return
         if isinstance(e, Stage):
             job.phase, job.file = "sending", e.name.removeprefix("Posting ")
             job.canvas_state, job.percent, job.next_check = "", None, None
@@ -173,7 +211,7 @@ class GradePostJobs(QObject):
         self.changed.emit(job)
 
     def _progress(self, job, done, total):
-        if job.phase == "replanning":
+        if job.phase in ("replanning", "rechecking"):
             return
         job.phase = "verifying"          # read-back has started
         job.checked, job.to_check = done, total
@@ -184,7 +222,14 @@ class GradePostJobs(QObject):
             job.phase = "done"
             self.replanned.emit(job, value)
             return
-        job.phase, job.result, job.seen = "done", value, False
+        if value is None:                    # a recheck that was stopped
+            job.phase = "done"
+            self.done.emit(job)
+            return
+        job.phase, job.result, job.seen, job.error = "done", value, False, None
+        if settled(value):
+            pending_posts.remove(job.marker)
+            job.marker = None
         self._keep_records(job)
         self.done.emit(job)
 
@@ -193,13 +238,17 @@ class GradePostJobs(QObject):
             job.phase = "done"
             self.replanned.emit(job, exc)
             return
+        if job.phase == "rechecking" and job.result is not None:
+            job.phase = "done"               # the earlier result still stands
+            self.recheck_failed.emit(job, exc)
+            return
         job.phase, job.error, job.seen = "failed", exc, False
         self.done.emit(job)
 
     def _keep_records(self, job) -> None:
         """A grading record for each file graded with a rubric and posted cleanly.
         Never stops the result from showing."""
-        if job.result is None:
+        if job.result is None or job.plans is None:
             return
         try:
             job.records = record_posts(self.win.session.grades_root, job.plans, job.result,

@@ -70,6 +70,25 @@ def save_binding(draft: Path, binding: dict, base_url: str, pushed: bool = True)
     return f
 
 
+def unfinished(draft: Path) -> list[tuple[str, int]]:
+    """(host, course id) of each course where a push of this draft was interrupted:
+    something sent wasn't read back, or the quiz may have been left unpublished."""
+    out = []
+    folder = quiz_file(Path(draft)).parent / FOLDER
+    for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            b = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(b, dict) or b.get("schema") != SCHEMA:
+            continue
+        snaps = [b.get("quiz") or {}, *(b.get("items") or {}).values()]
+        if b.get("creating") or b.get("creating_quiz") or b.get("republish") or \
+                any(s.get("unverified") for s in snaps):
+            out.append((b.get("host") or "", b.get("course_id")))
+    return out
+
+
 def media_hashes(draft: Path, paths) -> dict:
     """sha256 of each media/ file that exists (a missing one is left out)."""
     folder = quiz_file(Path(draft)).parent

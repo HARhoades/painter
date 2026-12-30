@@ -16,11 +16,14 @@ from PySide6.QtWidgets import (
 from painter.gui.error_hub import ErrorHub
 from painter.gui.file_viewers import open_folder
 from painter.gui.grade_jobs import GradePostJobs
-from painter.gui.message_bar import ERROR, NEWS, Message, MessageBar
+from painter.gui.message_bar import CHECK, ERROR, NEWS, Message, MessageBar
 from painter.gui.session import Session
 from painter.gui.style import ICONS, build_qss, load_fonts
 from painter.gui.widgets import Logo, WheelGuard, button, hbox, label, plain, restyle
 from painter.gui.worker import TaskRunner
+from painter.services.grade_recheck import open_posts
+from painter.services.quiz_authoring import unfinished_pushes
+from painter.storage import pending_posts
 
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
          ("gradefiles", "Make grade files", "grade_files_make", "Making grade files…"),
@@ -99,6 +102,7 @@ class MainWindow(QMainWindow):
             self.stack.addWidget(v)
         self.session.course_changed.connect(self._course_label)
         self.session.connected.connect(lambda _: self._course_label(self.session.course))
+        self.session.connected.connect(lambda _: self._say_unfinished())
         self._course_label(None)
         self.current = None
         self.go("connect", auto=True)
@@ -152,7 +156,8 @@ class MainWindow(QMainWindow):
             body += " Painter will close once this is confirmed."
         # Closed: this post's line stays closed; its result is still announced.
         self.messages.post(Message(
-            self._job_key(job), "info", f"Posting grades for {job.names}", body, NEWS,
+            self._job_key(job), "info", ("Checking" if job.phase == "rechecking" else "Posting")
+            + f" grades for {job.names}", body, NEWS,
             [("View progress", lambda: self.show_grade_job(job))],
             on_close=lambda: self._dismissed.add(job.number)))
 
@@ -191,6 +196,48 @@ class MainWindow(QMainWindow):
         if not job.pending:
             job.seen = True
         self.go("grades_result", job=job)
+
+    # ---- posts and pushes an earlier run left open ----
+    def _say_unfinished(self) -> None:
+        s = self.session
+        mine = {j.marker for j in self.grade_jobs.jobs}
+        for post in open_posts(s.pending_dir, s.host()):
+            if post.marker not in mine:
+                self._say_open_post(post)
+        for push in unfinished_pushes(s.settings.quiz_library, s.canvas.base):
+            self.messages.post(Message(
+                f"open-push-{push.draft}-{push.course_id}", "attention",
+                f"Pushing {push.title} didn't finish",
+                "Painter doesn't know yet whether everything reached Canvas. Comparing only "
+                "reads; you decide what to send.", CHECK,
+                [("Compare with Canvas", lambda p=push: self._compare_push(p))]))
+
+    def _say_open_post(self, post) -> None:
+        key = f"open-post-{post.marker.stem}"
+
+        def check():
+            self.messages.clear(key)
+            self.show_grade_job(self.grade_jobs.reopen(post))
+        n = post.unknown
+        self.messages.post(Message(
+            key, "attention", "Posting grades for "
+            f"{', '.join(post.names) or 'an assignment'} wasn't confirmed",
+            f"Started {post.when}. {n} update{'s' * (n != 1)} may or may not be on Canvas. "
+            "Checking only reads.", CHECK,
+            [("Check now", check), ("Open log", lambda: open_folder(post.log.parent))],
+            on_close=lambda: pending_posts.remove(post.marker)))
+
+    def _compare_push(self, push) -> None:
+        course = next((c for c in self.session.courses if c.id == push.course_id), None)
+        if course is None:
+            self.go("home")
+            self.views["home"].banner.set("attention", "That course isn't in your list",
+                                          f"{push.title} was pushed to course {push.course_id}.")
+            return
+        if self.session.course is None or self.session.course.id != course.id:
+            self.session.choose_course(course)
+        self.messages.clear(f"open-push-{push.draft}-{push.course_id}")
+        self.go("quiz_push", path=push.draft)
 
     # ---- a settings file that can't be read ----
     def _say_settings_damaged(self, problem: str = "") -> None:

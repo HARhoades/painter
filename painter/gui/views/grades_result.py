@@ -69,6 +69,7 @@ class GradesResultView(View):
         jobs.changed.connect(self._changed)
         jobs.done.connect(self._done)
         jobs.replanned.connect(self._replanned)
+        jobs.recheck_failed.connect(self._recheck_failed)
         self.clock = QTimer(self)           # "next check in 8 s", "1 min 12 s"
         self.clock.setInterval(1000)
         self.clock.timeout.connect(self._tick)
@@ -110,7 +111,11 @@ class GradesResultView(View):
     def _show_pending(self):
         job = self.job
         self.result = None
-        self.h1.setText("Posting…")
+        checking = job.phase == "rechecking"
+        self.h1.setText("Checking what Canvas shows" if checking else "Posting…")
+        if checking:
+            self._show_checking(job)
+            return
         self.sub.setText(f"{job.names}. Each file is posted in one request, then read back "
                          "from Canvas.")
         self.banner.clear_actions()
@@ -128,11 +133,21 @@ class GradesResultView(View):
         self._tick()
         self.clock.start()
 
+    def _show_checking(self, job):
+        self.sub.setText(f"{job.names}. Reading the grades that weren't confirmed; nothing "
+                         "is sent.")
+        self.banner.clear_actions()
+        self.banner.set("info")
+        clear(self.grid)
+        self.bar.setVisible(True)
+        self.bar.setRange(0, 0)
+        self._tick()
+
     def _tick(self):
         job = self.job
-        if job is None or not job.pending or job.phase == "replanning":
+        if job is None or not job.pending or job.phase in ("replanning", "rechecking"):
             self.clock.stop()
-            if job is None or job.phase != "replanning":
+            if job is None or job.phase not in ("replanning", "rechecking"):
                 self.status.setVisible(False)
             return
         self.status.setText(f"<b>{job.status()}</b><br><span style='color:#5E574C'>"
@@ -193,8 +208,12 @@ class GradesResultView(View):
                             "student), then post only the failed rows again. Verified rows "
                             "are not re-sent." + (" Rows that couldn't be checked are "
                             "compared with Canvas first." if unknown else ""))
+            self.check_btn = button("Check again", "secondary", self.check_again,
+                                    "Read these grades from Canvas again; nothing is sent")
+            self.banner.add_action(self.check_btn)
             self.again_all = button(f"↻  Post {len(bad)} failed update{'s' * (len(bad) != 1)} "
-                                    "again", "primary", lambda: self.post_again(None))
+                                    "again", "secondary" if unknown else "primary",
+                                    lambda: self.post_again(None))
             self.banner.add_action(self.again_all)
         else:
             self.banner.set("ok", "Every update is on Canvas")
@@ -255,9 +274,26 @@ class GradesResultView(View):
         if self.result and self.result.log_path:
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.result.log_path)))
 
+    # ---- check again: reads only ----
+    def check_again(self):
+        if self.job is not None and self.win.grade_jobs.recheck(self.job):
+            self.banner.clear_actions()
+            self.banner.set("info", "Checking again…", "Reading the grades from Canvas. "
+                            "Nothing is sent.")
+
+    def _recheck_failed(self, job, exc):
+        if job is self.job:
+            self.show_result(job.result)
+            show_problem(self.banner, exc, self.win.open_settings)
+            self.banner.add_action(button("Check again", "secondary", self.check_again))
+
     # ---- post again ----
     def post_again(self, row: dict | None):
         if self.job is None or self.result is None or self.job.runner.running:
+            return
+        if self.job.plans is None:              # from an earlier run's log: start from its files
+            self.win.go("grades_pick")
+            self.win.views["grades_pick"].add([f for f in self.job.files if Path(f).is_file()])
             return
         res = self.result
         if row is not None:      # just this student: the others count as fine
