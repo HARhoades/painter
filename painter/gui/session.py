@@ -10,7 +10,7 @@ from PySide6.QtCore import QObject, Signal
 from painter import credentials as default_store
 from painter.canvas.client import Canvas, check_base_url
 from painter.config import (
-    Settings, app_data_dir, cache_root, clamp_requests, default_grades_root, read_settings, save_settings,
+    app_data_dir, cache_root, clamp_requests, default_grades_root, read_settings, save_settings,
     set_damaged_aside, settings_path as default_settings_path,
 )
 from painter.services.courses import CourseInfo, identify, list_courses

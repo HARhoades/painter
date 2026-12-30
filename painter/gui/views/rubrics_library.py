@@ -17,6 +17,7 @@ from painter.gui.rubric_prefs import suggested_folder
 from painter.gui.views import View
 from painter.gui.widgets import (
     Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label,
+    source_folder_banner,
 )
 from painter.services.rubric_authoring import (
     CODES, EMPTY, INSTRUCTOR_SCORED, NewRubric, delete_rubric, duplicate_rubric, new_rubric,

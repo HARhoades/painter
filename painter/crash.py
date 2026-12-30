@@ -11,6 +11,7 @@ import traceback
 from painter.config import app_data_dir
 
 LOG_FILE = "painter.log"
+KEEP_REPORTS = 50
 LOG_LIMIT = 512 * 1024             # then it becomes painter.log.1 and a new one starts
 
 _SECRETS = (
@@ -46,6 +47,8 @@ def write_crash_report(exc: BaseException, header: str) -> Path | None:
         while path.exists():
             n += 1
             path = logs / f"{base}-{n}.txt"
+        for old in sorted(logs.glob("crash_*.txt"))[:-(KEEP_REPORTS - 1)]:
+            old.unlink(missing_ok=True)
         path.write_text(f"{redact(header)}\n\n{crash_text(exc)}", encoding="utf-8")
     except OSError:
         return None

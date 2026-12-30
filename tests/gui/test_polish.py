@@ -1,5 +1,6 @@
 """Closing during a run, error wording, keyboard reach (phase 5, step 14)."""
 import threading
+from types import SimpleNamespace
 
 import pytest
 
@@ -68,15 +69,18 @@ def test_closing_during_a_run_asks(window, qtbot, monkeypatch, answer):
         assert window.runner.reporter.cancelled() and not window.runner.running
 
 
-def test_closing_while_posting_waits_for_the_file(window, qtbot, monkeypatch):
+def test_closing_during_a_task_that_cant_stop_waits_for_it(window, qtbot, monkeypatch):
     connect_window(window, qtbot)
     asked = []
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: asked.append(a[2]) or QMessageBox.Yes)
     gate = threading.Event()
-    window.runner.start(lambda reporter: gate.wait(5), cancellable=False)
-    threading.Timer(0.2, gate.set).start()
-    assert window.close()
-    assert "Grades are being posted" in asked[0] and not window.runner.reporter.cancelled()
+    window.show()
+    window.runner.start(lambda reporter: gate.wait(5) and SimpleNamespace(ok=True),
+                        cancellable=False)
+    assert window.close() is False                      # not yet, and the window isn't frozen
+    assert "A quiz is being pushed" in asked[0] and not window.runner.reporter.cancelled()
+    gate.set()
+    qtbot.waitUntil(lambda: not window.isVisible(), timeout=5000)
 
 
 def test_every_button_is_reachable_by_keyboard(window, qtbot):

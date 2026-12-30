@@ -131,6 +131,7 @@ def test_check_canvas_finds_a_resubmission_and_its_late_policy(late, qtbot, monk
     g = late
     g.late_card.apply_btn.click()
     monkeypatch.setattr(g.session, "canvas", object())
+    monkeypatch.setattr(g.session, "task_canvas", object)
     newer = LateFacts(502, "2026-11-05 10:00", "2026-11-02 23:59", "Canvas", 3 * 86400,
                       "late", "3", "EST", "canvas", "Canvas, 14 Dec")
     import painter.gui.views.grade_late as gl

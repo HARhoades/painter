@@ -362,7 +362,19 @@ posted if any file has an error (exit status 2). Then it asks for
 confirmation (`--yes` skips it; without a terminal `--yes` is required), posts
 each file with one bulk request, reads the grades back and verifies them.
 Each run writes `grade_post_log_<time>.csv` next to the first file (or in
-`--log-dir`).
+`--log-dir`), kept up to date as each file is sent and checked.
+
+Every kind of grade is checked: points, percentages (against the points
+possible), letters and GPA names, and pass/fail. The log's `result` is
+`verified`, `wrong` (Canvas holds something else) or `couldn't check` (Canvas
+couldn't be read, so the grade may or may not be there); the last two count as
+problems. It also has the score as entered and the final score, and `note` says
+when Canvas's own late policy took points off, which isn't a problem.
+
+If the connection drops, the grades already sent are read back when Canvas
+answers again. If it doesn't, that file's rows say `couldn't check`, and the
+files after it aren't sent. Posting the same files again is safe: comments
+already on Canvas are skipped.
 
 | Option | Meaning |
 |---|---|
@@ -600,6 +612,10 @@ your computer's time zone):
   are lost.
 - **Changed in Canvas only**: the draft hasn't changed. Kept as Canvas has it
   unless ticked, which puts the draft's version back.
+- **Sent, but not checked**: the last push was interrupted before Painter could
+  read these back, and Canvas doesn't hold exactly what was sent. Canvas may
+  have tidied the text, or someone may have edited it. Kept as Canvas has it
+  unless ticked. What Canvas does hold as sent isn't listed at all.
 - **New in Painter**, **Removed from the draft**, **Deleted in Canvas**,
   **Not pushed** (only in Canvas, or a kind the API can't create), then the
   other steps (gradebook group, images, access windows, order).
@@ -607,6 +623,13 @@ your computer's time zone):
 After a push, everything sent is read back; anything Canvas holds differently
 is reported by question and in words ("Q3 'Discuss': Canvas holds a different
 question text from what was sent").
+
+If Canvas stops answering partway, the push says what was done and where it
+stopped, and pushing again does only what's left; a question Canvas made
+although its answer was lost is recognized, not made twice. Canvas can unpublish
+a published quiz when it's updated: Painter publishes it again at the end, also
+when a later step failed, and if Canvas can't be reached then, the next push's
+plan has "publish the quiz again".
 
 | Option | Meaning |
 |---|---|
@@ -800,7 +823,8 @@ cap), `requiresComment` and `codeMapping`. It has no shared limits.
 - **Unexpected errors** print one line and save the full details to
   `crash_<time>.txt` in Painter's local app-data folder (on Windows
   `%LOCALAPPDATA%\painter\logs`); the path is printed. `--debug` prints the
-  details instead.
+  details instead. Tokens and signed download links are taken out first; a
+  report can still name a student, so look before sending it to anyone.
 - **Canvas errors** say which kind: a rejected token (401), no permission
   (403), not found (404), or Canvas down. Only a 404 is reported as "not found".
 - **Rate limits**: requests are sequential; throttled responses (429, or 403
@@ -864,6 +888,18 @@ remembered in `%LOCALAPPDATA%\painter\settings.json`. Settings (top right)
 comes back here; the button is highlighted while you are on this page, and
 pressing it again ("Close settings") returns to your courses.
 
+If the settings file can't be read, Painter starts with defaults, says so, and
+writes nothing to it until you choose: **Replace with defaults** (the damaged
+file is kept beside it as `settings.damaged-<date>.json`), **Try again**, or
+**Open folder**.
+
+**Messages.** A bar under the top bar, on every screen, has news that belongs to
+no one screen: grading that isn't saved, errors, and grade posts and quiz pushes
+finishing while you're elsewhere. The most serious shows first; "2 more" and
+**Next** show the others, and ✕ closes one. An unexpected error is shown there
+too, with **Copy details** and **Open logs folder**. A message that your grading
+isn't saved can't be closed: it goes when the grading is saved.
+
 Settings › **Grade files** holds the defaults for naming new grade files (the
 prefix, and whether the academic year and semester are added) for courses
 where you haven't chosen yet in Make grade files, and "Ask before saving
@@ -872,7 +908,11 @@ points possible in the preview, are placeholders for later; the preview
 doesn't ask Canvas for anything today.
 
 Settings › **Downloads**, folded under "Advanced", has "Files to download at
-once" (1-8, 4 at first). The next download uses the value set when you press
+once" (1-8, 4 at first) and "Requests to Canvas at once" (1-12, 8 at first).
+The second covers everything Painter asks Canvas for, over all tasks together
+(lists, grades, quiz pushes), because Canvas's limit is per token; files don't
+count, as they come from a separate file store. It applies from the next task.
+The next download uses the value set when you press
 Download; Settings can't be opened while a download runs. 1 downloads one
 file at a time, in order. Lower it if Canvas reports rate limiting. On
 Windows it also has **Mark files downloaded earlier…**: choose a folder of
@@ -1069,6 +1109,10 @@ holds). It works offline.
    **Close the gaps in code numbers…** (in Rubric settings) numbers each
    category's codes 1, 2, 3… with a preview first, and saves straight away.
 
+The quiz library and rubric folders should be folders of your own. If one is
+inside Painter's own folder, Settings and its screen say so, because updating or
+reinstalling Painter could remove what's in it.
+
 **Grade with a rubric.** Grade a section's grade file against a rubric
 (see [Rubric files](#rubric-files-painter-rubric)), then post it with
 Post grades. It works without connecting; the course comes from the file.
@@ -1094,6 +1138,16 @@ Post grades. It works without connecting; the course comes from the file.
    changed since you started, Painter asks whether to grade with the new
    version (codes it no longer has are dropped, and listed) or keep the copy
    the grading started with.
+   Late penalties already decided stay decided: a rebuilt student is never
+   penalized a second time for the same lateness.
+
+   Your grading is **saved as you go**. If the file is in use for a moment
+   (OneDrive, a scanner), Painter tries again by itself. If it still can't be
+   saved, a message says so on every screen, with **Save now** and **Save a
+   copy…**, and a safety copy is kept in `%LOCALAPPDATA%\painter\recovery`
+   until a save works. Leaving or closing then asks first (Try again, Save a
+   copy, leave without saving, or stay), and the next time you start grading
+   that file, Painter offers the safety copy if it's newer.
 3. The Grade screen has four panes:
    - **Students:** how many are done, and each student's score and state
      (not started, in progress, done, review, needs fix), or the grade

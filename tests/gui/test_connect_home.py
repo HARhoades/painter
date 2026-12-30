@@ -259,3 +259,14 @@ def test_library_folders_inside_painters_own_folder_are_pointed_out(window, tmp_
         assert "inside Painter's own folder" in prefs.where.title.text()
         prefs.folder.set_path(str(tmp_path))
         assert not prefs.where.isVisibleTo(prefs)
+
+
+def test_the_library_screens_point_it_out_too(window):
+    from painter.config import project_root
+    from painter.gui.widgets import Banner
+    window.session.settings.quiz_library = str(project_root() / "tests")
+    window.session.settings.rubric_library = str(project_root() / "tests" / "golden" / "rubrics")
+    for name in ("quizzes_library", "rubrics_library"):
+        window.go(name)
+        assert any("inside Painter's own folder" in b.title.text()
+                   for b in window.current.folder_card.findChildren(Banner)), name
