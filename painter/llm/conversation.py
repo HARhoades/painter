@@ -128,6 +128,14 @@ class Exchange:
 
 
 @dataclass
+class Version:
+    """The conversation as it was before a message in it was changed: its exchanges, by
+    id, in order."""
+    at: str                            # when it was replaced
+    ids: list[str] = field(default_factory=list)
+
+
+@dataclass
 class Conversation:
     id: str
     title: str = ""
@@ -145,6 +153,10 @@ class Conversation:
     newest_only: bool = True           # of the files a category makes, send the newest only
     to_delete: str = ""                # when it was put on the deletion list
     about: str = ""                    # what it was started beside: "rubric:<its id>"
+    place: dict = field(default_factory=dict)   # the assignment its instructions are from
+    group: dict = field(default_factory=dict)   # {} or {"name", and its assignment's place}
+    replaced: list[Exchange] = field(default_factory=list)    # only in earlier versions
+    versions: list[Version] = field(default_factory=list)     # the earlier ones, oldest first
     extra: dict = field(default_factory=dict)
 
     @property
@@ -156,21 +168,40 @@ class Conversation:
         return [f for x in self.exchanges for f in x.files] + self.waiting
 
     @property
+    def kept_files(self) -> list[Attachment]:
+        """Every file, also those only an earlier version has."""
+        return self.files + [f for x in self.replaced for f in x.files]
+
+    @property
     def empty(self) -> bool:
         return not (self.exchanges or any(not f.auto for f in self.waiting) or
                     self.draft.strip() or self.title)
 
     @property
     def totals(self) -> tuple[int, int, bool]:
-        """(sent, received, all as the service counted) over every try."""
-        used = [a.usage for x in self.exchanges for a in x.answers if a.usage.sent]
+        """(sent, received, all as the service counted) over every try, earlier versions
+        included: they were sent too."""
+        used = [a.usage for x in self.all_asked for a in x.answers if a.usage.sent]
         return (sum(u.sent for u in used), sum(u.received for u in used),
                 all(u.reported for u in used))
 
+    @property
+    def all_asked(self) -> list[Exchange]:
+        return self.exchanges + self.replaced
+
+    @property
+    def by_model(self) -> dict[str, tuple[int, int]]:
+        """Model -> (sent, received)."""
+        out: dict[str, tuple[int, int]] = {}
+        for a in (a for x in self.all_asked for a in x.answers if a.usage.sent):
+            sent, received = out.get(a.shown, (0, 0))
+            out[a.shown] = (sent + a.usage.sent, received + a.usage.received)
+        return out
+
     def unapproved(self) -> list[str]:
         """Models that aren't approved for PII and were (or may have been) sent some
-        of this."""
-        return list(dict.fromkeys(a.shown for x in self.exchanges for a in x.answers
+        of this, in any version."""
+        return list(dict.fromkeys(a.shown for x in self.all_asked for a in x.answers
                                   if a.model and a.reached and not a.approved))
 
 
@@ -301,4 +332,66 @@ def fresh(conv: Conversation, text: str = "") -> Conversation:
     return start(student_info=conv.student_info, student_why=conv.student_why,
                  connection=conv.connection, model=conv.model, draft=text,
                  category=conv.category, newest_only=conv.newest_only, about=conv.about,
+                 place=dict(conv.place), group=dict(conv.group),
                  waiting=[f.copy() for f in conv.files if f.included])
+
+
+# ---- earlier versions ------------------------------------------------------------------
+def _set_aside(conv: Conversation, now_there: list[Exchange]) -> None:
+    """now_there becomes the conversation; as it was, it's an earlier version."""
+    known = {x.id: x for x in conv.all_asked}
+    if conv.exchanges:
+        conv.versions.append(Version(now(), [x.id for x in conv.exchanges]))
+    known.update((x.id, x) for x in now_there)
+    conv.exchanges = now_there
+    here, wanted = {x.id for x in now_there}, {i for v in conv.versions for i in v.ids}
+    conv.replaced = [x for i, x in known.items() if i not in here and i in wanted]
+
+
+def _same_ticks(was: list[Attachment], files: list[Attachment]) -> None:
+    """What Painter keeps up to date by itself goes, or doesn't, as it did just now: an
+    older copy of it was unticked only because a newer one took its place."""
+    ticked = {f.role: f.included for f in was if f.auto}
+    for f in {f.role: f for f in files if f.auto and f.role in ticked}.values():
+        f.included = ticked[f.role]
+
+
+def rewind(conv: Conversation, x: Exchange) -> None:
+    """Go back to just before a message, to ask it differently. It and all that came
+    after stay readable as an earlier version; its files wait to go with the new one."""
+    at = conv.exchanges.index(x)
+    was = conv.files
+    newer = {f.role for f in conv.waiting if f.auto}
+    mine = [replace(f) for f in x.files if not (f.auto and f.role in newer)]
+    have = {f.id for f in mine}
+    _set_aside(conv, conv.exchanges[:at])
+    conv.waiting = mine + [f for f in conv.waiting if f.id not in have]
+    conv.category = x.category
+    _same_ticks(was, conv.files)
+
+
+def version_of(conv: Conversation, v: Version) -> list[Exchange]:
+    known = {x.id: x for x in conv.all_asked}
+    return [known[i] for i in v.ids if i in known]
+
+
+def go_back(conv: Conversation, v: Version) -> None:
+    """Carry on from an earlier version; the one there now takes its place in the list."""
+    back, was = version_of(conv, v), conv.files
+    conv.versions.remove(v)
+    _set_aside(conv, back)
+    sent = {f.id for x in back for f in x.files}
+    conv.waiting = [f for f in conv.waiting if f.id not in sent]
+    _same_ticks(was, conv.files)
+
+
+def as_read(exchanges: list[Exchange]) -> str:
+    """Messages and answers as plain text."""
+    out = []
+    for x in exchanges:
+        out.append(f"===== You =====\n{x.text}")
+        if x.files:
+            out[-1] += "\n\nFiles: " + ", ".join(f.name for f in x.files)
+        if x.answer:
+            out.append(f"===== {x.answer.shown} =====\n{x.answer.text}")
+    return "\n\n".join(out)

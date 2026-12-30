@@ -15,6 +15,23 @@ are Painter's own records: read them if you like, but never write them.
 | Quiz draft | `painter.quiz/1` | [quiz.md](quiz.md) | none |
 | Class list | none | [class-list.md](class-list.md) | always |
 
+**A saved prompt** for a model (`painter.prompt/1`) is a text file too, `<name>.md` in
+the prompt folder, written by `storage/promptlib.py`. It should hold no student information and no keys:
+
+```
+---
+format: painter.prompt/1
+name: Draft a rubric
+category: rubric
+attach: instructions
+---
+Draft a rubric for {assignment} in {course}, worth {points} points.
+```
+
+`category` is `rubric`, or left out for a general message. `attach: instructions` asks
+for an assignment each time and adds its instructions. `{course}`, `{assignment}` and
+`{points}` are filled in from it. A file without the lines at the top isn't listed.
+
 ## Painter's own records
 
 | File | Version line | Where | Written by | Student information |

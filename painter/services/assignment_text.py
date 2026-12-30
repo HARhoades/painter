@@ -16,6 +16,8 @@ class Instructions:
     name: str                          # the assignment's
     text: str                          # "" when Canvas has none
     linked_files: tuple[str, ...] = () # files the instructions link to, which aren't included
+    id: int | None = None
+    points: float | None = None
 
 
 def instructions(canvas: Canvas, course_id: int, assignment_id: int) -> Instructions:
@@ -27,4 +29,5 @@ def instructions(canvas: Canvas, course_id: int, assignment_id: int) -> Instruct
     head = f"Assignment: {name}\n" + (f"Points: {points:g}\n" if points is not None else "")
     linked = tuple(dict.fromkeys(words or "a file" for words, url in links
                                  if FILE_LINK.search(url)))
-    return Instructions(name, f"{head}\n{body}" if body else "", linked)
+    return Instructions(name, f"{head}\n{body}" if body else "", linked,
+                        a.get("id"), points)

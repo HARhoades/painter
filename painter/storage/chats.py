@@ -10,14 +10,14 @@ the conversations can't disagree. (One that can't be read has a to-delete.txt.)
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 import json
 from pathlib import Path
 import re
 import shutil
 
 from painter.errors import InvalidInput
-from painter.llm.conversation import Answer, Attachment, Conversation, Exchange
+from painter.llm.conversation import Answer, Attachment, Conversation, Exchange, Version
 from painter.llm.model import Usage
 from painter.storage.atomic import atomic_write
 
@@ -43,6 +43,9 @@ class Summary:
     to_delete: str = ""
     problem: str = ""                  # why it can't be opened, if it can't
     about: str = ""
+    group: dict = field(default_factory=dict)
+    sent: int = 0                      # tokens, every version and try
+    received: int = 0
 
 
 # ---- to and from JSON ------------------------------------------------------------------
@@ -53,7 +56,7 @@ _USAGE_KEYS = tuple(f.name for f in fields(Usage))
 _ASKED_KEYS = ("id", "at", "text", "included", "category", "header", "read_as", "continues")
 _CONV_KEYS = ("id", "title", "created", "used", "student_info", "student_why", "connection",
               "model", "pinned", "draft", "category", "newest_only", "to_delete",
-              "about")
+              "about", "place", "group")
 
 
 def _pick(obj, keys) -> dict:
@@ -63,11 +66,17 @@ def _pick(obj, keys) -> dict:
 def to_data(c: Conversation) -> dict:
     def files(items):
         return [_pick(f, _FILE_KEYS) for f in items]
-    return {**c.extra, "schema": SCHEMA, **_pick(c, _CONV_KEYS), "waiting": files(c.waiting),
-            "exchanges": [{**_pick(x, _ASKED_KEYS), "files": files(x.files),
-                           "answers": [{**_pick(a, _ANSWER_KEYS),
-                                        "usage": _pick(a.usage, _USAGE_KEYS)}
-                                       for a in x.answers]} for x in c.exchanges]}
+
+    def asked(items):
+        return [{**_pick(x, _ASKED_KEYS), "files": files(x.files),
+                 "answers": [{**_pick(a, _ANSWER_KEYS), "usage": _pick(a.usage, _USAGE_KEYS)}
+                             for a in x.answers]} for x in items]
+    out = {**c.extra, "schema": SCHEMA, **_pick(c, _CONV_KEYS), "waiting": files(c.waiting),
+           "exchanges": asked(c.exchanges)}
+    if c.versions:
+        out["replaced"] = asked(c.replaced)
+        out["versions"] = [{"at": v.at, "ids": v.ids} for v in c.versions]
+    return out
 
 
 def _made(cls, data: dict, keys, **more):
@@ -88,14 +97,39 @@ def _made(cls, data: dict, keys, **more):
 def from_data(d: dict) -> Conversation:
     def files(rows):
         return [_made(Attachment, f, _FILE_KEYS) for f in rows or []]
-    exchanges = [_made(Exchange, x, _ASKED_KEYS, files=files(x.get("files")),
-                       answers=[_made(Answer, a, _ANSWER_KEYS,
-                                      usage=_made(Usage, a.get("usage") or {}, _USAGE_KEYS))
-                                for a in x.get("answers") or []])
-                 for x in d.get("exchanges") or []]
-    known = {*_CONV_KEYS, "schema", "waiting", "exchanges"}
-    return _made(Conversation, d, _CONV_KEYS, exchanges=exchanges, waiting=files(d.get("waiting")),
+
+    def asked(rows):
+        return [_made(Exchange, x, _ASKED_KEYS, files=files(x.get("files")),
+                      answers=[_made(Answer, a, _ANSWER_KEYS,
+                                     usage=_made(Usage, a.get("usage") or {}, _USAGE_KEYS))
+                               for a in x.get("answers") or []]) for x in rows or []]
+    known = {*_CONV_KEYS, "schema", "waiting", "exchanges", "replaced", "versions"}
+    return _made(Conversation, d, _CONV_KEYS, exchanges=asked(d.get("exchanges")),
+                 waiting=files(d.get("waiting")), replaced=asked(d.get("replaced")),
+                 versions=[Version(str(v["at"]), [str(i) for i in v["ids"]])
+                           for v in d.get("versions") or []],
                  extra={k: v for k, v in d.items() if k not in known})
+
+
+def group_of(d: dict) -> dict:
+    """The group in a conversation's data; {} for none, or one without a name."""
+    g = d.get("group")
+    return g if isinstance(g, dict) and isinstance(g.get("name"), str) and g["name"] else {}
+
+
+def _tokens(d: dict) -> tuple[int, int]:
+    """(sent, received) in a conversation's data. Odd values count as none."""
+    got = [0, 0]
+    for part in ("exchanges", "replaced"):
+        rows = d.get(part)
+        for x in rows if isinstance(rows, list) else []:
+            answers = x.get("answers") if isinstance(x, dict) else None
+            for a in answers if isinstance(answers, list) else []:
+                used = a.get("usage") if isinstance(a, dict) else None
+                for i, key in enumerate(("sent", "received")):
+                    n = used.get(key) if isinstance(used, dict) else None
+                    got[i] += n if isinstance(n, int) and not isinstance(n, bool) else 0
+    return got[0], got[1]
 
 
 # ---- the store ----------------------------------------------------------------------------
@@ -122,7 +156,7 @@ class ChatStore:
         are removed."""
         folder = self._folder(c.id) / FILES
         wanted = set()
-        for f in c.files:
+        for f in c.kept_files:
             for suffix, content in ((".txt", f.text), (".bin", f.data)):
                 if content:
                     path = folder / (f.id + suffix)
@@ -160,7 +194,7 @@ class ChatStore:
                 raise
             raise ChatError("This conversation can't be read; its file is damaged.") from None
         folder = self._folder(chat_id) / FILES
-        for f in c.files:
+        for f in c.kept_files:
             try:
                 text, data = folder / f"{f.id}.txt", folder / f"{f.id}.bin"
                 f.text = text.read_text(encoding="utf-8") if text.exists() else ""
@@ -183,7 +217,8 @@ class ChatStore:
                 out.append(Summary(folder.name, str(d.get("title") or "New conversation"),
                                    str(d.get("used") or ""), d.get("student_info") is True,
                                    d.get("pinned") is True, str(d.get("to_delete") or ""),
-                                   about=str(d.get("about") or "")))
+                                   about=str(d.get("about") or ""), group=group_of(d),
+                                   **dict(zip(("sent", "received"), _tokens(d)))))
             except ChatError as exc:
                 out.append(Summary(folder.name, "Can't be read", problem=str(exc),
                                    to_delete=self._noted(folder)))
@@ -209,6 +244,10 @@ class ChatStore:
     def pin(self, chat_id: str, on: bool) -> None:
         """Pin a conversation, or unpin it. Nothing else in it changes."""
         self._write(chat_id, {**self._read(chat_id), "pinned": on})
+
+    def put_in_group(self, chat_id: str, group: dict) -> None:
+        """Put a conversation in a group, or in none ({}). Nothing else changes."""
+        self._write(chat_id, {**self._read(chat_id), "group": group})
 
     def _write(self, chat_id: str, data: dict) -> None:
         with atomic_write(self._folder(chat_id) / FILE, "w", encoding="utf-8",

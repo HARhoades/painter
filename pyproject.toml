@@ -33,6 +33,7 @@ include = ["painter*"]
 
 [tool.setuptools.package-data]
 "painter.formats" = ["*.md"]
+"painter.prompts" = ["*.md"]
 "painter.gui" = ["fonts/*.ttf", "fonts/*.txt", "icons/*.svg"]
 
 [tool.pytest.ini_options]
