@@ -5,6 +5,10 @@
   assignment_group_id      the gradebook group it was put in
   quiz: {pushed, remote}   the quiz's settings as sent, and as Canvas had them after
   items: {card id: {canvas_id, pushed, remote}}
+  (quiz and items also: unverified, what was sent and not read back yet)
+  creating: {card id: payload}   questions being added when a push was interrupted
+  creating_quiz: true      the quiz itself was being made when a push was interrupted
+  republish: true          a push of a published quiz began and hasn't ended
   media: {media/<file>: {sha256, url, file_id}}        images in text (course files)
   hotspot_media: {media/<file>: {sha256, url}}        hot spot images (quiz API)
   pushed_at
@@ -55,9 +59,11 @@ def load_binding(draft: Path, base_url: str, course_id: int) -> dict:
     return {**new_binding(base_url, course_id), **data}
 
 
-def save_binding(draft: Path, binding: dict, base_url: str) -> Path:
+def save_binding(draft: Path, binding: dict, base_url: str, pushed: bool = True) -> Path:
+    """pushed=False: the record is brought in line, but nothing was sent now."""
     f = binding_file(draft, base_url, binding["course_id"])
-    binding["pushed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if pushed:
+        binding["pushed_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     text = json.dumps(binding, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
     with atomic_write(f, "w", durable=True, encoding="utf-8", newline="\n") as fh:
         fh.write(text)

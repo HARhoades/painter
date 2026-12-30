@@ -16,10 +16,13 @@ from painter.services.quiz_sync import (
 
 def confirm(parent, plan) -> bool:
     where = plan.binding.get("assignment_id")
+    published = ("The quiz is published again at the end." if plan.republish else
+                 "The quiz stays published." if plan.published else
+                 "The quiz isn't published by the push.")
     return QMessageBox.question(
         parent, "Push to Canvas?",
         f"Make {plan.total} change(s) in {'the quiz' if where else 'a new quiz'} in this "
-        "course? The quiz isn't published by the push.",
+        f"course? {published}",
         QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel) == QMessageBox.Yes
 
 
@@ -54,6 +57,7 @@ class QuizPushView(View):
         self.confirm = confirm
         win.runner.finished.connect(self._finished)
         win.runner.failed.connect(self._failed)
+        win.runner.cancelled.connect(self._stopped)
 
     # ---- checking ----
     def enter(self, path=None, **kw):
@@ -90,9 +94,20 @@ class QuizPushView(View):
             self.show_result(value)
 
     def _failed(self, exc) -> None:
-        if self._busy:
-            self._busy = None
+        busy, self._busy = self._busy, None
+        if busy:
             show_problem(self.banner, exc, self.win.open_settings)
+            self.again_btn.setEnabled(True)
+            if busy == "push":
+                self.banner.text.setText(self.banner.text.text() + " What was done before "
+                                         "this is recorded: Check again shows what's left.")
+
+    def _stopped(self, _result) -> None:
+        busy, self._busy = self._busy, None
+        if busy:
+            self.again_btn.setEnabled(True)
+            self.banner.set("info", "Stopped", "Nothing was sent. Check again when you're "
+                            "ready.")
 
     # ---- the plan ----
     def show_plan(self, plan) -> None:

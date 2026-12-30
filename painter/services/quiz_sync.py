@@ -12,7 +12,9 @@ the next push compares against is written from what Canvas actually holds.
 Nothing is published: a new quiz stays unpublished, an existing one keeps
 its state. Canvas has a known issue where updating a published New Quiz
 through the API unpublishes it; if that happens, the push publishes it again
-and says so.
+and says so, also when a later step fails. The record notes that a push of a
+published quiz has begun, so if Canvas can't be reached to publish it again,
+the next push offers to.
 """
 from __future__ import annotations
 
@@ -25,13 +27,13 @@ import requests
 from painter.canvas.client import Canvas
 from painter.domain.naming import slug
 from painter.errors import CanvasHTTPError, NotFound, QuizFileError
-from painter.events import NullReporter, Reporter
+from painter.events import NULL, Reporter, watches_canvas
 from painter.quiz.changes import name_of
 from painter.quiz.document import set_in_canvas_on
 from painter.quiz.sync import (
     ADD, CANVAS_CHANGED, CANVAS_ONLY, CANT_CREATE, CHANGE, CONFLICT, DELETE,
-    DELETED_IN_CANVAS, PUSHABLE, QuizDiff, compare, covers, desired_order, differences,
-    hotspot_media, item_payload, local_media, quiz_payload, remote_item_payload,
+    DELETED_IN_CANVAS, PUSHABLE, UNVERIFIED, QuizDiff, compare, desired_order, differences,
+    hotspot_media, item_payload, local_media, quiz_payload, remote_item_payload, settle,
 )
 from painter.quiz.validate import card_label
 from painter.quiz.windows import WindowPlan, describe, plan_overrides, same_dates, windows
@@ -41,6 +43,7 @@ from painter.storage.quizbind import (
 )
 
 IMAGES_FOLDER = "Quiz images"
+CANVAS_ERRORS = (CanvasHTTPError, requests.ConnectionError, requests.Timeout)
 
 
 @dataclass(frozen=True)
@@ -64,7 +67,8 @@ class PushPlan:
     notes: list[str] = field(default_factory=list)
     group_to_create: str | None = None
     attempts: bool = False                   # students have submitted this quiz
-    published: bool | None = None
+    published: bool | None = None            # as it should be after the push
+    republish: bool = False                  # an interrupted push left it unpublished
     hashes: dict = field(default_factory=dict)
     uploads: list[str] = field(default_factory=list)       # images in text
     hot_uploads: list[str] = field(default_factory=list)   # hot spot images
@@ -77,7 +81,7 @@ class PushPlan:
         d = self.diff
         force = self.request.overwrite_canvas_changes or self.replace_quiz
         return d is not None and (d.quiz in (ADD, CHANGE) or
-                                  (d.quiz in (CONFLICT, CANVAS_CHANGED) and force))
+                                  (d.quiz in (CONFLICT, CANVAS_CHANGED, UNVERIFIED) and force))
 
     @property
     def total(self) -> int:
@@ -86,7 +90,7 @@ class PushPlan:
             return 0
         return (int(self.quiz_selected) + len(self.diff.doing()) + int(self.diff.moved) +
                 len(self.uploads) + len(self.hot_uploads) + int(bool(self.group_to_create)) +
-                len(self.windows.actions))
+                len(self.windows.actions) + int(self.republish))
 
 
 @dataclass
@@ -109,6 +113,10 @@ def _remote(canvas: Canvas, plan: PushPlan):
     and the quiz still exists there."""
     b, cid = plan.binding, plan.request.course_id
     if not b.get("assignment_id"):
+        if b.get("creating_quiz"):
+            plan.notes.append("The last push was interrupted while it was making the quiz. "
+                              f"If Canvas already has {plan.doc.get('title')!r}, delete that "
+                              "copy: this push makes a new one.")
         return None, []
     try:
         quiz = canvas.new_quiz(cid, b["assignment_id"])
@@ -122,7 +130,14 @@ def _remote(canvas: Canvas, plan: PushPlan):
         fresh.update(media=b.get("media") or {}, assignment_group_id=None)
         plan.binding = fresh
         return None, []
-    plan.published = bool(assignment.get("published"))
+    now = bool(assignment.get("published"))
+    plan.republish = bool(b.get("republish")) and not now
+    plan.published = now or plan.republish
+    stale = bool(b.pop("republish", None)) and now           # published by hand since
+    if settle(b, quiz, items) or stale:                      # an interrupted push
+        save_binding(plan.request.draft, b, plan.base_url, pushed=False)
+    if plan.republish:
+        b["republish"] = True
     plan.attempts = bool(assignment.get("has_submitted_submissions"))
     return quiz, items
 
@@ -184,9 +199,9 @@ def _attempt_rules(plan: PushPlan) -> None:
                               "(allow it with --delete-with-attempts, or tick it).")
 
 
-def plan_push(canvas: Canvas, req: PushRequest, reporter: Reporter | None = None) -> PushPlan:
+@watches_canvas()
+def plan_push(canvas: Canvas, req: PushRequest, reporter: Reporter = NULL) -> PushPlan:
     """Read the draft and Canvas and work out what a push would do."""
-    reporter = reporter or NullReporter()
     plan = PushPlan(req, canvas.base)
     (check,) = check_drafts([req.draft])
     if check.error:
@@ -220,7 +235,9 @@ def _canvas_changes_note(d) -> str:
     """One plain summary of what was edited in Canvas since the last push."""
     parts = []
     for state, words in ((CANVAS_CHANGED, "changed in Canvas only"),
-                         (CONFLICT, "changed in both Canvas and Painter")):
+                         (CONFLICT, "changed in both Canvas and Painter"),
+                         (UNVERIFIED, "sent but not checked, because the push was "
+                                      "interrupted")):
         n = sum(x.state == state for x in d.items)
         quiz = d.quiz == state
         if n or quiz:
@@ -317,16 +334,25 @@ def _push_quiz(run: _Run) -> None:
         return
     payload = quiz_payload(plan.doc, run.b, plan.hashes)
     if plan.diff.quiz == ADD:
-        q = run.canvas.create_new_quiz(run.cid, payload)
+        run.b["creating_quiz"] = True
+        run.save()
+        try:
+            q = run.canvas.create_new_quiz(run.cid, payload)
+        except CanvasHTTPError as exc:
+            if exc.response is not None and exc.response.status_code < 500:
+                run.b.pop("creating_quiz")                   # refused: nothing was made
+                run.save()
+            raise
+        run.b.pop("creating_quiz")
         run.b.update(assignment_id=int(q.get("assignment_id") or q["id"]), items={},
-                     quiz={"pushed": payload, "remote": None})
+                     quiz={"pushed": None, "remote": None, "unverified": payload})
         run.result.assignment_id = run.aid
         run.save()
         run.did(f"quiz made in Canvas (assignment {run.aid}, unpublished)")
     else:
+        run.b["quiz"] = {**(run.b.get("quiz") or {}), "unverified": payload}
+        run.save()                                           # before it's sent
         run.canvas.update_new_quiz(run.cid, run.aid, payload)
-        run.b["quiz"] = {**(run.b.get("quiz") or {}), "pushed": payload}
-        run.save()
         run.did("quiz settings updated")
     run.tick("quiz")
 
@@ -351,7 +377,7 @@ def _push_windows(run: _Run) -> None:
                 owned.pop(a.section_id, None)
             run.save()
             run.did(line)
-        except (CanvasHTTPError, requests.ConnectionError, requests.Timeout) as exc:
+        except CANVAS_ERRORS as exc:
             run.failed(line, exc)
         run.tick(line)
 
@@ -379,30 +405,27 @@ def _push_items(run: _Run) -> None:
             continue
         try:
             _push_one(run, d, cards, position)
-        except (CanvasHTTPError, requests.ConnectionError, requests.Timeout) as exc:
-            if not (d.state in (ADD, DELETED_IN_CANVAS) and _made_anyway(run, d, cards)):
+        except CANVAS_ERRORS as exc:
+            if not (d.state in (ADD, DELETED_IN_CANVAS) and _made_anyway(run, d)):
                 run.failed(d.label, exc)
         run.tick(d.label)
 
 
-def _made_anyway(run: _Run, d, cards: dict) -> bool:
+def _made_anyway(run: _Run, d) -> bool:
     """After an add failed: an error doesn't prove Canvas didn't make the item
     (adds are never retried). Look for it among the items no card is bound to;
-    if it's there, record it rather than make it again next time."""
-    payload = item_payload(cards[d.item_id], run.b, run.plan.hashes)
-    bound = {str(s.get("canvas_id")) for s in run.b["items"].values()}
+    if it's there, record it rather than make it again next time. If Canvas
+    can't be asked now, the record's "creating" has the next push look."""
     try:
         remote = run.canvas.new_quiz_items(run.cid, run.aid)
-    except CanvasHTTPError:
+    except CANVAS_ERRORS:
         return False
-    hit = next((q for q in remote if str(q.get("id")) not in bound and
-                covers(payload, remote_item_payload(q))), None)
-    if hit is None:
-        return False
-    run.b["items"][d.item_id] = {"canvas_id": str(hit["id"]), "pushed": payload,
-                                 "remote": None}
-    run.pushed.add(d.item_id)
+    was = (run.b["items"].get(d.item_id) or {}).get("canvas_id")
+    settle(run.b, None, remote)
     run.save()
+    if (run.b["items"].get(d.item_id) or {}).get("canvas_id") in (None, was):
+        return False
+    run.pushed.add(d.item_id)
     run.did(f"{d.label} added (Canvas answered with an error but had made it)")
     return True
 
@@ -416,18 +439,21 @@ def _push_one(run: _Run, d, cards: dict, position: dict) -> None:
         return
     payload = item_payload(cards[d.item_id], run.b, run.plan.hashes)
     if d.state in (ADD, DELETED_IN_CANVAS):
+        run.b.setdefault("creating", {})[d.item_id] = payload
+        run.save()                                           # before it's sent
         made = run.canvas.create_quiz_item(run.cid, run.aid,
                                            {**payload, "position": position[d.item_id]})
-        run.b["items"][d.item_id] = {"canvas_id": str(made["id"]), "pushed": payload,
-                                     "remote": None}
+        run.b["creating"].pop(d.item_id)
+        run.b["items"][d.item_id] = {"canvas_id": str(made["id"]), "pushed": None,
+                                     "remote": None, "unverified": payload}
         run.pushed.add(d.item_id)
         run.save()
         run.did(f"{d.label} added")
     else:
+        run.b["items"][d.item_id]["unverified"] = payload
+        run.save()                                           # before it's sent
         run.canvas.update_quiz_item(run.cid, run.aid, d.canvas_id, payload)
-        run.b["items"][d.item_id]["pushed"] = payload
         run.pushed.add(d.item_id)
-        run.save()
         run.did(f"{d.label} updated")
 
 
@@ -457,59 +483,99 @@ def _verify(run: _Run) -> None:
     quiz = run.canvas.new_quiz(run.cid, run.aid)
     remote = {str(q["id"]): q for q in run.canvas.new_quiz_items(run.cid, run.aid)}
     snap = run.b.get("quiz") or {}
-    if snap.get("pushed") and run.plan.quiz_selected:
-        view = {k: quiz.get(k) for k in snap["pushed"]}
-        off = differences(snap["pushed"], view)
+    sent = snap.get("unverified")
+    if sent and run.plan.quiz_selected:
+        view = {k: quiz.get(k) for k in sent}
+        off = differences(sent, view)
         if off:
             run.result.unverified.append(f"quiz settings: Canvas holds a different "
                                          f"{_names(off)} from what was sent")
-        run.b["quiz"] = {"pushed": snap["pushed"], "remote": view}
+        run.b["quiz"] = {"pushed": sent, "remote": view}
     for item_id, s in run.b["items"].items():
         qi = remote.get(str(s.get("canvas_id")))
-        if qi is None or not s.get("pushed") or item_id not in run.pushed:
+        if qi is None or not s.get("unverified") or item_id not in run.pushed:
             continue
-        mine = remote_item_payload(qi)
-        off = differences(s["pushed"], mine)
+        mine, sent = remote_item_payload(qi), s.pop("unverified")
+        off = differences(sent, mine)
         if off:
             label = run.labels.get(item_id, f"question {item_id[:8]}")
             run.result.unverified.append(f"{label}: Canvas holds a different "
                                          f"{_names(off)} from what was sent")
-        s["remote"] = mine
+        s.update(pushed=sent, remote=mine)
+    settle(run.b, quiz, list(remote.values()))      # changes that failed: did they arrive?
     run.save()
     run.tick("verify")
 
 
 def _republish(run: _Run) -> None:
-    if not run.plan.published:
+    if not run.plan.published or not run.b.get("assignment_id"):
         return
     if not run.canvas.assignment(run.cid, run.aid).get("published"):
         run.canvas.set_assignment_published(run.cid, run.aid, True)
         run.result.notes.append("Canvas unpublished the quiz when it was updated (a known "
                                 "Canvas issue); Painter published it again.")
+    if run.b.pop("republish", None):
+        run.save()
+    if run.plan.republish:
+        run.did("quiz published again")
+        run.tick("publish")
 
 
-def execute_push(canvas: Canvas, plan: PushPlan,
-                 reporter: Reporter | None = None) -> PushResult:
-    """Make the planned changes, then verify. Never called with plan.errors."""
+def _republish_after(run: _Run) -> None:
+    """A step failed: publish the quiz again all the same, if Canvas answers."""
+    if not run.plan.published:
+        return
+    try:
+        _republish(run)
+    except CANVAS_ERRORS:
+        run.result.notes.append("This quiz was published, and Canvas may have unpublished it "
+                                "during the push. Canvas couldn't be asked: check it there, or "
+                                "push again to publish it.")
+
+
+@watches_canvas(cancellable=False)
+def execute_push(canvas: Canvas, plan: PushPlan, reporter: Reporter = NULL) -> PushResult:
+    """Make the planned changes, then verify. Never called with plan.errors.
+
+    If Canvas fails partway, the result says what was done and where it stopped;
+    if nothing was done yet, the error is raised."""
     if plan.errors:
         raise QuizFileError("the draft has problems to fix before it can be pushed")
-    run = _Run(canvas, plan, reporter or NullReporter())
+    run = _Run(canvas, plan, reporter)
+    if plan.published and run.b.get("assignment_id"):
+        run.b["republish"] = True                # until the end: see _republish
+        run.save()
+    try:
+        _steps(run)
+        _republish(run)
+    except CANVAS_ERRORS as exc:
+        _republish_after(run)
+        if not run.result.done:
+            raise
+        run.failed("the push stopped here, before the rest was sent or checked", exc)
+        run.result.notes.append("What was done is recorded. Check again to see what's left "
+                                "to push.")
+    except BaseException:
+        _republish_after(run)
+        raise
+    if plan.manual:
+        run.result.notes.append("Set these in the quiz's Settings tab in Canvas: " +
+                                "; ".join(plan.manual))
+    return run.result
+
+
+def _steps(run: _Run) -> None:
     _make_group(run)
     _upload_text_images(run)
     _push_quiz(run)
     if not run.b.get("assignment_id"):
-        return run.result
+        return
     _push_windows(run)
     _upload_hotspot_images(run)
     _push_items(run)
     _order(run)
     _verify(run)
     _verify_windows(run)
-    _republish(run)
-    if plan.manual:
-        run.result.notes.append("Set these in the quiz's Settings tab in Canvas: " +
-                                "; ".join(plan.manual))
-    return run.result
 
 
 # ---- describing --------------------------------------------------------------------------
@@ -538,6 +604,10 @@ SECTIONS = (
     ("canvas", (CANVAS_CHANGED,), "Changed in Canvas only",
      "Edited in Canvas since the last push; the draft hasn't changed. Canvas's version "
      "is kept unless ticked; ticking puts the draft's version back."),
+    ("unchecked", (UNVERIFIED,), "Sent, but not checked",
+     "The last push was interrupted before Painter could read these back, and Canvas "
+     "doesn't hold exactly what was sent: Canvas may have tidied the text, or someone may "
+     "have edited it. Canvas's version is kept unless ticked."),
     ("new", (ADD,), "New in Painter", "Added to the draft; pushing adds them to Canvas."),
     ("removed", (DELETE,), "Removed from the draft",
      "Still in Canvas. Ticked ones are removed from Canvas."),
@@ -547,6 +617,7 @@ SECTIONS = (
      "Only in Canvas, or a kind Canvas's API can't create; left as they are."),
 )
 TICK = {CONFLICT: "send the draft's version", CANVAS_CHANGED: "send the draft's version",
+        UNVERIFIED: "send the draft's version",
         DELETE: "remove it from Canvas", DELETED_IN_CANVAS: "add it again"}
 
 
@@ -554,7 +625,7 @@ def _entry_lines(state: str, in_painter: list[str], in_canvas: list[str]) -> lis
     if state == CONFLICT:
         return [f"In Painter: {x}" for x in in_painter] + \
             [f"In Canvas: {x}" for x in in_canvas]
-    return list(in_painter if state == CHANGE else in_canvas if state == CANVAS_CHANGED
+    return list(in_painter if state == CHANGE else in_canvas if state in (CANVAS_CHANGED, UNVERIFIED)
                 else [])
 
 
@@ -591,6 +662,9 @@ def also_lines(plan: PushPlan) -> list[str]:
     lines += [describe(a) for a in plan.windows.actions]
     if plan.diff.moved:
         lines.append("~ put the questions in the draft's order")
+    if plan.republish:
+        lines.append("~ publish the quiz again (a push that was interrupted left it "
+                     "unpublished)")
     return lines
 
 

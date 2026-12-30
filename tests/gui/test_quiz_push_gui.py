@@ -88,3 +88,31 @@ def test_problems_in_the_draft_block_the_push(setup, qtbot):
     checked(window, qtbot, view.check)
     assert view.banner.title.text() == "Fix the draft first"
     assert not view.push_btn.isEnabled()
+
+
+def test_a_push_that_fails_can_be_checked_again(setup, qtbot, monkeypatch):
+    import requests
+    window, nq, editor, view, folder = setup
+    checked(window, qtbot, editor.push)
+
+    def no(*a, **k):
+        raise requests.ConnectionError("dropped")
+    with monkeypatch.context() as m:
+        m.setattr("painter.canvas.client.Canvas.create_new_quiz", no)
+        with qtbot.waitSignal(window.runner.failed, timeout=5000):
+            view.push()
+    assert view.again_btn.isEnabled() and "can't be reached" in view.banner.title.text()
+    assert "Check again shows what's left" in view.banner.text.text()
+
+
+def test_stopping_the_check_leaves_the_screen_usable(setup, qtbot, monkeypatch):
+    from painter.errors import Cancelled
+    window, nq, editor, view, folder = setup
+
+    def stopped(*a, **k):
+        raise Cancelled("stopped")
+    monkeypatch.setattr("painter.gui.views.quiz_push.plan_push", stopped)
+    with qtbot.waitSignal(window.runner.cancelled, timeout=5000):
+        editor.push()
+    assert view.banner.title.text() == "Stopped" and view._busy is None
+    assert view.again_btn.isEnabled()

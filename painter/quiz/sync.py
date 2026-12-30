@@ -11,6 +11,12 @@ someone changed it in Canvas. Comparing like with like (Painter's payload with
 Painter's, Canvas's with Canvas's) keeps keys Canvas adds on save from looking
 like edits.
 
+"unverified" is a payload sent but not read back yet, written before it is
+sent. If a push is interrupted, settle() compares Canvas with it: Canvas has
+it (done), Canvas is as it was before (it never arrived; still to send), or
+Canvas holds something else, which may be Canvas tidying the text or somebody's
+edit. Only that last one is left as UNVERIFIED, for the user to decide.
+
 Images: a draft refers to media/<file>. For a course, images already uploaded
 (the binding's "media") are swapped for their Canvas address; one not uploaded
 yet becomes "painter-media:<path>", which never matches anything, so the
@@ -34,13 +40,14 @@ SRC = re.compile(r'(<img\b[^>]*?\bsrc=")([^"]*)(")')
 # Item states (plan section 3.3)
 UNCHANGED, ADD, CHANGE, CANVAS_CHANGED, CONFLICT = (
     "unchanged", "add", "change", "changed in Canvas", "conflict")
+UNVERIFIED = "sent, not checked"
 DELETE, DELETED_IN_CANVAS, CANVAS_ONLY, CANT_CREATE = (
     "delete", "deleted in Canvas", "Canvas only", "can't be created")
 
 
 # What a push can do to a question when it's selected (changed in Canvas,
 # conflict: the draft replaces it; deleted in Canvas: added again).
-PUSHABLE = (ADD, CHANGE, CONFLICT, CANVAS_CHANGED, DELETE, "deleted in Canvas")
+PUSHABLE = (ADD, CHANGE, CONFLICT, CANVAS_CHANGED, UNVERIFIED, DELETE, DELETED_IN_CANVAS)
 
 
 # ---- normalizing ----------------------------------------------------------------
@@ -76,7 +83,10 @@ def canon(value):
         return int(value)
     if isinstance(value, str):
         text = _norm_html(value)
-        return int(text) if text.isdigit() and len(text) < 16 else text   # "657980" == 657980
+        # "657980" == 657980, but "0101" is an answer of its own, not 101.
+        number = text.isascii() and text.isdigit() and len(text) < 16 and \
+            (text == "0" or text[0] != "0")
+        return int(text) if number else text
     return value
 
 
@@ -246,7 +256,7 @@ def sides(state: str, local, pushed, remote, remote_base) -> tuple[list, list]:
     """(changed in Painter, changed in Canvas), in words, for the states that have them."""
     mine = changes(canon(local), canon(pushed)) if state in (CHANGE, CONFLICT) else []
     theirs = changes(canon(remote), canon(remote_base)) \
-        if state in (CANVAS_CHANGED, CONFLICT) else []
+        if state in (CANVAS_CHANGED, CONFLICT, UNVERIFIED) else []
     return mine, theirs
 
 
@@ -258,6 +268,55 @@ def classify(local, pushed, remote, remote_base) -> str:
     theirs = _changed(remote, remote_base)
     return CONFLICT if mine and theirs else CHANGE if mine else \
         CANVAS_CHANGED if theirs else UNCHANGED
+
+
+def settle(binding: dict, remote_quiz: dict | None, remote_items: list[dict]) -> bool:
+    """After an interrupted push: work out what reached Canvas, and bring the
+    binding in line. True if it changed. Whatever stays "unverified" is neither
+    what was sent nor what Canvas had before."""
+    before = copy.deepcopy(binding)
+    by_id = {str(qi.get("id")): remote_item_payload(qi) for qi in remote_items or []}
+    items = binding.get("items") or {}
+    bound = {str(s.get("canvas_id")) for s in items.values()}
+    for item_id, sent in list((binding.get("creating") or {}).items()):
+        made = next((c for c, r in by_id.items() if c not in bound and covers(sent, r)), None)
+        if made is not None:                      # Canvas made it, but the answer was lost
+            items[item_id] = {"canvas_id": made, "pushed": None, "remote": None,
+                              "unverified": sent}
+            bound.add(made)
+        del binding["creating"][item_id]
+    for snap in items.values():
+        _settle_one(snap, by_id.get(str(snap.get("canvas_id"))), snap.get("remote"))
+    quiz = binding.get("quiz")
+    if quiz and remote_quiz is not None:
+        sent = quiz.get("unverified") or quiz.get("pushed") or {}
+        base = quiz.get("remote")             # limited, like the view, to what was sent
+        _settle_one(quiz, _remote_quiz_view(remote_quiz, sent),
+                    None if base is None else {k: base.get(k) for k in sent})
+    return binding != before
+
+
+def _settle_one(snap: dict, remote: dict | None, base: dict | None) -> None:
+    sent = snap.get("unverified")
+    if sent is None and base is None:             # a record from before "unverified"
+        sent = snap.get("pushed")
+    if remote is None or sent is None:
+        return
+    if covers(sent, remote):
+        snap.update(pushed=sent, remote=remote)
+        snap.pop("unverified", None)
+    elif base is not None and not _changed(remote, base):
+        snap.pop("unverified", None)              # it never arrived
+    else:
+        snap["unverified"] = sent
+
+
+def state_of(local, snap: dict, remote) -> tuple[str, dict | None, dict | None]:
+    """(state, what Painter sent, what Canvas had after) for one question or the quiz."""
+    if remote is not None and snap.get("unverified") is not None:
+        return UNVERIFIED, snap["unverified"], snap["unverified"]
+    pushed, base = snap.get("pushed"), snap.get("remote")
+    return classify(local, pushed, remote, base), pushed, base
 
 
 def creatable(item: dict) -> bool:
@@ -281,10 +340,10 @@ def _quiz_state(doc, binding, remote_quiz, hashes, overwrite) -> tuple:
     if not binding.get("assignment_id") or remote_quiz is None:
         return ADD, [], True, ([], [])
     remote = _remote_quiz_view(remote_quiz, local)
-    state = classify(local, snap.get("pushed"), remote, snap.get("remote"))
-    fields = _fields(local, snap.get("pushed") or {}) if state in (CHANGE, CONFLICT) else \
-        _fields(remote, snap.get("remote") or {}) if state == CANVAS_CHANGED else []
-    both = sides(state, local, snap.get("pushed"), remote, snap.get("remote"))
+    state, pushed, base = state_of(local, snap, remote)
+    fields = _fields(local, pushed or {}) if state in (CHANGE, CONFLICT) else \
+        _fields(remote, base or {}) if state in (CANVAS_CHANGED, UNVERIFIED) else []
+    both = sides(state, local, pushed, remote, base)
     return state, fields, state == CHANGE or (state == CONFLICT and overwrite), both
 
 
@@ -301,12 +360,11 @@ def _item_diff(n, item, binding, remote_items, hashes, overwrite, recreate) -> I
                         selected=recreate and creatable(item))
     local = item_payload(item, binding, hashes)
     mine = remote_item_payload(remote)
-    state = classify(local, snap.get("pushed"), mine, snap.get("remote"))
-    fields = _fields(local, snap.get("pushed") or {}) if state in (CHANGE, CONFLICT) else \
-        _fields(mine, snap.get("remote") or {}) if state == CANVAS_CHANGED else []
-    sel = state == CHANGE or (state in (CONFLICT, CANVAS_CHANGED) and overwrite)
-    mine_words, theirs_words = sides(state, local, snap.get("pushed"), mine,
-                                     snap.get("remote"))
+    state, pushed, base = state_of(local, snap, mine)
+    fields = _fields(local, pushed or {}) if state in (CHANGE, CONFLICT) else \
+        _fields(mine, base or {}) if state in (CANVAS_CHANGED, UNVERIFIED) else []
+    sel = state == CHANGE or (state in (CONFLICT, CANVAS_CHANGED, UNVERIFIED) and overwrite)
+    mine_words, theirs_words = sides(state, local, pushed, mine, base)
     return ItemDiff(state, item["id"], snap.get("canvas_id"), label, fields, sel,
                     mine_words, theirs_words)
 
