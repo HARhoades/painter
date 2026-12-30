@@ -15,8 +15,8 @@ import time
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QAbstractItemView, QApplication, QLayout, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar,
-    QScrollArea, QSplitter, QVBoxLayout, QWidget,
+    QAbstractItemView, QApplication, QLineEdit, QListWidget, QListWidgetItem, QPlainTextEdit,
+    QProgressBar, QSplitter, QVBoxLayout, QWidget,
 )
 
 from painter.gui.grade_summary import StripFigures, SummaryStrip
@@ -25,45 +25,23 @@ from painter.gui.views.grade_late import LateCard, LateMixin, LateQuestion
 from painter.gui.views.grade_notes import NotesMixin
 from painter.gui.views.grade_saving import SavingMixin
 from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
-from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
+from painter.gui.grade_panes import CodeRows, ScoreView, column, scroller
+from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow
 from painter.gui.views import View
 from painter.gui.views.grade_setup import ask, rebuild_text, tell
 from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label, plain
-from painter.rubric import fmt, fmt_grade, summarize, time_left
-from painter.rubric.model import INSTRUCTOR, PER
+from painter.rubric import fmt_grade, summarize, time_left
 from painter.services.grade_edits import EditRefused, FileChanged
 from painter.services.grade_files import GradeFileError
-from painter.services.grading_actions import GROUP, INDIVIDUAL, Editor, describe
+from painter.services.grading_actions import GROUP, INDIVIDUAL, Editor
 from painter.services.submission_files import find_root, rules_from
 from painter.services.grading_session import (
     TimeKeeper, comment_for, export_grades, grading_units, is_done, mark_done, result_for,
 )
 
 
-def scroller(inner: QWidget) -> QScrollArea:
-    area = QScrollArea()
-    area.setWidgetResizable(True)
-    area.setWidget(inner)
-    area.setFrameShape(QScrollArea.NoFrame)
-    # Rows wrap to the width; a pane dragged narrower than its content scrolls
-    # sideways rather than cutting the content off.
-    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-    if inner.layout() is not None:          # scroll rather than squash when content grows
-        inner.layout().setSizeConstraint(QLayout.SetMinimumSize)
-    return area
-
-
 EXPORT_ERRORS = (FileChanged, EditRefused, GradeFileError, OSError, UnicodeDecodeError)
-PANE_PADDING = 10             # inside each pane, off its edges
 SPLITTER_HANDLE = 14         # the gap between panes, with the divider line in it
-
-
-def column() -> tuple[QWidget, QVBoxLayout]:
-    w = QWidget()
-    lay = QVBoxLayout(w)
-    lay.setContentsMargins(*[PANE_PADDING] * 4)
-    lay.setSpacing(8)
-    return w, lay
 
 
 # Side by side: the four panes fit a 1366-pixel-wide window beside the sidebar, the
@@ -335,42 +313,30 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.quick.setAccessibleName("Code entry")
         self.quick.returnPressed.connect(self.apply_quick)
         lay.addWidget(self.quick)
-        self.notes = label("", "muted", wrap=True)
-        lay.addWidget(self.notes)
-        self.cats_widget, self.cats_layout = column()
-        self.cats_layout.setContentsMargins(0, 0, 8, 0)     # clear of the scroll bar
-        lay.addWidget(scroller(self.cats_widget), 1)
+        self.codes = CodeRows()
+        self.codes.toggled.connect(self.toggle)
+        self.codes.counted.connect(self.count)
+        self.codes.entered.connect(self.instructor)
+        lay.addWidget(self.codes, 1)
         return w
 
     def _score_pane(self) -> QWidget:
         w, lay = column()
-        self.total = label("", "big")
-        self.state = label("", "muted")
-        lay.addLayout(hbox(self.total, None, self.state))
+        view = self.score_view = ScoreView()
+        self.total, self.state, self.comment = view.total, view.state, view.comment
+        self.errors, self.flags, self.warnings = view.errors, view.flags, view.warnings
+        lay.addWidget(view)
         self.who = label("", wrap=True)
-        lay.addWidget(self.who)
+        view.middle.addWidget(self.who)
         self.group_box = Card()
         self.group_title = label("", "h2", wrap=True)
         self.group_box.body.addWidget(self.group_title)
         self.group_members = QVBoxLayout()
         self.group_box.body.addLayout(self.group_members)
-        lay.addWidget(self.group_box)
+        view.middle.addWidget(self.group_box)
         self.late_card = LateCard(self)                  # a late student's penalty (G11)
         self.late_card.hide()
-        lay.addWidget(self.late_card)
-        self.bars = QVBoxLayout()
-        lay.addLayout(self.bars)
-        self.errors, self.flags, self.warnings = Banner(), Banner(), Banner()
-        for b in (self.errors, self.flags, self.warnings):
-            lay.addWidget(b)
-        lay.addLayout(hbox(label("Comment", "h2"), None,
-                           button("Copy", "link", self.copy_comment)))
-        self.comment = QPlainTextEdit()
-        self.comment.setObjectName("comment")
-        self.comment.setReadOnly(True)
-        self.comment.setAccessibleName("The comment as it will be written")
-        self.comment.setMinimumHeight(170)
-        lay.addWidget(self.comment)
+        view.middle.addWidget(self.late_card)
         self.note_label = label("", "h2", wrap=True)
         self.note = QPlainTextEdit()
         self.note.setAccessibleName("Note at the end of the comment")
@@ -448,7 +414,8 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
             f"Section {s.section_title}" if s.section_title else "", s.instructor,
             s.rubric.title, s.grade_file.name) if x))
         self.head_sub.setVisible(True)
-        self._build_rubric()
+        self.codes.build(s)
+        self.rows, self.cats = self.codes.rows, self.codes.cats
         self.open_notes()                            # saved notes for this rubric (G10)
         self.arrange()
         self.key = s.current if s.current in s.keys else (s.keys[0] if s.keys else None)
@@ -509,38 +476,6 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
             return
         g = self.s.group_of(self.key)
         self.timekeeper.focus(g.members if g and self.scope == GROUP else [self.key])
-
-    # ---- the rubric pane ----
-    def _build_rubric(self) -> None:
-        clear(self.cats_layout)
-        self.rows, self.cats = {}, {}
-        for cat in self.s.rubric.categories:
-            box = CategoryBox(cat)
-            self.cats[cat.id] = box
-            subs = cat.subcategories or [None]
-            for sub in subs:
-                if sub is not None:
-                    box.add_sub(sub.id)
-                for code in [c for c in cat.codes if c.sub == (sub.id if sub else None)
-                             or (sub is None and not cat.subcategories)]:
-                    self._add_row(box, code)
-            for code in [c for c in cat.codes if cat.subcategories and not c.sub]:
-                self._add_row(box, code)
-            self.cats_layout.addWidget(box)
-        self.cats_layout.addStretch(1)
-        notes = list(self.s.rubric.notes)
-        notes += [f"{', '.join(lim.codes)}: up to {lim.max} together. {lim.note}".strip()
-                  for cat in self.s.rubric.categories for lim in cat.limits]
-        self.notes.setText("<br>".join(notes))
-        self.notes.setVisible(bool(notes))
-
-    def _add_row(self, box: CategoryBox, code) -> None:
-        row = CodeRow(code, describe(self.s, code.code))
-        row.toggled.connect(self.toggle)
-        row.counted.connect(self.count)
-        row.entered.connect(self.instructor)
-        self.rows[code.code] = row
-        box.rows_layout.addWidget(row)
 
     # ---- changes ----
     def editor(self) -> Editor:
@@ -732,42 +667,12 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
 
     def refresh_student(self) -> None:
         res = result_for(self.s, self.key)
-        self._rows(res)
+        self.codes.show_result(self.editor(), res, self.s.name_of(self.key))
         self._score(res)
-
-    def _rows(self, res) -> None:
-        ed = self.editor()
-        sel, other, covered = ed.sel, ed.other, ed.covered()
-        name = self.s.name_of(self.key)
-        for code, row in self.rows.items():
-            d = self.s.rubric.codes[code].deduction
-            v, ov = sel.get(code), other.get(code)
-            locked = ed.individual and ov is not None and d.kind != PER
-            src = "shared" if locked or not ed.individual else "individual"
-            line = next((ln for ln in res.lines if ln.code == code and ln.source == src), None)
-            on = v is not None or locked
-            pts = (f"−{fmt(line.points_c)}" if on and line else
-                   "—" if d.kind == INSTRUCTOR else f"−{fmt(d.points_c or 0)}")
-            tag = ""
-            if ov is not None:
-                n = ov if isinstance(ov, int) and not isinstance(ov, bool) else 0
-                tag = (f"Whole group: {n}" if d.kind == PER else "Whole group") if ed.individual \
-                    else (f"+{n} for {name} only" if d.kind == PER else f"Also on {name} only")
-            row.show_state(RowState(on, locked, covered.get(code, ""),
-                                    v if isinstance(v, int) and not isinstance(v, bool) else 0,
-                                    pts, tag, v if isinstance(v, dict) else None))
-        for cat in res.categories:
-            text = (f"−{fmt_grade(cat.ded_c)} off the top" if cat.off_the_top and cat.ded_c else
-                    "Off the top" if cat.off_the_top else
-                    f"{fmt_grade(cat.score_c)} / {fmt_grade(cat.cap_c)}")
-            subs = {s.id: f"{s.name}   {fmt_grade(s.cap_c - s.ded_c)} / {fmt_grade(s.cap_c)}"
-                    for s in cat.subs}
-            self.cats[cat.id].set_scores(text, subs)
 
     def _score(self, res) -> None:
         s, key = self.s, self.key
         g, e = s.group_of(key), s.entry(key)
-        self.total.setText(f"{fmt_grade(res.total_c)}  / {fmt_grade(res.max_c)}")
         done = is_done(s, key)
         self.state.setText("Done" if done else "In progress" if s.state(key).has_work() or g
                            else "Not started")
@@ -775,11 +680,6 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.done_btn.setVisible(not done)
         self.undone_btn.setVisible(done)
         self._group_box(g)
-        self._bars(res)
-        self.errors.set("error", "Fix before marking done", "\n".join(res.errors)) \
-            if res.errors else self.errors.set("info")
-        self.flags.set("attention", "Flag for review", "\n".join(f"{c} {n}" for c, n in res.flags)) \
-            if res.flags else self.flags.set("info")
         flags = list(res.warnings)
         scale = self.session.assignment_scale(s.course_id, s.assignment_id)
         if scale and scale[1] and res.total_c > scale[1] * 100 and res.total_c <= res.max_c:
@@ -789,8 +689,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         if not s.state(key).has_work() and not g and e and (e.grade or e.comments):
             notes.append(f"The grade file already has {'a grade of ' + e.grade if e.grade else 'a comment'} "
                          "for this student; exporting after marking done replaces it.")
-        self.warnings.set("attention" if flags else "info", "", "\n".join(notes)) if notes else self.warnings.set("info")
-        self.comment.setPlainText(comment_for(s, key, res))
+        self.score_view.show_result(res, comment_for(s, key, res), notes, bool(flags))
         self.refresh_late_card()
 
     def _group_box(self, g) -> None:
@@ -800,32 +699,6 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
             return
         self.group_title.setText(g.name)
         self._group_box_controls(g)
-
-    def _bars(self, res) -> None:
-        clear(self.bars)
-        for cat in res.categories:
-            if cat.off_the_top:
-                if cat.ded_c:
-                    self.bars.addWidget(label(f"{cat.name}: −{fmt_grade(cat.ded_c)} off the top",
-                                              "muted"))
-                continue
-            bar = QProgressBar()
-            bar.setObjectName("catbar")
-            bar.setTextVisible(False)
-            bar.setFixedHeight(10)
-            bar.setMinimumWidth(40)
-            bar.setMaximum(max(cat.cap_c, 1))
-            bar.setValue(cat.score_c)
-            self.bars.addLayout(hbox(label(cat.id, "code"), bar,
-                                     label(f"{fmt_grade(cat.score_c)} / {fmt_grade(cat.cap_c)}"),
-                                     spacing=8))
-        if res.adjustment_c:
-            sign = "+" if res.adjustment_c > 0 else "−"
-            self.bars.addWidget(label(f"Adjustments: {sign}{fmt(abs(res.adjustment_c))}", "muted"))
-
-    def copy_comment(self) -> None:
-        QGuiApplication.clipboard().setText(self.comment.toPlainText())
-        self.banner.set("info", "", "Comment copied")
 
     def edit_rubric(self) -> None:
         """The rubric in the editor. Back from it, Grade setup starts this session
