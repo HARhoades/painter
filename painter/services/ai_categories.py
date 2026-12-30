@@ -39,10 +39,10 @@ class Category:
 
 
 CATEGORIES: dict[str, Category] = {c.name: c for c in (
-    Category(GENERAL, "General", "Write a message. Ctrl+Enter sends it."),
+    Category(GENERAL, "General", "Write a message. Enter sends it, Shift+Enter starts a new line."),
     Category(RUBRIC, "Rubric",
              "Say what the rubric is for: the total points, the categories you want, and how "
-             "strict to be. Ctrl+Enter sends it.", "rubric",
+             "strict to be. Enter sends it, Shift+Enter starts a new line.", "rubric",
              (Input(FORMAT, "Painter rubric format"),
               Input(INSTRUCTIONS, "Assignment instructions"),
               Input(OLDER, "An older rubric", optional=True))),

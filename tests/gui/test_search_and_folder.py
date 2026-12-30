@@ -90,7 +90,7 @@ def test_student_search_inside_choose_individuals(setup, qtbot):
     assert p.people_note.text() == "No students match"
 
 
-# ---- Make grade files: search and folder ----
+# ---- Build grading templates: search and folder ----
 def test_make_search_assignments_and_sections(make):
     v = make
     v.a_search.setText("refl")

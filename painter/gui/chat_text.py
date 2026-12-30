@@ -79,21 +79,24 @@ class ReplyText(QTextBrowser):
 
 
 class MessageBox(QPlainTextEdit):
-    """Where the message is written. Enter makes a new line; Ctrl+Enter sends."""
+    """Where the message is written. The keys are Claude's and ChatGPT's: Enter sends,
+    Shift+Enter starts a new line. Enter never adds a line by itself: when nothing can
+    be sent (an answer is coming, say), the text stays as it is."""
 
     def __init__(self, send):
         super().__init__()
         self.send = send
         self.setObjectName("message")
-        self.setPlaceholderText("Write a message. Ctrl+Enter sends it.")
+        self.setPlaceholderText("Write a message")
         self.setAccessibleName("Message")
         self.setTabChangesFocus(True)
         self.setFixedHeight(104)
 
     def event(self, ev):
         if ev.type() == QEvent.KeyPress and ev.key() in (Qt.Key_Return, Qt.Key_Enter) and \
-                ev.modifiers() & Qt.ControlModifier:
-            self.send()
+                not ev.modifiers() & (Qt.ShiftModifier | Qt.AltModifier):
+            if not ev.isAutoRepeat():              # a key held down sends once
+                self.send()
             return True
         return super().event(ev)
 

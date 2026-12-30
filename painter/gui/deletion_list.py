@@ -95,6 +95,7 @@ class DeletionList(QWidget):
             name.setCheckState(Qt.Checked if s.id in ticked else Qt.Unchecked)
             name.setToolTip(s.name)
             note = f"Not deleted: {self.why[s.id]}" if s.id in self.why else s.problem or (
+                "Pinned" if s.pinned else
                 "Used since it was added" if s.used > s.to_delete else "")
             for c, it in enumerate((name, QTableWidgetItem(when(s.used)),
                                     QTableWidgetItem(when(s.to_delete)),

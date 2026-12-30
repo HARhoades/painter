@@ -33,7 +33,7 @@ class GradeFilePrefs(Card):
         self.session = session
         self.body.addWidget(label("Grade files", "h2"))
         self.body.addWidget(label(
-            "Defaults for courses where you haven't chosen yet in Make grade files. "
+            "Defaults for courses where you haven't chosen yet in Build grading templates. "
             "A course keeps its own choice once you change it there.", "muted", wrap=True))
         self.prefix = prefix_combo("Default start of grade file names")
         self.prefix.currentIndexChanged.connect(self._save)

@@ -1,4 +1,4 @@
-"""Make grade files: blank files to fill in, one per section for each assignment,
+"""Build grading templates: blank files to fill in, one per section for each assignment,
 kept in Painter's grade-files folder so Post grades can list them."""
 from __future__ import annotations
 
@@ -43,12 +43,12 @@ def course_grades_folder(root: Path, course) -> Path:
 class GradeFilesMakeView(View):
     name = "grade_files_make"
     section = "gradefiles"
-    title = "Make grade files"
+    title = "Build grading templates"
 
     def __init__(self, win):
         super().__init__(win)
         self.page.addWidget(heading(
-            "Make grade files", "Blank files to fill in: one for each section, for each "
+            "Build grading templates", "Blank files to fill in: one for each section, for each "
             "assignment. Painter keeps them in its grade-files folder, and Post grades "
             "lists them.")[0])
         self.banner = Banner()
@@ -58,7 +58,7 @@ class GradeFilesMakeView(View):
         self.page.addWidget(self._names_card())
         self.page.addWidget(self._where_card())
         self.summary = label("", "h2")
-        self.make_btn = button("Make grade files", "primary", self.make)
+        self.make_btn = button("Build grading templates", "primary", self.make)
         self.page.addLayout(hbox(self.summary, None, self.make_btn))
         self.done = Banner()
         self.page.addWidget(self.done)
@@ -541,7 +541,7 @@ class GradeFilesMakeView(View):
                               prefix_style=self.prefix.currentData(), include_term=on,
                               bases=dict(self.bases))
         self.make_btn.setEnabled(False)
-        self.done.set("info", "Making grade files…", "Reading the roster and instructors.")
+        self.done.set("info", "Building grading templates…", "Reading the roster and instructors.")
         self.maker.start(make_grade_files_for, self.session.task_canvas(), req)
 
     def _made(self, result):

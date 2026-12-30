@@ -908,7 +908,7 @@ never saw confirmed; checking only reads.
 
 Settings › **Grade files** holds the defaults for naming new grade files (the
 prefix, and whether the academic year and semester are added) for courses
-where you haven't chosen yet in Make grade files, and "Ask before saving
+where you haven't chosen yet in Build grading templates, and "Ask before saving
 changes to a grade file" (on at first). Two greyed-out boxes, the due date and
 points possible in the preview, are placeholders for later; the preview
 doesn't ask Canvas for anything today.
@@ -952,8 +952,8 @@ on your network, or at a service. **Ask a model** uses them.
 
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
-each task (Download submissions, Make grade files, Rubrics, Grade with a
-rubric, Post grades, Quizzes, Ask a model) opens it for the chosen course, as the sidebar does. A
+each task (Download submissions, Build grading templates, Rubrics, Grade student
+submissions, Post grades, Quizzes, Ask a model) opens it for the chosen course, as the sidebar does. A
 TA can do whatever their Canvas role allows; when Canvas refuses something,
 the window says so.
 
@@ -1044,7 +1044,7 @@ data" to delete these files; downloaded submissions are not touched.
 **Buttons** that use the beige colouring lighten or darken slightly when the
 pointer is over them.
 
-**Make grade files.** Tick one or more assignments and one or more sections
+**Build grading templates.** Tick one or more assignments and one or more sections
 (each list has "Select all"), and Painter writes one blank file per section
 for each assignment, with every student's name and Canvas ID filled in. The
 same "Instructor" filter narrows the sections.
@@ -1158,7 +1158,7 @@ The quiz library and rubric folders should be folders of your own. If one is
 inside Painter's own folder, Settings and its screen say so, because updating or
 reinstalling Painter could remove what's in it.
 
-**Grade with a rubric.** Grade a section's grade file against a rubric
+**Grade student submissions.** Grade a section's grade file against a rubric
 (see [Rubric files](#rubric-files-painter-rubric)), then post it with
 Post grades. It works without connecting; the course comes from the file.
 1. Pick the grade file (Painter's grade-files folder and any folder chosen
@@ -1555,7 +1555,8 @@ Painter.
    scan, goes only to a model marked in Settings as reading those. A file with
    nothing to read is refused with the reason. The file's name is sent, not its
    folder.
-3. Write a message and press **Send** (or Ctrl+Enter). The answer appears as it is
+3. Write a message and press Enter or **Send**. Shift+Enter starts a new line, as in
+   Claude and ChatGPT. The answer appears as it is
    written. **Stop** keeps what has come. An answer that broke off or reached its
    length limit says so, with **Continue** and **Try again**.
 
@@ -1606,6 +1607,11 @@ message" is what the next one would send, beside the model's context window if t
 is known. Above 80% of it Painter warns and offers **Leave out older messages** and
 **Start fresh** (a new conversation with the ticked files). Above 100% it can't be
 sent.
+
+*Titles and pins.* A conversation is called after its first words. Click the title
+above it to change it, at any time; Enter keeps the change and Esc drops it. **Pin**
+keeps it at the top of the list, and the **Pinned** button over the list shows only
+those. Right-clicking a conversation in the list has both.
 
 An answer can be copied or saved to a file. Nothing in it is run, and its links and
 pictures are never fetched.

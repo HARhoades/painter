@@ -59,7 +59,7 @@ QWidget#topbar { background: ${surface}; border-bottom: 1px solid ${line}; }
 QLabel#brand { font-family: "${heading_font}"; font-size: 20px; font-weight: 700; }
 QWidget#sidebar { background: ${surface}; border-right: 1px solid ${line}; }
 QLabel#navhead { font-size: 11px; font-weight: 600; color: ${muted}; letter-spacing: 1px; }
-QPushButton#nav { text-align: left; min-height: 0; padding: 10px 12px; border: 0; border-radius: 8px;
+QPushButton#nav { text-align: left; min-height: 0; padding: 10px 7px; border: 0; border-radius: 8px;
   background: transparent; font-weight: 500; }
 QPushButton#nav:hover { background: ${primary_tint}; }
 QPushButton#nav:checked { background: ${primary}; color: ${on_primary}; font-weight: 600; ${brush} }
@@ -261,6 +261,10 @@ QFrame#answered { background: transparent; border: 0; border-left: 3px solid ${s
 QTextBrowser#reply { background: transparent; border: 0; border-radius: 0; padding: 0; }
 QPlainTextEdit#message { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
 QPlainTextEdit#message:focus { border: 2px solid ${ink}; }
+QLineEdit#chattitle { font-size: 16px; font-weight: 600; min-height: 30px; padding: 0 6px;
+  background: transparent; border: 1px solid transparent; border-radius: 8px; }
+QLineEdit#chattitle:hover { border-color: ${field_border}; }
+QLineEdit#chattitle:focus { background: #FFFFFF; border: 2px solid ${ink}; }
 QListWidget#chats { background: ${surface}; }
 QListWidget#chats::item { border: 0; border-bottom: 1px solid ${line}; padding: 8px 6px; }
 QListWidget#chats::item:hover { background: ${background}; }
@@ -268,7 +272,7 @@ QListWidget#chats::item:selected { background: ${primary_tint}; color: ${ink}; }
 QFrame#summary { background: ${surface}; border: 2px solid ${primary}; border-radius: 14px; }
 QDialog { background: ${surface}; }
 QToolTip { background: ${ink}; color: #FFFFFF; border: 0; padding: 4px 8px; }
-/* ---- Grade with a rubric ---- */
+/* ---- Grade student submissions ---- */
 QFrame#coderow { background: ${surface}; border: 1px solid ${line}; border-radius: 10px; }
 QFrame#coderow[state="on"] { background: ${primary_tint}; border: 2px solid ${primary}; }
 QFrame#coderow[state="covered"] { background: ${well}; }

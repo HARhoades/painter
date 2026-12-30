@@ -276,7 +276,7 @@ def save_settings(settings: Settings, path: Path | None = None) -> Path:
     return path
 
 
-# ---- how grade files are named (Make grade files; defaults in Settings) ----
+# ---- how grade files are named (Build grading templates; defaults in Settings) ----
 NAMING_DEFAULTS = {"prefix": "short", "term": True}
 
 

@@ -1,4 +1,4 @@
-"""Grade with a rubric, step 2: the Grade screen (rubric grading G3).
+"""Grade student submissions, step 2: the Grade screen (rubric grading G3).
 
 Three panes: the students, the rubric (a row per code, quick entry,
 adjustments) and the score (total, categories, problems, the comment as it
@@ -58,12 +58,12 @@ TOP_MIN = {"columns": COLUMNS_MIN_HEIGHT, "stacked": STACKED_TOP_MIN, "grid": GR
 class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
     name = "grade_session"
     section = "grading"
-    title = "Grade with a rubric"
+    title = "Grade student submissions"
     needs_canvas = False
 
     def __init__(self, win):
         super().__init__(win)
-        head, self.head_title, self.head_sub = heading("Grade with a rubric")
+        head, self.head_title, self.head_sub = heading("Grade student submissions")
         self.page.addWidget(head)
         self.export_btn = button("Export grades…", "primary", self.export)
         self.files_btn = button("", "secondary", self.toggle_files,

@@ -1,4 +1,4 @@
-"""Grade with a rubric, step 1: the grade file and the rubric (rubric grading G3).
+"""Grade student submissions, step 1: the grade file and the rubric (rubric grading G3).
 
 Starting opens the saved session for that file and rubric, or a new one.
 A new session for a file that already has grades offers to rebuild it from
@@ -63,13 +63,13 @@ def rebuild_text(session, report) -> str:
 class GradeSetupView(View):
     name = "grade_setup"
     section = "grading"
-    title = "Grade with a rubric"
+    title = "Grade student submissions"
     needs_canvas = False          # grading is offline; the course comes from the file
 
     def __init__(self, win):
         super().__init__(win)
         self.page.addWidget(heading(
-            "Grade with a rubric", "Pick a grade file and the rubric to grade it with. Your "
+            "Grade student submissions", "Pick a grade file and the rubric to grade it with. Your "
             "work is saved as you go; nothing reaches Canvas until you post the file.")[0])
         self.page.addWidget(self._resume_card())
         self.page.addWidget(self._file_card())
@@ -153,7 +153,7 @@ class GradeSetupView(View):
             self._add_file_item(p)
         self.files.blockSignals(False)
         self.file_note.setText("" if found else "No grade files in Painter's folder yet: make "
-                               "them in Make grade files, or choose a file.")
+                               "them in Build grading templates, or choose a file.")
         self._filter_files()
 
     def _add_file_item(self, p: Path) -> QListWidgetItem:

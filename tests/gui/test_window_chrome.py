@@ -17,8 +17,8 @@ def test_the_task_pane_folds_to_icons_and_opens_again(window, qtbot):
     window.resize(1200, 800)
     window.show()
     side, fold = window.side, window.fold_btn
-    assert side.width() == 240 and fold.isVisibleTo(window)
-    assert window.nav["grading"].text() == "Grade with a rubric"
+    assert side.width() == 244 and fold.isVisibleTo(window)
+    assert window.nav["grading"].text() == "Grade student submissions"
     fold.click()
     qtbot.wait(50)                                       # laid out, as on screen
     assert side.minimumWidth() == side.maximumWidth() == 64
@@ -33,8 +33,19 @@ def test_the_task_pane_folds_to_icons_and_opens_again(window, qtbot):
     assert window.nav["quizzes"].isChecked()
     assert load_settings(window.session.settings_path).sidebar_collapsed is True
     fold.click()
-    assert side.minimumWidth() == 240 and window.nav["quizzes"].text() == "Quizzes"
+    assert side.minimumWidth() == 244 and window.nav["quizzes"].text() == "Quizzes"
     assert window.nav["quizzes"].isChecked() and not hasattr(window, "later_box")
+
+
+def test_every_task_name_fits_the_open_pane(window, qtbot):
+    window.show()
+    for on in (False, True):                             # and while a task is running
+        window.go("quizzes_library")
+        window._busy(on)
+        for b in window.nav.values():
+            b.setChecked(True)                           # the chosen one is in bold
+            assert b.sizeHint().width() <= b.width(), b.text()
+    window._busy(False)
 
 
 def test_a_folded_pane_shows_what_is_running_on_hover(window, qtbot):

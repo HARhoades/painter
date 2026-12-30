@@ -1,4 +1,4 @@
-"""0% at the start, the Details panel, Make grade files, and Post grades listing them."""
+"""0% at the start, the Details panel, Build grading templates, and Post grades listing them."""
 import threading
 
 import pytest
@@ -67,7 +67,7 @@ def test_details_panel_lists_lateness_and_attempts(window, setup, qtbot):
     assert not any("score" in h.lower() or "grade" in h.lower() for h in heads)
 
 
-# ---- Make grade files ----
+# ---- Build grading templates ----
 @pytest.fixture
 def make(window, qtbot):
     connect_window(window, qtbot)

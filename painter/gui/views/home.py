@@ -23,11 +23,11 @@ TASK_BUTTONS = (
     ("download_setup", "Download submissions",
      "Pick assignments and students; files land in one folder per student (or one flat "
      "folder), with a manifest and an Excel log."),
-    ("grade_files_make", "Make grade files",
+    ("grade_files_make", "Build grading templates",
      "One grade file per section, with each student's name and Canvas ID, ready to fill in."),
     ("rubrics_library", "Rubrics",
      "Write and check the rubrics you grade with: categories, codes and the rules between them."),
-    ("grade_setup", "Grade with a rubric",
+    ("grade_setup", "Grade student submissions",
      "Grade a section's grade file against a rubric; export the grades and comments to the file."),
     ("grades_pick", "Post grades",
      "Check filled-in grade files against Canvas, review every change, then post and verify."),

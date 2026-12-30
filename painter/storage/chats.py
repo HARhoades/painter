@@ -39,6 +39,7 @@ class Summary:
     name: str
     used: str = ""
     student_info: bool = False
+    pinned: bool = False
     to_delete: str = ""
     problem: str = ""                  # why it can't be opened, if it can't
 
@@ -50,7 +51,7 @@ _ANSWER_KEYS = tuple(f.name for f in fields(Answer) if f.name != "usage")
 _USAGE_KEYS = tuple(f.name for f in fields(Usage))
 _ASKED_KEYS = ("id", "at", "text", "included", "category", "header", "read_as", "continues")
 _CONV_KEYS = ("id", "title", "created", "used", "student_info", "student_why", "connection",
-              "model", "draft", "category", "newest_only", "to_delete")
+              "model", "pinned", "draft", "category", "newest_only", "to_delete")
 
 
 def _pick(obj, keys) -> dict:
@@ -128,8 +129,7 @@ class ChatStore:
                         raw = content.encode("utf-8") if isinstance(content, str) else content
                         with atomic_write(path, "wb") as fh:
                             fh.write(raw)
-        with atomic_write(folder.parent / FILE, "w", encoding="utf-8", durable=True) as fh:
-            json.dump(to_data(c), fh, ensure_ascii=False, indent=1)
+        self._write(c.id, to_data(c))
         for path in folder.iterdir() if folder.is_dir() else []:
             if path.name not in wanted:
                 path.unlink(missing_ok=True)
@@ -170,7 +170,8 @@ class ChatStore:
         return c
 
     def list(self) -> list[Summary]:
-        """Every conversation, the last used first; ones that can't be read say why."""
+        """Every conversation, pinned ones first, then the last used; ones that can't be
+        read say why."""
         out = []
         for folder in self.root.iterdir() if self.root.is_dir() else []:
             if not _ID.match(folder.name) or not folder.is_dir():
@@ -179,11 +180,11 @@ class ChatStore:
                 d = self._read(folder.name)
                 out.append(Summary(folder.name, str(d.get("title") or "New conversation"),
                                    str(d.get("used") or ""), d.get("student_info") is True,
-                                   str(d.get("to_delete") or "")))
+                                   d.get("pinned") is True, str(d.get("to_delete") or "")))
             except ChatError as exc:
                 out.append(Summary(folder.name, "Can't be read", problem=str(exc),
                                    to_delete=self._noted(folder)))
-        return sorted(out, key=lambda s: s.used, reverse=True)
+        return sorted(out, key=lambda s: (s.pinned, s.used), reverse=True)
 
     def mark(self, chat_id: str, to_delete: str) -> None:
         """Put a conversation on the deletion list (a time), or take it off ("").
@@ -200,6 +201,13 @@ class ChatStore:
                 (folder / MARK).write_text(to_delete, encoding="utf-8")
             return
         data["to_delete"] = to_delete
+        self._write(chat_id, data)
+
+    def pin(self, chat_id: str, on: bool) -> None:
+        """Pin a conversation, or unpin it. Nothing else in it changes."""
+        self._write(chat_id, {**self._read(chat_id), "pinned": on})
+
+    def _write(self, chat_id: str, data: dict) -> None:
         with atomic_write(self._folder(chat_id) / FILE, "w", encoding="utf-8",
                           durable=True) as fh:
             json.dump(data, fh, ensure_ascii=False, indent=1)

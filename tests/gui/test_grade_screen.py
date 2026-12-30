@@ -1,4 +1,4 @@
-"""Grade with a rubric in the window (rubric grading G3): setup, the Grade
+"""Grade student submissions in the window (rubric grading G3): setup, the Grade
 screen, autosave, export, rebuild, the rubric-change prompt, time, and the
 record kept after Post grades with the offer to delete the session."""
 from __future__ import annotations

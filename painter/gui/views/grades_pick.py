@@ -83,14 +83,14 @@ class GradesPickView(View):
         self.page.addStretch(1)
         self.files: dict[Path, tuple] = {}
 
-    # ---- grade files Painter keeps (Make grade files saves them here) ----
+    # ---- grade files Painter keeps (Build grading templates saves them here) ----
     def _saved_card(self) -> Card:
         card = Card()
         self.saved_head = label("Saved grade files", "h2")
         self.rescan_btn = button("↻", "icon", self.scan, "Look in the folder again")
         self.rescan_btn.setAccessibleName("Look for grade files again")
         card.body.addLayout(hbox(self.saved_head, self.rescan_btn, None,
-                                 button("Make grade files…", "link",
+                                 button("Build grading templates…", "link",
                                         lambda: self.win.go("grade_files_make"))))
         self.saved_note = label("", "muted", wrap=True)
         card.body.addWidget(self.saved_note)
@@ -112,7 +112,7 @@ class GradesPickView(View):
 
     def folders(self) -> list[tuple[Path, bool]]:
         """Where to look: Painter's grade-files folder (with its course folders), and
-        any folder chosen for a course in Make grade files (that folder only)."""
+        any folder chosen for a course in Build grading templates (that folder only)."""
         out = [(self.grades_root(), True)]
         for f in (self.session.settings.course_folders or {}).values():
             out.append((Path(f), False))
@@ -148,10 +148,10 @@ class GradesPickView(View):
         self.saved_head.setText(f"Saved grade files  ·  {n}" if n else "Saved grade files")
         self.saved_search.setVisible(bool(n))
         where = "Painter's grade-files folder" + (
-            " and the folders chosen in Make grade files" if len(self.folders()) > 1 else "")
+            " and the folders chosen in Build grading templates" if len(self.folders()) > 1 else "")
         self.saved_note.setText(
             f"Tick a file to post it. These are the files in {where}." if n else
-            f"None yet in {where}. Use Make grade files to create blank ones to fill in.")
+            f"None yet in {where}. Use Build grading templates to create blank ones to fill in.")
         self._filter_saved()
 
     def _filter_saved(self, *_):

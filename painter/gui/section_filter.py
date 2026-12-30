@@ -1,6 +1,6 @@
 """Narrow the section chips: a search box (section name or instructor) and an
 instructor drop-down, so "Select all" can pick one instructor's sections or
-whatever matches. Used by Download's Students box and Make grade files."""
+whatever matches. Used by Download's Students box and Build grading templates."""
 from __future__ import annotations
 
 from PySide6.QtCore import Signal

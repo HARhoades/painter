@@ -402,12 +402,11 @@ def test_copy_and_save_give_the_answer_as_written(view, qtbot, tmp_path):
 
 
 # ---- the list -------------------------------------------------------------------------------------
-def test_rename_search_and_a_damaged_conversation(view, qtbot, monkeypatch):
+def test_title_search_and_a_damaged_conversation(view, qtbot):
     use(view, "yes")
     say(view, qtbot, "One")
-    monkeypatch.setattr(view, "ask_name", lambda now: "My <b>plan</b>")
-    press(view, "Rename")
-    assert listed(view)[0].startswith("My <b>plan</b>") and view.name_label.text() == \
+    retitle(view, qtbot, "My <b>plan</b>")
+    assert listed(view)[0].startswith("My <b>plan</b>") and view.title_box.text() == \
         "My <b>plan</b>"
     bad = view.session.chats.root / cv.new_id()
     bad.mkdir()
@@ -428,3 +427,127 @@ def test_the_model_is_remembered_once_it_has_been_used(window, view, qtbot):
     say(view, qtbot)
     view.new()
     assert view.pane.model[1].name == "yes"
+
+
+def retitle(v, qtbot, text, key=Qt.Key_Return):
+    v.title_box.setFocus()
+    v.title_box.selectAll()
+    qtbot.keyClicks(v.title_box, text)
+    qtbot.keyClick(v.title_box, key)
+
+
+def test_a_conversation_can_be_titled_before_it_starts(view, qtbot):
+    view.activateWindow()
+    retitle(view, qtbot, "Lab 4 ideas")
+    assert view.pane.conv.title == "Lab 4 ideas" and view.pane.box.hasFocus()
+    assert listed(view)[0].startswith("Lab 4 ideas")         # titled, so it's kept
+    use(view, "yes")
+    say(view, qtbot, "Something else")
+    assert view.title_box.text() == "Lab 4 ideas"
+    retitle(view, qtbot, "No", Qt.Key_Escape)
+    assert view.pane.conv.title == view.title_box.text() == "Lab 4 ideas"
+    view.title_box.setFocus()
+    view.title_box.clear()
+    qtbot.keyClick(view.title_box, Qt.Key_Return)            # back to the first words
+    assert view.title_box.text() == "Something else"
+    assert view.session.chats.load(view.pane.conv.id).title == "Something else"
+
+
+def test_a_title_being_typed_isnt_lost_when_another_is_opened(view, qtbot):
+    use(view, "yes")
+    say(view, qtbot, "One")
+    first = view.pane.conv.id
+    view.new()
+    say(view, qtbot, "Two")
+    view.title_box.setFocus()
+    view.title_box.setText("Second")
+    view._clicked(next(view.chats.item(i) for i in range(2)
+                       if view.chats.item(i).toolTip() == "One"))
+    assert view.pane.conv.id == first and view.title_box.text() == "One"
+    assert sorted(s.name for s in view.session.chats.list()) == ["One", "Second"]
+
+
+def three(view, qtbot):
+    for text in ("One", "Two", "Three"):
+        view.new()
+        use(view, "yes")
+        say(view, qtbot, text)
+    return {s.name: s.id for s in view.session.chats.list()}
+
+
+def shown(view):
+    items = [view.chats.item(i) for i in range(view.chats.count())]
+    return [i.text().splitlines()[0] for i in items if not i.isHidden()]
+
+
+def test_pinned_ones_are_first_and_one_click_shows_only_them(view, qtbot):
+    ids = three(view, qtbot)
+    qtbot.mouseClick(view.pinned_btn, Qt.LeftButton)
+    assert shown(view) == [] and "None are pinned yet" in view.none.text()
+    qtbot.mouseClick(view.pinned_btn, Qt.LeftButton)
+    view.open_id(ids["One"])
+    press(view, "Pin")
+    assert shown(view)[0] == "One" and len(shown(view)) == 3 and view.pin_btn.text() == "Unpin"
+    assert not view.chats.item(0).icon().isNull() and view.chats.item(1).icon().isNull()
+    qtbot.mouseClick(view.pinned_btn, Qt.LeftButton)
+    assert shown(view) == ["One"]
+    view.pane.keep()                                         # saving doesn't unpin it
+    assert view.session.chats.load(ids["One"]).pinned
+    view.set_pinned(ids["Two"], True)                        # from the list's menu
+    assert sorted(shown(view)) == ["One", "Two"]
+    view.search.setText("tw")
+    assert shown(view) == ["Two"]
+    view.search.clear()
+    press(view, "Unpin")
+    assert shown(view) == ["Two"] and not view.session.chats.load(ids["One"]).pinned
+    view.new()
+    assert len(shown(view)) == 3
+
+
+def test_a_pin_survives_an_answer_that_was_on_its_way(view, service, qtbot):
+    use(view, "yes")
+    service.how = "slow"
+    say(view, qtbot, "One", wait=False)
+    waiting = view.pane.conv.id
+    view.new()
+    view.set_pinned(waiting, True)
+    service.go_on.set()
+    done(view, qtbot)
+    assert view.session.chats.load(waiting).pinned
+
+
+# ---- the keys, as in Claude and ChatGPT ------------------------------------------------------
+def test_enter_sends_and_shift_enter_starts_a_new_line(view, service, qtbot):
+    use(view, "yes")
+    box = view.pane.box
+    qtbot.keyClicks(box, "one")
+    qtbot.keyClick(box, Qt.Key_Return, Qt.ShiftModifier)
+    qtbot.keyClicks(box, "two")
+    assert box.toPlainText() == "one\ntwo" and service.got == []
+    qtbot.keyClick(box, Qt.Key_Return)
+    done(view, qtbot)
+    assert service.got[-1]["body"]["messages"][0]["content"] == "one\ntwo"
+    assert box.toPlainText() == ""
+    qtbot.keyClick(box, Qt.Key_Return)                       # nothing typed: nothing happens
+    assert box.toPlainText() == "" and len(service.got) == 1
+    for key, mod in ((Qt.Key_Enter, Qt.KeypadModifier), (Qt.Key_Return, Qt.ControlModifier)):
+        qtbot.keyClicks(box, "more")
+        qtbot.keyClick(box, key, mod)
+        done(view, qtbot)
+        assert box.toPlainText() == ""
+    assert len(service.got) == 3
+
+
+def test_enter_leaves_the_text_alone_when_it_cant_be_sent(view, service, qtbot):
+    box = view.pane.box
+    qtbot.keyClicks(box, "hello")
+    qtbot.keyClick(box, Qt.Key_Return)                       # no model chosen
+    assert box.toPlainText() == "hello" and service.got == []
+    use(view, "yes")
+    service.how = "slow"
+    qtbot.keyClick(box, Qt.Key_Return)
+    qtbot.keyClicks(box, "next")
+    qtbot.keyClick(box, Qt.Key_Return)                       # an answer is still coming
+    assert box.toPlainText() == "next" and len(view.pane.conv.exchanges) == 1
+    service.go_on.set()
+    done(view, qtbot)

@@ -7,9 +7,10 @@ the model gets (gui/chat_side.py). The second tab is the deletion list
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+    QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu,
     QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
@@ -18,15 +19,46 @@ from painter.gui.chat_pane import ChatPane
 from painter.gui.chat_side import ChatSide
 from painter.gui.chat_text import as_typed, when
 from painter.gui.deletion_list import DeletionList
+from painter.gui.style import ICONS
 from painter.gui.views import View
 from painter.gui.widgets import SearchBox, button, hbox, label
 from painter.llm import conversation as cv
 
 NAME_WIDTH = 176                       # a name in the list keeps to one line
 STUDENT = "Contains student information"
+PIN = ICONS / "pin.svg"
 STUDENT_TIP = ("While this is on, the conversation can only go to models marked as approved "
                "for PII. It covers the whole conversation, because every message sends the "
                "earlier ones again.")
+
+
+class TitleBox(QLineEdit):
+    """The conversation's title, changed where it stands. Enter keeps it, Esc doesn't."""
+    done = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("chattitle")
+        self.setAccessibleName("Title of the conversation")
+        self.setPlaceholderText("Title this conversation")
+        self.setToolTip("Click to change the title")
+        self.setMaxLength(120)
+        self.kept = ""
+
+    def show_title(self, title: str) -> None:
+        self.kept = title
+        if not self.hasFocus() and self.text() != title:
+            self.setText(title)
+            self.setCursorPosition(0)              # a long one shows its beginning
+
+    def keyPressEvent(self, ev):                   # noqa: N802 - Qt name
+        if ev.key() == Qt.Key_Escape:
+            self.setText(self.kept)
+            self.done.emit()
+        elif ev.key() in (Qt.Key_Return, Qt.Key_Enter):
+            self.done.emit()                       # leaving the box is what keeps it
+        else:
+            super().keyPressEvent(ev)
 
 
 class AskModelView(View):
@@ -100,10 +132,16 @@ class AskModelView(View):
         self.search = SearchBox("conversations")
         self.search.textChanged.connect(lambda _: self._filter())
         lay.addWidget(self.search)
+        self.pinned_btn = button("Pinned", "chip", lambda _: self._filter(),
+                                 "Show only pinned conversations")
+        self.pinned_btn.setCheckable(True)
+        self.pinned_btn.setIcon(QIcon(str(PIN)))
+        lay.addWidget(self.pinned_btn, 0, Qt.AlignLeft)
         self.chats = QListWidget()
         self.chats.setObjectName("chats")
         self.chats.setAccessibleName("Conversations")
         self.chats.setWordWrap(True)
+        self.chats.setIconSize(QSize(14, 14))
         self.chats.setTextElideMode(Qt.ElideRight)
         self.chats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.chats.itemClicked.connect(self._clicked)
@@ -121,10 +159,13 @@ class AskModelView(View):
         lay = QVBoxLayout(col)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(8)
-        self.name_label = as_typed("", "h2")
-        self.rename_btn = button("Rename", "link", self.rename)
+        self.title_box = TitleBox()
+        self.title_box.editingFinished.connect(self._titled)
+        self.title_box.done.connect(self._title_done)
+        self.pin_btn = button("Pin", "link", self._pin_open)
         self.list_btn = button("", "link", self._list_open)
-        head = hbox(self.name_label, self.rename_btn, self.list_btn)
+        head = hbox(self.title_box, self.pin_btn, self.list_btn)
+        head.setStretch(0, 1)
         lay.addLayout(head)
         self.student_btn = button(STUDENT, "chip", lambda on: self.pane.mark(on), STUDENT_TIP)
         self.student_btn.setCheckable(True)
@@ -136,20 +177,23 @@ class AskModelView(View):
 
     # ---- the list ----
     def refresh(self) -> None:
-        """The conversations on disk, the last used first; the open one stays chosen."""
+        """The conversations on disk, pinned ones first; the open one stays chosen."""
         self.rows = self.session.chats.list()
         self.chats.clear()
         for s in self.rows:
             facts = ["To delete"] * bool(s.to_delete)
             facts += ["Student info"] * s.student_info + [when(s.used)] * bool(s.used)
-            name = self.chats.fontMetrics().elidedText(s.name, Qt.ElideRight, NAME_WIDTH)
+            name = self.chats.fontMetrics().elidedText(
+                s.name, Qt.ElideRight, NAME_WIDTH - 20 * s.pinned)
             it = QListWidgetItem(f"{name}\n{' · '.join(facts) or s.problem}")
             it.setData(Qt.UserRole, s)
             it.setToolTip(s.problem or s.name)
+            if s.pinned:
+                it.setIcon(QIcon(str(PIN)))
+                it.setData(Qt.AccessibleTextRole, f"Pinned: {it.text()}")
             self.chats.addItem(it)
             if s.id == self.pane.conv.id:
                 self.chats.setCurrentItem(it)
-        self.none.setVisible(not self.rows)
         self.deletion.show_rows(self.rows)
         n = sum(bool(s.to_delete) for s in self.rows)
         self.delete_tab.setText(f"Deletion list ({n})" if n else "Deletion list")
@@ -157,9 +201,33 @@ class AskModelView(View):
         self._filter()
 
     def _filter(self) -> None:
+        shown, pinned = 0, self.pinned_btn.isChecked()
         for i in range(self.chats.count()):
             it = self.chats.item(i)
-            it.setHidden(not self.search.matches(it.data(Qt.UserRole).name))
+            s = it.data(Qt.UserRole)
+            ok = self.search.matches(s.name) and (s.pinned or not pinned)
+            it.setHidden(not ok)
+            shown += ok
+        self.none.setText("No conversations yet." if not self.rows else
+                          "No conversations match." if self.search.active else
+                          "None are pinned yet. “Pin” is beside a conversation's title.")
+        self.none.setVisible(not shown)
+
+    # ---- pinning ----
+    def set_pinned(self, chat_id: str, on: bool) -> None:
+        try:
+            self.session.chats.pin(chat_id, on)
+        except (PainterError, OSError) as exc:
+            self.pane.banner.set("error", "It wasn't pinned" if on else "It wasn't unpinned",
+                                 str(exc))
+            return
+        self.pane.changed_on_disk(chat_id, pinned=on)
+        self.refresh()
+        self._show_head()
+
+    def _pin_open(self) -> None:
+        if self.pane.keep():
+            self.set_pinned(self.pane.conv.id, not self.pane.conv.pinned)
 
     def _clicked(self, item) -> None:
         self.open_id(item.data(Qt.UserRole).id)
@@ -201,25 +269,35 @@ class AskModelView(View):
             return
         s = item.data(Qt.UserRole)
         menu = QMenu(self)
+        if not s.problem:
+            menu.addAction("Unpin" if s.pinned else "Pin",
+                           lambda: self.set_pinned(s.id, not s.pinned))
+            menu.addAction("Rename", lambda: self.rename(s.id))
         menu.addAction("Take off the deletion list" if s.to_delete else
                        "Add to the deletion list",
                        lambda: self.set_listed(s.id, not s.to_delete))
         menu.popup(self.chats.viewport().mapToGlobal(at))
 
     def open(self, conv: cv.Conversation) -> None:
+        self._titled()                             # one being typed is kept, not carried over
+        self.title_box.clearFocus()
         self.pane.open(conv)
         self.refresh()
         self.pane.box.setFocus()
 
     def new(self) -> None:
+        self.pinned_btn.setChecked(False)          # or the new one wouldn't be listed
         self.open(cv.start())
 
     # ---- its name and its mark ----
     def _show_head(self) -> None:
         c = self.pane.conv
-        self.name_label.setText(c.name)
-        self.rename_btn.setVisible(bool(c.exchanges or c.title))
-        self.list_btn.setVisible(bool(c.exchanges or c.title))
+        self.title_box.show_title(c.title)
+        kept = not c.empty
+        self.pin_btn.setVisible(kept)
+        self.pin_btn.setText("Unpin" if c.pinned else "Pin")
+        self.pin_btn.setToolTip("" if c.pinned else "Keep it at the top of the list")
+        self.list_btn.setVisible(kept)
         self.list_btn.setText("Don't delete" if c.to_delete else "Delete later")
         self.list_btn.setToolTip("Take it off the deletion list" if c.to_delete else
                                  "Put it on the deletion list. Nothing is deleted until you "
@@ -229,17 +307,27 @@ class AskModelView(View):
         self.student_why.setText(c.student_why if c.student_info else "")
         self.student_why.setVisible(bool(self.student_why.text()))
 
-    def ask_name(self, now: str) -> str | None:
-        text, ok = QInputDialog.getText(self, "Rename", "Name of this conversation",
-                                        QLineEdit.Normal, now)
-        return text.strip() if ok else None
-
-    def rename(self) -> None:
-        name = self.ask_name(self.pane.conv.title)
-        if name:
-            self.pane.conv.title = name[:120]
+    def _titled(self) -> None:
+        """The title box was left. An emptied one goes back to the first words written."""
+        c, typed = self.pane.conv, " ".join(self.title_box.text().split())
+        title = typed or (cv.title_from(c.exchanges[0].text) if c.exchanges else "")
+        if title != c.title:
+            c.title = title
             self.pane.keep()
-            self._show_head()
+        self.title_box.kept = title
+        self.title_box.setText(title)
+        self._show_head()
+
+    def _title_done(self) -> None:
+        self._titled()
+        self.pane.box.setFocus()
+
+    def rename(self, chat_id: str) -> None:
+        """Open it with the cursor in its title."""
+        self.open_id(chat_id)
+        if self.pane.conv.id == chat_id:
+            self.title_box.setFocus()
+            self.title_box.selectAll()
 
     # ---- coming and going ----
     def enter(self, chat: str = "", deletion: bool = False, category: str = "",
@@ -260,6 +348,7 @@ class AskModelView(View):
         self.pane.settings_changed()
 
     def unsaved_ok(self, closing: bool = False) -> bool:
+        self._titled()
         self.pane.keep()                           # an answer still coming carries on
         return True
 

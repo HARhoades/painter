@@ -138,6 +138,7 @@ class Conversation:
     model: str = ""
     exchanges: list[Exchange] = field(default_factory=list)
     waiting: list[Attachment] = field(default_factory=list)   # added, not sent yet
+    pinned: bool = False               # kept at the top of the list
     draft: str = ""
     category: str = ""                 # of the next message
     newest_only: bool = True           # of the files a category makes, send the newest only
@@ -154,7 +155,7 @@ class Conversation:
 
     @property
     def empty(self) -> bool:
-        return not self.exchanges and not self.waiting and not self.draft.strip()
+        return not (self.exchanges or self.waiting or self.draft.strip() or self.title)
 
     @property
     def totals(self) -> tuple[int, int, bool]:

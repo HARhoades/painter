@@ -242,7 +242,7 @@ class GradesResultView(View):
             self.open_log.setVisible(True)
         self._show_records()
 
-    # ---- grading records (Grade with a rubric) ----
+    # ---- grading records (Grade student submissions) ----
     def _show_records(self):
         job = self.job
         self.records.clear_actions()

@@ -39,7 +39,7 @@ class Session(QObject):
         # tests and side-by-side setups never share one.
         self.cache = CacheStore(cache_dir or (Path(settings_path).parent / "cache"
                                               if settings_path else cache_root()))
-        # Where Make grade files saves and Post grades looks (gitignored grade-files/).
+        # Where Build grading templates saves and Post grades looks (gitignored grade-files/).
         self.grades_root = Path(grades_dir or (Path(settings_path).parent / "grade-files"
                                                if settings_path else default_grades_root()))
         # Grading that couldn't be saved where it belongs (views/grade_saving.py).

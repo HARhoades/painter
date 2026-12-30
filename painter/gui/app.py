@@ -27,9 +27,9 @@ from painter.services.quiz_authoring import unfinished_pushes
 from painter.storage import pending_posts
 
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
-         ("gradefiles", "Make grade files", "grade_files_make", "Making grade files…"),
+         ("gradefiles", "Build grading templates", "grade_files_make", "Building grading templates…"),
          ("rubrics", "Rubrics", "rubrics_library", "Working on rubrics…"),
-         ("grading", "Grade with a rubric", "grade_setup", "Grading…"),
+         ("grading", "Grade student submissions", "grade_setup", "Grading…"),
          ("grades", "Post grades", "grades_pick", "Working on grades…"),
          ("quizzes", "Quizzes", "quizzes_library", "Working on quizzes…"),
          ("ask", "Ask a model", "ask_model", "Working…"))
@@ -37,7 +37,8 @@ DEFAULT_SIZE = QSize(1240, 860)            # logical pixels; never more than FIT
 FIT = 0.9                                  # of the screen's free space, on a first launch
 TITLE_SEEN = QSize(120, 30)                # how much of the title bar must be on a screen
 
-SIDEBAR_WIDE, SIDEBAR_NARROW = 240, 64     # narrow: 40-pixel square buttons, 12 each side
+# Wide: just fits the longest task name, 8 each side; the Grade screen needs the rest.
+SIDEBAR_WIDE, SIDEBAR_NARROW = 244, 64     # narrow: 40-pixel square buttons, 12 each side
 NAV_ICON = 40
 QWIDGETSIZE_MAX = (1 << 24) - 1
 
@@ -347,6 +348,8 @@ class MainWindow(QMainWindow):
         it in the top right corner."""
         self.folded = folded
         self.side.setFixedWidth(SIDEBAR_NARROW if folded else SIDEBAR_WIDE)
+        side = 12 if folded else 8
+        self.side.layout().setContentsMargins(side, 18, side, 18)
         self.nav_head.setVisible(not folded)
         self.fold_btn.setIcon(QIcon(str(ICONS / ("panel-expand.svg" if folded
                                                  else "panel-collapse.svg"))))
@@ -382,7 +385,7 @@ class MainWindow(QMainWindow):
             b.setEnabled(not on or key == cur)
             base, busy = next((t[1], t[3]) for t in TASKS if t[0] == key)
             self.nav_text[key] = (
-                busy if on and key == cur else f"{base} (later)" if on else base,
+                busy if on and key == cur else base,
                 "Available after the current task finishes" if on and key != cur else "")
             self._show_nav(key)
         self.course_btn.setEnabled(not on)

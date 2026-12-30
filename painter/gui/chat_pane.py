@@ -194,11 +194,16 @@ class ChatPane(QWidget):
             self.open(self.conv)
 
     def listed(self, chat_id: str, at: str) -> None:
-        """Put on the deletion list, or taken off: so in memory too, or the next save
-        would undo it."""
+        """Put on the deletion list, or taken off."""
+        self.changed_on_disk(chat_id, to_delete=at)
+
+    def changed_on_disk(self, chat_id: str, **facts) -> None:
+        """What the list changed in a conversation's file changes in memory too, or the
+        next save would undo it."""
         for conv in (self.conv, self.job.conv if self.job else None):
             if conv is not None and conv.id == chat_id:
-                conv.to_delete = at
+                for name, value in facts.items():
+                    setattr(conv, name, value)
 
     def settings_changed(self) -> None:
         """Models may have come, gone or lost their approval."""
