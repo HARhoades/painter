@@ -65,6 +65,8 @@ def grade_plan_lines(plan: GradePlan) -> list[str]:
         lines.append(f"  Section    {plan.section['id']}  {plan.section.get('name', '')}{inst}")
     for note in plan.notes:
         lines.append(f"  note: {note}")
+    for check in plan.checks:
+        lines.append(f"  ! {check}")
     for it in plan.items:
         parts = []
         if "excuse" in it.fields:

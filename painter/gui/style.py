@@ -15,10 +15,10 @@ BODY_FONT = "Work Sans"
 class Palette:
     background: str = "#EFE7D5"     # canvas beige
     ink: str = "#252525"            # text and icons
-    primary: str = "#F4BE4F"        # marigold: main actions, active nav, selection
+    primary: str = "#F4BE4F"        # marigold: main actions, active nav, selection; "check this"
     on_primary: str = "#252525"     # text on marigold
     secondary: str = "#8A9C72"      # sage: supporting controls, chips, cards (no text)
-    highlight: str = "#B82D58"      # raspberry rose: title strokes, warnings, badges
+    highlight: str = "#B82D58"      # raspberry rose: title strokes, problems
     on_highlight: str = "#FFFFFF"
     primary_tint: str = "#FCEFCF"
     secondary_tint: str = "#E3E9DA"
@@ -99,10 +99,10 @@ QPushButton[role="secondary"] { background: ${surface}; border: 2px solid ${seco
 QPushButton[role="secondary"]:hover { background: ${secondary_tint}; }
 QFrame#pushsection { background: ${surface}; border: 1px solid ${line}; border-left: 6px solid ${line};
   border-radius: 10px; }
-QFrame#pushsection[kind="painter"], QFrame#pushsection[kind="new"] { border-left-color: ${secondary}; }
-QFrame#pushsection[kind="canvas"] { border-left-color: ${primary}; background: ${primary_tint}; }
-QFrame#pushsection[kind="both"] { border-left-color: ${highlight}; background: ${highlight_tint}; }
-QFrame#pushsection[kind="removed"], QFrame#pushsection[kind="deleted"] { border-left-color: ${field_border}; }
+QFrame#pushsection[kind="canvas"], QFrame#pushsection[kind="both"], QFrame#pushsection[kind="deleted"],
+QFrame#pushsection[kind="unchecked"] { border-left-color: ${primary}; background: ${primary_tint}; }
+QFrame#pushsection[kind="painter"], QFrame#pushsection[kind="new"], QFrame#pushsection[kind="removed"],
+QFrame#pushsection[kind="canvas-only"] { border-left-color: ${field_border}; }
 QLabel#pushhead { font-size: 15px; }
 QLabel#pushdetail { color: ${ink}; font-size: 13px; }
 QPushButton[role="danger"] { background: ${highlight}; color: ${on_highlight}; border: 0;
@@ -131,7 +131,7 @@ QPushButton[role="link"]:disabled { color: ${muted}; }
 QPushButton[role="icon"]:disabled { color: ${muted}; border-color: ${line}; }
 QLabel#tag { font-size: 12px; color: ${muted}; }
 QLabel#tag[kind="checking"] { font-style: italic; }
-QLabel#tag[kind="failed"] { color: ${ink}; font-weight: 600; }
+QLabel#tag[kind="failed"] { color: ${highlight}; font-weight: 600; }
 QPushButton:focus { outline: none; border: 2px solid ${ink}; }
 QPushButton[role="chip"] { min-height: 32px; padding: 0 14px; border-radius: 16px;
   border: 1px solid ${line}; background: #FFFFFF; }
@@ -198,19 +198,22 @@ QHeaderView::section { background: ${surface}; border: 0; border-bottom: 1px sol
 QPlainTextEdit#log { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px;
   font-family: "Cascadia Mono", "Consolas", monospace; font-size: 12px; }
 QFrame#banner { border-radius: 12px; }
-QFrame#banner[kind="attention"] { background: ${highlight_tint}; border: 2px solid ${highlight}; }
-QFrame#banner[kind="info"] { background: ${secondary_tint}; border: 1px solid ${secondary}; }
-QFrame#banner[kind="ok"] { background: ${primary_tint}; border: 1px solid ${primary}; }
-QFrame#banner[kind="error"] { background: #FFFFFF; border: 2px solid ${ink}; }
+/* One meaning per colour, wherever it carries a message: green is done or right,
+   yellow is "check this", raspberry is a problem; news has none. (Yellow is also the
+   colour of main buttons and of what's selected.) */
+QFrame#banner[kind="attention"] { background: ${primary_tint}; border: 2px solid ${primary}; }
+QFrame#banner[kind="info"] { background: #FFFFFF; border: 1px solid ${field_border}; }
+QFrame#banner[kind="ok"] { background: ${secondary_tint}; border: 2px solid ${secondary}; }
+QFrame#banner[kind="error"] { background: ${highlight_tint}; border: 2px solid ${highlight}; }
 QLabel#pill { padding: 2px 10px; border-radius: 11px; font-size: 12px; font-weight: 600; }
 QLabel#pill[kind="ok"] { background: ${secondary_tint}; border: 1px solid ${secondary}; }
 QLabel#pill[kind="cached"] { background: ${well}; border: 1px solid ${line}; }
-QLabel#pill[kind="run"] { background: ${primary_tint}; border: 1px solid ${primary}; }
-QLabel#pill[kind="bad"] { background: #FFFFFF; border: 2px solid ${ink}; }
+QLabel#pill[kind="check"] { background: ${primary_tint}; border: 1px solid ${primary}; }
+QLabel#pill[kind="bad"] { background: ${highlight_tint}; border: 2px solid ${highlight}; }
 QLabel#btitle { font-weight: 600; }
 QLabel#badge { padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; }
-QLabel#badge[kind="warn"] { background: ${highlight}; color: ${on_highlight}; }
-QLabel#badge[kind="count"] { background: ${secondary_tint}; border: 1px solid ${secondary}; }
+QLabel#badge[kind="warn"] { background: ${primary_tint}; border: 1px solid ${primary}; }
+QLabel#badge[kind="count"] { background: ${well}; border: 1px solid ${line}; }
 QLabel#badge[kind="plain"] { background: #FFFFFF; border: 1px solid ${line}; }
 QLabel#step { padding: 6px 14px; border-radius: 15px; font-size: 13px; border: 1px solid ${line}; background: ${surface}; color: ${muted}; }
 QLabel#step[state="done"] { background: ${secondary_tint}; border: 1px solid ${secondary}; color: ${ink}; }
@@ -220,8 +223,8 @@ QFrame#row[state="selected"] { background: ${primary_tint}; border: 2px solid ${
 QFrame#row { background: ${surface}; border: 1px solid ${line}; border-radius: 12px; }
 QFrame#row:hover { border-color: ${field_border}; }
 QFrame#student { background: #FFFFFF; border: 1px solid ${line}; border-radius: 12px; }
-QFrame#student[state="missing"] { background: ${highlight_tint}; border: 2px solid ${highlight}; }
-QFrame#student[state="changed"] { background: ${primary_tint}; border: 2px solid ${primary}; }
+QFrame#student[state="missing"] { background: ${primary_tint}; border: 2px solid ${primary}; }
+QFrame#student[state="changed"] { background: ${surface}; border: 2px solid ${ink}; }
 QPlainTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
 QPlainTextEdit#comment:focus { border: 2px solid ${ink}; }
 QSpinBox, QDoubleSpinBox, QTimeEdit { min-height: 34px; min-width: 72px; padding: 0 26px 0 8px;
@@ -246,8 +249,8 @@ QLabel#pointstext[kind="ok"] { color: ${ok_ink}; }
 QLabel#pointstext[kind="under"] { color: ${warning_ink}; }
 QLabel#pointstext[kind="over"] { color: ${ink}; }
 QLabel#fieldproblem { font-size: 13px; padding: 2px 0 2px 8px; }
-QLabel#fieldproblem[kind="fix"] { color: ${ink}; font-weight: 600; border-left: 3px solid ${ink}; }
-QLabel#fieldproblem[kind="note"] { color: ${muted}; border-left: 3px solid ${line}; }
+QLabel#fieldproblem[kind="fix"] { color: ${ink}; font-weight: 600; border-left: 3px solid ${highlight}; }
+QLabel#fieldproblem[kind="note"] { color: ${muted}; border-left: 3px solid ${primary}; }
 QLabel#muted[kind="dirty"] { color: ${ink}; font-weight: 600; }
 QTextEdit#comment { background: #FFFFFF; border: 1px solid ${field_border}; border-radius: 10px; padding: 4px; }
 QTextEdit#comment:focus { border: 2px solid ${ink}; }
@@ -282,7 +285,7 @@ QTreeWidget#filetree::item { padding: 3px 2px; }
 QTreeWidget#filetree::item:selected { background: ${primary_tint}; color: ${ink}; }
 QPlainTextEdit#filetext { background: #FFFFFF; border: 1px solid ${line}; border-radius: 10px;
     font-family: Consolas, "Courier New", monospace; font-size: 13px; }
-QLabel#lowavg { color: ${highlight}; font-weight: 700; }
+QLabel#lowavg { color: ${warning_ink}; font-weight: 700; }
 QLabel#stat { font-family: "${heading_font}"; font-size: 22px; font-weight: 700; }
 QFrame#stattile { background: ${background}; border: 1px solid ${line}; border-radius: 10px; }
 /* One scroll bar style everywhere (pages, panes, lists, drop-downs): slim, no

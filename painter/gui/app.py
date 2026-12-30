@@ -21,6 +21,7 @@ from painter.gui.session import Session
 from painter.gui.style import ICONS, build_qss, load_fonts
 from painter.gui.widgets import Logo, WheelGuard, button, hbox, label, plain, restyle
 from painter.gui.worker import TaskRunner
+from painter.services.grade_check import UNCHECKED
 from painter.services.grade_recheck import open_posts
 from painter.services.quiz_authoring import unfinished_pushes
 from painter.storage import pending_posts
@@ -179,7 +180,8 @@ class MainWindow(QMainWindow):
         else:
             rows = [r for r in job.result.rows if r.get("grade_sent") or r.get("comment_sent")]
             bad = sum(1 for r in rows if r.get("problems"))
-            kind = "error" if bad else "ok"
+            unknown = sum(1 for r in rows if (r.get("problems") or "").startswith(UNCHECKED))
+            kind = "ok" if not bad else "attention" if bad == unknown else "error"
             title = f"Canvas confirmed the grades for {job.names}"
             body = (f"{len(rows) - bad} of {len(rows)} update{'s' * (len(rows) != 1)} on Canvas"
                     + (f"; {bad} didn't take." if bad else "."))
@@ -231,7 +233,7 @@ class MainWindow(QMainWindow):
         course = next((c for c in self.session.courses if c.id == push.course_id), None)
         if course is None:
             self.go("home")
-            self.views["home"].banner.set("attention", "That course isn't in your list",
+            self.views["home"].banner.set("info", "That course isn't in your list",
                                           f"{push.title} was pushed to course {push.course_id}.")
             return
         if self.session.course is None or self.session.course.id != course.id:
@@ -365,7 +367,7 @@ class MainWindow(QMainWindow):
     def _nav(self, view: str):
         if self.views[view].needs_canvas and not self.session.course:
             self.go("home")
-            self.views["home"].banner.set("attention", "Choose a course first",
+            self.views["home"].banner.set("info", "Choose a course first",
                                           "Click a course in the list above.")
             return
         self.go(view)

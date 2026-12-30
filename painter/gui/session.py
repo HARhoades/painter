@@ -127,6 +127,16 @@ class Session(QObject):
     def cached(self, kind: str, course_id: int) -> Entry | None:
         return self.cache.read(kind, self.cache_key(course_id))
 
+    def assignment_scale(self, course_id, assignment_id) -> tuple[str, float | None] | None:
+        """(how it's graded, its points), from the saved assignment list; None if
+        Canvas hasn't said yet."""
+        entry = self.cached("assignments", course_id) if course_id else None
+        rows = (entry.data or {}).get("items") or [] if entry else []
+        hit = next((a for a in rows if a.get("id") == assignment_id), None)
+        if hit is None or hit.get("points_possible") is None:
+            return None
+        return hit.get("grading_type") or "points", hit["points_possible"]
+
     def remember(self, kind: str, course_id: int, data: object) -> Entry:
         return self.cache.write(kind, self.cache_key(course_id), data)
 

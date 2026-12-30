@@ -82,7 +82,7 @@ def status_of(check) -> tuple[str, str]:
         return "bad", "Can't be read"
     n = len(check.blocking)
     if n:
-        return "run", f"{n} to fix"
+        return "bad", f"{n} to fix"
     if not check.doc["items"]:
         return "cached", "No questions yet"
     return "ok", "Ready"
@@ -154,7 +154,7 @@ class QuizzesLibraryView(View):
                          button("Change folder…", "", self.choose_folder)))
         b.addWidget(source_folder_banner(self.root, "quizzes"))
         if not here:
-            b.addWidget(Banner("attention", "The folder isn't there",
+            b.addWidget(Banner("error", "The folder isn't there",
                                "If it's on a removable drive or OneDrive, make it available "
                                "and come back, or choose the folder again. Painter doesn't "
                                "use another folder instead."))
@@ -243,7 +243,7 @@ class QuizzesLibraryView(View):
         if title is None:
             return
         if not title.strip():
-            self.banner.set("attention", "The copy needs a title",
+            self.banner.set("info", "The copy needs a title",
                             "Nothing was made. Choose Duplicate… again and give it a title.")
             return
         try:
@@ -261,7 +261,7 @@ class QuizzesLibraryView(View):
         the draft stays as it is until the push ends."""
         if self.win.views["quiz_push"].pushing != Path(folder):
             return False
-        self.banner.set("attention", "This quiz is being pushed to Canvas",
+        self.banner.set("info", "This quiz is being pushed to Canvas",
                         "Wait for the push to finish, then try again.")
         return True
 
@@ -292,7 +292,7 @@ class QuizzesLibraryView(View):
     def make_new(self):
         title = self.new_title.text().strip()
         if not title:
-            self.banner.set("attention", "Give the quiz a title first", "")
+            self.banner.set("info", "Give the quiz a title first", "")
             self.new_title.setFocus()
             return
         self._create(title=title)

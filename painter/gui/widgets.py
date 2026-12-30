@@ -16,7 +16,7 @@ from painter.domain.freshness import Freshness, describe
 from painter.gui.style import ICONS as ICON_DIR, PAINTER
 
 ICONS = {"ok": "✓", "attention": "⚠", "info": "ⓘ", "error": "✕",
-         "cached": "↺", "run": "●", "bad": "✕"}
+         "cached": "↺", "bad": "✕", "check": "⚠"}
 
 
 WHEEL_GUARDED = (QAbstractSpinBox, QComboBox, QAbstractSlider)
@@ -311,8 +311,8 @@ def heading(text: str, sub: str = "", kicker: str = "") -> tuple[QWidget, QLabel
 
 
 class Banner(QFrame):
-    """kind: attention (rose), info (sage), ok (marigold), error (ink outline).
-    Always an icon and words as well as colour."""
+    """kind: ok (green), attention (yellow: check this), error (raspberry), info (plain:
+    news and next steps). Always an icon and words as well as colour."""
 
     def __init__(self, kind: str = "info", title: str = "", body: str = ""):
         super().__init__()
@@ -403,7 +403,7 @@ def pill_cell(kind: str, text: str) -> QWidget:
 
 
 class Pill(QLabel):
-    """Status with shape + icon + words: ok, cached, run, bad."""
+    """Status with shape + icon + words: ok, check (look at this), bad, cached (neutral)."""
 
     def __init__(self, kind: str = "ok", text: str = ""):
         super().__init__()

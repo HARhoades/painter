@@ -778,11 +778,16 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
             if res.errors else self.errors.set("info")
         self.flags.set("attention", "Flag for review", "\n".join(f"{c} {n}" for c, n in res.flags)) \
             if res.flags else self.flags.set("info")
-        notes = list(res.warnings)
+        flags = list(res.warnings)
+        scale = self.session.assignment_scale(s.course_id, s.assignment_id)
+        if scale and scale[1] and res.total_c > scale[1] * 100 and res.total_c <= res.max_c:
+            flags.append(f"Above the assignment's points: {fmt_grade(res.total_c)} of "
+                         f"{scale[1]:g}.")
+        notes = list(flags)
         if not s.state(key).has_work() and not g and e and (e.grade or e.comments):
             notes.append(f"The grade file already has {'a grade of ' + e.grade if e.grade else 'a comment'} "
                          "for this student; exporting after marking done replaces it.")
-        self.warnings.set("info", "", "\n".join(notes)) if notes else self.warnings.set("info")
+        self.warnings.set("attention" if flags else "info", "", "\n".join(notes)) if notes else self.warnings.set("info")
         self.comment.setPlainText(comment_for(s, key, res))
         self.refresh_late_card()
 
@@ -891,7 +896,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
     def post(self) -> None:
         path = str(self.s.grade_file)
         if self.session.course is None or self.session.canvas is None:
-            self.banner.set("attention", "Connect and choose the course to post",
+            self.banner.set("info", "Connect and choose the course to post",
                             "Posting needs Canvas: connect in Settings and choose the course, "
                             "then use Post grades with this file.")
             return

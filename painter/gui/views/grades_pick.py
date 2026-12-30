@@ -283,7 +283,7 @@ class GradesPickView(View):
         """On to Preview and edit (reads the files only; Canvas comes after)."""
         why = self.missing()
         if why:
-            self.banner.set("attention", "Not yet", why)
+            self.banner.set("info", "Not yet", why)
             return
         self.banner.set("info")
         self.win.go("grades_preview", paths=list(self.files), allow_dup=self.dup.isChecked())

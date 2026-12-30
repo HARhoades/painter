@@ -200,7 +200,7 @@ class ConnectView(View):
             self.token_note.setText(HOW_TO)
             self.remember.setChecked(can)
             if not token:
-                self.banner.set("attention", "This saved token couldn't be read",
+                self.banner.set("error", "This saved token couldn't be read",
                                 "Remove it and paste the token again.")
             elif entry.expiring():
                 self._expiry_banner(entry)
@@ -256,7 +256,7 @@ class ConnectView(View):
         end = entry.expiry()
         when = f"{end:%A, %B} {end.day}"
         if left < 0:
-            self.banner.set("attention", "This token has expired",
+            self.banner.set("error", "This token has expired",
                             f"It expired on {when}. Make a new one in Canvas (Account › "
                             "Settings › New access token), then remove this one.")
         else:

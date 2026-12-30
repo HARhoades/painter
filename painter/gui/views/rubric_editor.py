@@ -303,7 +303,7 @@ class RubricEditorView(View):
         if not self.usage.in_use:
             self.in_use.set("info")
             return
-        self.in_use.set("attention", f"In use: {self.usage.text().lower()}",
+        self.in_use.set("info", f"In use: {self.usage.text().lower()}",
                         "Grades already given don't change; sessions offer the new version "
                         "when it changes. The id, closing gaps in code numbers, moving codes "
                         "between categories and deleting categories are locked.")
@@ -555,7 +555,7 @@ class RubricEditorView(View):
         choices = [f"{c['id']}  {c.get('name', '')}" for c in self.doc["categories"]
                    if c["id"] != here]
         if not choices:
-            self.banner.set("attention", "There's no other category to move it to")
+            self.banner.set("info", "There's no other category to move it to")
             return
         picked = self.ask.pick(self, "Move to category", f"Move {self.selected[1]} to:", choices)
         if picked:
@@ -590,7 +590,7 @@ class RubricEditorView(View):
     # ---- renumbering (saved at once) ----
     def renumber(self) -> None:
         if self.usage.in_use:
-            self.banner.set("attention", "Not while the rubric is in use",
+            self.banner.set("info", "Not while the rubric is in use",
                             "Duplicate it and close the gaps in the copy.")
             return
         if not has_gaps(self.doc):

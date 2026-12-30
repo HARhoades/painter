@@ -38,7 +38,7 @@ def other_notes(plan: GradePlan) -> list[str]:
 
 
 def warnings(plans: GradePlanSet) -> int:
-    return sum(len(it.warnings) for p in plans.plans for it in p.to_send)
+    return sum(len(p.checks) + sum(len(it.warnings) for it in p.to_send) for p in plans.plans)
 
 
 def summary(plans: GradePlanSet) -> dict:
@@ -50,6 +50,9 @@ def summary(plans: GradePlanSet) -> dict:
         "comments": sum("text_comment" in it.fields for it in items),
         "changes": [(it.student, it.grade_before, sent_grade(it)) for it in items
                     if any(w.startswith("replaces existing grade") for w in it.warnings)],
+        "flags": [(p.source.path.name, c) for p in plans.plans for c in p.checks] +
+                 [(it.student, w) for it in items for w in it.warnings
+                  if not w.startswith("replaces existing grade")],
         "assignments": sorted({p.assignment.get("name", "") for p in plans.plans}),
         "sections": sorted({(p.section or {}).get("name", "") for p in plans.plans} - {""}),
         "manual": any(manual_posting(p) for p in plans.plans),

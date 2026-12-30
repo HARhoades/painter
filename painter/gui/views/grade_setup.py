@@ -18,6 +18,7 @@ from painter.gui.views import View
 from painter.gui.widgets import (
     Banner, Card, SearchBox, button, heading, hbox, label, show_problem, words_match,
 )
+from painter.services.grade_flags import total_flag
 from painter.services.grade_files import GradeFileError, find_grade_files, parse_grade_file
 from painter.services.grading_rebuild import rebuild_session
 from painter.services.grading_session import (
@@ -73,6 +74,8 @@ class GradeSetupView(View):
         self.page.addWidget(self._resume_card())
         self.page.addWidget(self._file_card())
         self.page.addWidget(self._rubric_card())
+        self.scale = Banner()                    # the rubric's total against the assignment's
+        self.page.addWidget(self.scale)
         self.banner = Banner()
         self.page.addWidget(self.banner)
         self.start_btn = button("Start grading", "primary", self.start)
@@ -195,6 +198,7 @@ class GradeSetupView(View):
         last = (self.session.settings.rubric_choices or {}).get(aid)
         if last and Path(last).exists():
             self.pick_rubric(Path(last))
+        self._show_scale()
 
     # ---- rubrics ----
     def _rubric_card(self) -> Card:
@@ -267,11 +271,30 @@ class GradeSetupView(View):
     def _rubric_picked(self, item, _prev=None):
         self.rubric_file = Path(item.data(Qt.UserRole)) if item else None
         self.edit_btn.setEnabled(self.rubric_file is not None)
+        self._show_scale()
+
+    def _show_scale(self) -> None:
+        """Yellow when the rubric's total isn't the assignment's points, once Canvas
+        has given them (they're kept with the saved assignment list)."""
+        flag = ""
+        try:
+            if self.grade_file and self.rubric_file:
+                gf = parse_grade_file(self.grade_file)
+                course = gf.course_id or (self.session.course.id if self.session.course
+                                          else None)
+                scale = self.session.assignment_scale(course, gf.assignment_id)
+                rubric = read_rubric_file(self.rubric_file).rubric
+                if scale and rubric:
+                    flag = total_flag(rubric.max_c / 100, *scale)
+        except (GradeFileError, RubricFileError, OSError, UnicodeDecodeError):
+            pass                                 # said where they're listed
+        self.scale.set("attention" if flag else "info", "Check this" if flag else "",
+                       flag[:1].upper() + flag[1:])
 
     def edit_rubric(self) -> None:
         """The chosen rubric in the editor; back here afterwards, with both still picked."""
         if not self.rubric_file:
-            self.banner.set("attention", "Pick a rubric first")
+            self.banner.set("info", "Pick a rubric first")
             return
         back = ("grade_setup", {"pick": (str(self.grade_file) if self.grade_file else None,
                                          str(self.rubric_file))})
@@ -310,7 +333,7 @@ class GradeSetupView(View):
 
     def start(self):
         if not self.grade_file or not self.rubric_file:
-            self.banner.set("attention", "Pick a grade file and a rubric first")
+            self.banner.set("info", "Pick a grade file and a rubric first")
             return
         if not self._rubric_ok():
             return

@@ -137,9 +137,11 @@ def test_a10_one_assignment_check(fake_canvas):
         require_one(c, 100, (9999,), "one please")
     # nothing else fetches a single assignment for a mode
     # grading looks up the assignment each grade file names, a different job; a
-    # quiz push reads the assignment it made (published? taken?), another one
-    assert where([".", "assignment", "("]) == {"domain/assignments.py", "services/grading.py",
-                                                "services/quiz_sync.py"}
+    # quiz push reads the assignment it made (published? taken?), another one; and
+    # a recheck reads the one its log names
+    assert where([".", "assignment", "("]) == {
+        "domain/assignments.py", "services/grade_recheck.py", "services/grading.py",
+        "services/quiz_sync.py"}
 
 
 def test_a11_selection_then_assigned_in_one_place(fake_canvas):

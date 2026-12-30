@@ -12,6 +12,7 @@ from painter.gui.widgets import (
     Banner, Card, StepBar, badge, button, clear, heading, hbox, label, show_problem,
 )
 
+FLAGS_SHOWN = 8     # in the confirm window
 SHOWN = 6           # rows per card before "+ N more"
 
 NEW_QUIZ_BOX = "Post to New Quiz assignments anyway (unsafe: overrides the quiz's own score)"
@@ -27,19 +28,22 @@ class PlanCard(Card):
     def __init__(self, plan):
         super().__init__("secondary")
         items = plan.items
-        w = sum(len(it.warnings) for it in plan.to_send)
+        w = len(plan.checks) + sum(len(it.warnings) for it in plan.to_send)
         head = QWidget()
         head.setLayout(hbox(
             label(f"<b style='font-size:16px'>{plan.source.path.name}</b><br>"
                   f"<span style='color:#5E574C'>{plan_meta(plan)}</span>", wrap=True),
             badge(f"{len(plan.to_send)} update{'s' * (len(plan.to_send) != 1)}", "count"),
-            badge(f"⚠ {w} warning{'s' * (w != 1)}", "warn") if w else badge("✓ No warnings", "plain")))
+            badge(f"⚠ {w} to check", "warn") if w else badge("✓ Nothing to check", "plain")))
         self.body.addWidget(head)
         if plan.new_quiz:
             self.body.addWidget(Banner("attention", "New Quiz", "Posting a grade overrides "
                                        "the score New Quizzes calculated."))
+        if plan.checks:
+            self.body.addWidget(Banner("attention", "Check this before posting",
+                                       "\n".join(c[0].upper() + c[1:] for c in plan.checks)))
         if manual_posting(plan):
-            self.body.addWidget(Banner("attention", "", "Grades are posted manually for this "
+            self.body.addWidget(Banner("info", "", "Grades are posted manually for this "
                                        "assignment: students won't see these until you post "
                                        "them in Canvas."))
         for n in other_notes(plan):
@@ -101,6 +105,10 @@ class ConfirmDialog(QDialog):
                  + f", {s['comments']} comment{'s' * (s['comments'] != 1)}"]
         for who, before, after in s["changes"]:
             lines.append(f"<b>⚠  {who}: existing grade will change ({before} → {after})</b>")
+        for who, flag in s["flags"][:FLAGS_SHOWN]:
+            lines.append(f"<b>⚠  {who}:</b> {flag}")
+        if len(s["flags"]) > FLAGS_SHOWN:
+            lines.append(f"⚠  and {len(s['flags']) - FLAGS_SHOWN} more to check, on Review")
         if s["manual"]:
             lines.append("ⓘ  Students won't see these until you post grades in Canvas "
                          "(manual posting is on)")
@@ -188,8 +196,7 @@ class GradesReviewView(View):
         n, w = plans.total, warnings(plans)
         files = len(plans.plans)
         self.foot_text.setText(f"<b>{n} update{'s' * (n != 1)}</b> in {files} file"
-                               f"{'s' * (files != 1)}" + (f" · <b>⚠ {w} warning"
-                               f"{'s' * (w != 1)}</b> to look at" if w else ""))
+                               f"{'s' * (files != 1)}" + (f" · <b>⚠ {w} to check</b>" if w else ""))
         self.post_btn.setText(f"Post {n} update{'s' * (n != 1)}…")
         # Planned while Canvas was still applying an earlier post of the same
         # assignment: the grades and comments it compared against may be the

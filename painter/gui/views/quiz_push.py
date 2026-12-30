@@ -92,7 +92,7 @@ class QuizPushView(View):
         self.notes.set("info")
         if course is None or self.path is None:
             self.h1.setText("Push to Canvas")
-            self.banner.set("attention", "Choose a course first",
+            self.banner.set("info", "Choose a course first",
                             "Pick the course on Home, then come back to the quiz.")
             return
         self.h1.setText(f"{'Compare with' if self.compare else 'Push to'} {course.name}")

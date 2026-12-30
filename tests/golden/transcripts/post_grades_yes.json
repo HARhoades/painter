@@ -32,6 +32,7 @@
     "GET /api/v1/courses/100/enrollments {\"per_page\": [100], \"state[]\": [\"active\", \"invited\"], \"type[]\": [\"StudentEnrollment\"]}",
     "GET /api/v1/courses/100/assignments/7001",
     "GET /api/v1/courses/100/assignments/7001/submissions {\"include[]\": [\"submission_comments\"], \"per_page\": [100]}",
+    "GET /api/v1/courses/100/late_policy",
     "POST /api/v1/courses/100/assignments/7001/submissions/update_grades",
     "GET /api/v1/courses/100/assignments/7001/submissions {\"include[]\": [\"submission_comments\"], \"per_page\": [100]}"
    ],

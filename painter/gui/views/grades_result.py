@@ -203,7 +203,7 @@ class GradesResultView(View):
         if bad:
             what = [f"{wrong} update{'s' * (wrong != 1)} failed"] if wrong else []
             what += [f"{len(unknown)} couldn't be checked"] if unknown else []
-            self.banner.set("error", ", ".join(what),
+            self.banner.set("error" if wrong else "attention", ", ".join(what),
                             "Fix the cause in Canvas if needed (for example, enrol the "
                             "student), then post only the failed rows again. Verified rows "
                             "are not re-sent." + (" Rows that couldn't be checked are "
@@ -227,14 +227,15 @@ class GradesResultView(View):
             self.grid.addWidget(label(f"{now}\n{r['note']}" if r.get("note") else now,
                                       wrap=bool(r.get("note"))), i, 2)
             if r.get("problems"):
-                self.grid.addWidget(pill_cell("cached" if r in unknown else "bad",
+                self.grid.addWidget(pill_cell("check" if r in unknown else "bad",
                                               r["problems"][:70]), i, 3)
                 again = button("↻ Post again", "secondary",
                                lambda _=False, row=r: self.post_again(row))
                 again.setAccessibleName(f"Post again for {r['student']}")
                 self.grid.addWidget(again, i, 4)
             else:
-                self.grid.addWidget(pill_cell("ok", "Verified"), i, 3)
+                self.grid.addWidget(pill_cell("check", "On Canvas, with points off")
+                                    if r.get("note") else pill_cell("ok", "Verified"), i, 3)
         self.grid.setColumnStretch(3, 1)
         if res.log_path:
             self.log_text.setText(f"Log: {res.log_path}")
@@ -249,7 +250,7 @@ class GradesResultView(View):
             self.records.set("info")
             return
         if job.record_error:
-            self.records.set("attention", "The grading record couldn't be kept",
+            self.records.set("error", "The grading record couldn't be kept",
                              job.record_error)
             return
         kept = [r for r in job.records if r.session.path.exists()]

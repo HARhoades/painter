@@ -108,6 +108,8 @@ class AssignmentInfo:
     due: str                              # formatted "Everyone" due date, "" if none
     new_quiz: bool                        # files come via Quiz uploads, not here
     published: bool = True
+    points_possible: float | None = None
+    grading_type: str = "points"
 
 
 def assignment_listing(canvas: Canvas, course_id: int, tz: str | None = None
@@ -116,7 +118,8 @@ def assignment_listing(canvas: Canvas, course_id: int, tz: str | None = None
     zone = parse_tz(tz)
     return [AssignmentInfo(a["id"], a.get("name", ""),
                            fmt_ts(DueDates(a).base, zone) or "",
-                           quiz_kind(a) == "new", bool(a.get("published", True)))
+                           quiz_kind(a) == "new", bool(a.get("published", True)),
+                           a.get("points_possible"), a.get("grading_type") or "points")
             for a in canvas.assignments(course_id)]
 
 

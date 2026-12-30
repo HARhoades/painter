@@ -19,6 +19,7 @@ from painter.gui.widgets import (
 from painter.services.grade_edits import (
     Edit, EditRefused, FileChanged, Stamp, grade_warnings, refusal, save_edits,
 )
+from painter.services.grade_flags import grade_flags, rubric_flags
 from painter.services.grade_files import GradeFileError, parse_grade_file
 from painter.services.grading import plan_grades
 
@@ -30,9 +31,10 @@ class StudentCard(QFrame):
     """One student: name and id to read; grade and comment to change."""
     edited = Signal()
 
-    def __init__(self, entry):
+    def __init__(self, entry, scale=None):
         super().__init__()
         self.setObjectName("student")
+        self.scale = scale               # (how it's graded, its points), if Canvas has said
         self.entry = entry
         self.name = label(f"<b>{entry.name or '(no name)'}</b><br>"
                           f"<span style='color:{MUTED}'>Canvas ID {entry.id or '—'}</span>",
@@ -104,7 +106,9 @@ class StudentCard(QFrame):
                            "✓ Grade, no comment" if not c.strip() else
                            "✓ Comment only" if not g.strip() else "✓ Filled in")
         why = self.blocked()
-        notes = [f"<b>✕ {why}</b>"] if why else [f"⚠ {w}" for w in grade_warnings(g)]
+        notes = [f"<b>✕ {why}</b>"] if why else [
+            f"⚠ {w}" for w in grade_warnings(g) + (grade_flags(g, *self.scale)
+                                                   if self.scale else [])]
         self.problem.setText("<br>".join(notes))
         self.problem.setVisible(bool(notes))
         self.edited.emit()
@@ -118,8 +122,9 @@ class FileCard(Card):
     """One grade file: what it is, then its students (built when first opened)."""
     changed = Signal()
 
-    def __init__(self, path: Path, gf, stamp: Stamp, open_now: bool):
+    def __init__(self, path: Path, gf, stamp: Stamp, open_now: bool, scale=None):
         super().__init__("secondary")
+        self.scale = scale
         self.path, self.gf, self.stamp, self.students = path, gf, stamp, []
         self.title = label("", "", wrap=True)
         self.n_badge, self.miss_badge, self.chg_badge = (badge(""), badge(""), badge("", "plain"))
@@ -135,6 +140,8 @@ class FileCard(Card):
         self.meta.setColumnStretch(1, 1)
         self.meta.setColumnStretch(3, 1)
         self.body.addLayout(self.meta)
+        self.checks = Banner()
+        self.body.addWidget(self.checks)
         self.toggle = button("", "link", self._toggle)
         self.save_btn = button("Save changes to file…", "secondary", None)
         self.undo_btn = button("Undo changes", "link", self.revert)
@@ -172,7 +179,7 @@ class FileCard(Card):
 
     def _build(self):
         for entry in self.gf.students:
-            card = StudentCard(entry)
+            card = StudentCard(entry, self.scale)
             card.edited.connect(self._update)
             self.students.append(card)
             self.list.addWidget(card)
@@ -204,6 +211,10 @@ class FileCard(Card):
             missing = sum(1 for e in gf.students if e.blank)
         changed = len(self.dirty())
         self.title.setText(f"<b style='font-size:16px'>{self.path.name}</b>")
+        flags = rubric_flags([e.comments for e in gf.students if e.grade], *self.scale) \
+            if self.scale else []
+        self.checks.set("attention" if flags else "info", "Check this" if flags else "",
+                        "\n".join(f[0].upper() + f[1:] for f in flags))
         self.n_badge.setText(f"{n} student{'s' * (n != 1)}")
         self.miss_badge.setText(f"⚠ {missing} missing" if missing else "✓ All filled in")
         restyle(self.miss_badge, kind="warn" if missing else "plain")
@@ -311,7 +322,8 @@ class GradesPreviewView(View):
             except (GradeFileError, OSError, UnicodeDecodeError) as exc:
                 bad.append(f"{path.name}: {str(exc).split(': ', 1)[-1]}")
                 continue
-            card = FileCard(path, gf, stamp, open_now=len(paths) == 1)
+            card = FileCard(path, gf, stamp, open_now=len(paths) == 1,
+                            scale=self._scale(gf))
             card.save_btn.clicked.connect(lambda _=False, c=card: self.save(c))
             card.changed.connect(self._summary)
             self.cards.append(card)
@@ -319,6 +331,10 @@ class GradesPreviewView(View):
         if bad:
             self.banner.set("error", "Some files can't be read", "<br>".join(bad))
         self._overlap()
+
+    def _scale(self, gf):
+        course = gf.course_id or (self.session.course.id if self.session.course else None)
+        return self.session.assignment_scale(course, gf.assignment_id)
 
     def _overlap(self):
         text = overlap_text([c.gf for c in self.cards])

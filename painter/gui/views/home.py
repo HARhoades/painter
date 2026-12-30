@@ -166,7 +166,7 @@ class HomeView(View):
 
     def _task(self, view):
         if not self.session.course and self.win.views[view].needs_canvas:
-            self.banner.set("attention", "Choose a course first", "Click a course in the list above.")
+            self.banner.set("info", "Choose a course first", "Click a course in the list above.")
             return
         self.banner.set("info")
         self.win.go(view)

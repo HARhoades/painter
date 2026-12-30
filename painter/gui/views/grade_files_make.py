@@ -528,7 +528,7 @@ class GradeFilesMakeView(View):
     def make(self):
         why = self.missing()
         if why:
-            self.done.set("attention", "Not yet", why)
+            self.done.set("info", "Not yet", why)
             return
         if self.maker.running:
             return
@@ -569,7 +569,7 @@ class GradeFilesMakeView(View):
         try:
             path.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
-            self.done.set("attention", "Can't open that folder", str(exc))
+            self.done.set("error", "Can't open that folder", str(exc))
             return
         open_path(path)
 

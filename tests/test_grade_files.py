@@ -182,7 +182,8 @@ def entry(grade="", comments=""):
 def test_grade_fields_by_grading_type():
     points = {"grading_type": "points", "points_possible": 10}
     assert grade_fields(entry("9"), points) == ({"posted_grade": "9"}, [])
-    assert grade_fields(entry("85%"), points) == ({"posted_grade": "85%"}, [])
+    assert grade_fields(entry("85%"), points) == (
+        {"posted_grade": "85%"}, ["85% will post as 8.5 of 10"])         # a "check this" flag
     assert grade_fields(entry("EX"), points) == ({"excuse": "true"}, [])
     assert grade_fields(entry("", "Nice"), points) == ({"text_comment": "Nice"}, [])
     fields, warnings = grade_fields(entry("11"), points)

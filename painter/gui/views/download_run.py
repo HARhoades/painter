@@ -345,7 +345,7 @@ class DownloadRunView(View):
             self._show_student(True)
         elif isinstance(e, Waiting):
             secs = f"; retrying in {e.seconds:.0f} s" if e.seconds else ""
-            self.wait.set("attention", "", f"{e.reason}{secs}. Nothing is wrong; Painter "
+            self.wait.set("info", "", f"{e.reason}{secs}. Nothing is wrong; Painter "
                                            "waits and carries on.")
         elif isinstance(e, AssignmentProgress):
             self.assignments.apply(e)

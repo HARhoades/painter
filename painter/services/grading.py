@@ -15,9 +15,11 @@ from painter.domain.assignments import quiz_kind
 from painter.domain.matching import StudentMatcher, same_words
 from painter.domain.roster import Roster
 from painter.services.grade_check import UNCHECKED, grade_problem, late_note, outcome
+from painter.services.grade_flags import grade_flags, rubric_flags
 from painter.services.grade_files import (
     GradeEntry, GradeFile, GradeFileError, parse_grade_file,
 )
+from painter.services.lateness import canvas_late_policy_on
 from painter.storage.tabular import write_csv
 
 
@@ -61,6 +63,7 @@ class GradePlan:
     items: list[PlannedGrade]
     notes: list[str] = field(default_factory=list)
     new_quiz: bool = False            # the assignment is a New Quiz (see NEW_QUIZ_REFUSED)
+    checks: list[str] = field(default_factory=list)   # "check this" about the whole file
 
     @property
     def to_send(self) -> list[PlannedGrade]:
@@ -123,12 +126,8 @@ def grade_fields(entry: GradeEntry, assignment: dict) -> tuple[dict[str, str], l
                                  f"(the assignment is graded by {gtype})")
             value = float(m.group(1))
             pts = assignment.get("points_possible")
-            if value < 0:
-                warnings.append(f"grade {grade} is negative")
-            elif gtype == "points" and not m.group(2) and pts is not None and value > pts:
-                warnings.append(f"grade {grade} is above points possible ({pts:g})")
-            elif (gtype == "percent" or m.group(2)) and value > 100:
-                warnings.append(f"grade {grade} is above 100%")
+            warnings += [f"grade {grade} is negative"] if value < 0 else \
+                grade_flags(grade, gtype, pts)
             fields["posted_grade"] = m.group(1) + m.group(2)
         elif gtype == "pass_fail":
             if grade.casefold() not in PASS_FAIL_WORDS:
@@ -138,6 +137,7 @@ def grade_fields(entry: GradeEntry, assignment: dict) -> tuple[dict[str, str], l
         else:
             # letter_grade / gpa_scale: Canvas checks it against the grading scheme
             fields["posted_grade"] = grade
+            warnings += grade_flags(grade, gtype, assignment.get("points_possible"))
 
     if entry.comments:
         fields["text_comment"] = entry.comments
@@ -228,9 +228,26 @@ def plan_grade_file(canvas: Canvas, gf: GradeFile, course_id: int | None,
         if item is not None:
             items.append(item)
 
+    _late_flags(canvas, course_id, items, existing)
+    checks = rubric_flags([it.entry.comments for it in items if "posted_grade" in it.fields],
+                          assignment.get("grading_type") or "points",
+                          assignment.get("points_possible"))
     return GradePlan(source=gf, course_id=course_id, assignment=assignment,
                      section=section, items=items, notes=notes,
-                     new_quiz=quiz_kind(assignment) == "new"), err
+                     new_quiz=quiz_kind(assignment) == "new", checks=checks), err
+
+
+def _late_flags(canvas: Canvas, course_id: int, items: list[PlannedGrade],
+                existing: dict) -> None:
+    """Late students, when the course has Canvas's own late policy on: it takes
+    points off a posted grade by itself. Canvas is asked only if someone is late."""
+    late = [it for it in items if "posted_grade" in it.fields
+            and (existing.get(it.user_id) or {}).get("late")
+            and (existing[it.user_id].get("late_policy_status") or "late") == "late"]
+    if late and canvas_late_policy_on(canvas, course_id):
+        for it in late:
+            it.warnings.append("late, and Canvas's own late policy is on: Canvas may take "
+                               "points off this grade")
 
 
 def _grade_file_course(canvas: Canvas, gf: GradeFile, course_id: int | None,

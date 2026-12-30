@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
+from painter.errors import Cancelled
 from painter.domain.duedates import fmt_ts
 from painter.domain.run_report import late_minutes
 from painter.storage.tabular import read_records
@@ -134,6 +135,8 @@ def canvas_late_policy_on(canvas, course_id: int) -> bool | None:
     take points off again when grades are posted); None if Canvas won't say."""
     try:
         data = canvas.late_policy(course_id)
+    except Cancelled:
+        raise
     except Exception:                                  # no permission, old Canvas
         return None
     return bool((data or {}).get("late_submission_deduction_enabled"))

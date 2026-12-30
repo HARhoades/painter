@@ -59,9 +59,9 @@ def status_of(row) -> tuple[str, str]:
     if row.problem:
         return "bad", "Not a rubric"
     if row.errors:
-        return "run", f"{row.errors} problem{'s' * (row.errors != 1)}"
+        return "bad", f"{row.errors} problem{'s' * (row.errors != 1)}"
     if row.warnings:
-        return "cached", f"Ready · {row.warnings} to look at"
+        return "check", f"Ready · {row.warnings} to look at"
     return "ok", "Ready"
 
 
@@ -139,7 +139,7 @@ class RubricsLibraryView(View):
     def make_new(self) -> None:
         title = self.new_title.text().strip()
         if not title:
-            self.banner.set("attention", "Give the rubric a title first", "")
+            self.banner.set("info", "Give the rubric a title first", "")
             self.new_title.setFocus()
             return
         try:
@@ -179,7 +179,7 @@ class RubricsLibraryView(View):
                          button("Change folder…", "", self.choose_folder)))
         b.addWidget(source_folder_banner(self.root, "rubrics"))
         if not here:
-            b.addWidget(Banner("attention", "The folder isn't there",
+            b.addWidget(Banner("error", "The folder isn't there",
                                "If it's on a removable drive or OneDrive, make it available "
                                "and come back, or choose the folder again. Painter doesn't "
                                "use another folder instead."))
@@ -255,7 +255,7 @@ class RubricsLibraryView(View):
             pills.append(Pill("cached", "Browser grader file"))
         twins = [o for o in everyone if o is not r and o.id and o.id == r.id and not o.problem]
         if any(o.hash != r.hash for o in twins):
-            pills.append(Pill("run", "Same id as another rubric"))
+            pills.append(Pill("check", "Same id as another rubric"))
             pills[-1].setToolTip("They would share grading sessions and saved notes: "
                                  + ", ".join(o.path.name for o in twins))
         elif twins:
