@@ -191,12 +191,34 @@ class FakeCanvas:
             _, uid, field = key.replace("]", "").split("[")
             sub = self.submissions[aid][int(uid)]
             if field == "posted_grade":
-                sub["grade"] = sub["entered_grade"] = value
-                sub["score"] = sub["entered_score"] = float(value.rstrip("%"))
+                self._grade(aid, sub, value)
             elif field == "excuse":
                 sub["excused"] = True
             elif field == "text_comment":
                 sub.setdefault("submission_comments", []).append({"comment": value})
+
+    def _grade(self, aid, sub, value):
+        """As Canvas reads a posted grade: a share of the points, points, a name
+        in the scheme, or pass/fail; then its late policy takes points off."""
+        a = next((a for a in self.assignments if a["id"] == aid), {})
+        points, scheme = a.get("points_possible") or 0, {"a": 1.0, "b": .89, "c": .79}
+        word = value.casefold()
+        if value.endswith("%"):
+            score = points * float(value[:-1]) / 100
+        elif word in ("pass", "complete", "fail", "incomplete"):
+            score = points if word in ("pass", "complete") else 0
+            value = "complete" if score else "incomplete"
+        elif word in scheme:
+            score, value = points * scheme[word], value.upper()
+        else:
+            try:
+                score = float(value)
+            except ValueError:
+                return                       # not in the scheme: Canvas ignores it
+        sub["excused"] = False
+        off = sub.get("points_deducted") or 0
+        sub.update(entered_grade=value, entered_score=score, score=score - off,
+                   grade=f"{score - off:g}" if off else value)
 
 
 @pytest.fixture

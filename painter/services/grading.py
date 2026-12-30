@@ -9,17 +9,19 @@ import re
 import requests
 
 from painter.canvas.client import Canvas
-from painter.errors import Cancelled, InvalidInput, NotFound
+from painter.errors import Cancelled, CanvasHTTPError, InvalidInput, NotFound
 from painter.events import NULL, ItemDone, Reporter, Stage, watches_canvas
 from painter.domain.assignments import quiz_kind
 from painter.domain.matching import StudentMatcher, same_words
 from painter.domain.roster import Roster
+from painter.services.grade_check import UNCHECKED, grade_problem, late_note, outcome
 from painter.services.grade_files import (
     GradeEntry, GradeFile, GradeFileError, parse_grade_file,
 )
 from painter.storage.tabular import write_csv
 
 
+CANVAS_ERRORS = (CanvasHTTPError, requests.ConnectionError, requests.Timeout)
 EXCUSED_WORDS = {"ex", "excused", "excuse"}
 
 
@@ -336,8 +338,9 @@ def _preview(text: str, width: int = 60) -> str:
     return repr(one_line if len(one_line) <= width else one_line[:width - 1] + "…")
 
 
-def verify_posted(it: PlannedGrade, sub: dict | None, gtype: str) -> list[str]:
-    """Compare what Canvas now holds against what was sent."""
+def verify_posted(it: PlannedGrade, sub: dict | None, gtype: str,
+                  points: float | None = None) -> list[str]:
+    """Compare what Canvas now holds against what was sent (see grade_check)."""
     if sub is None:
         return ["submission not found after posting"]
     problems = []
@@ -345,19 +348,74 @@ def verify_posted(it: PlannedGrade, sub: dict | None, gtype: str) -> list[str]:
     if "excuse" in f and not sub.get("excused"):
         problems.append("not marked excused")
     if "posted_grade" in f:
-        if sub.get("entered_grade") is None and sub.get("grade") is None:
-            problems.append("no grade recorded")
-        elif gtype == "points" and not f["posted_grade"].endswith("%"):
-            # entered_score is before any late penalty; score is after it.
-            got = sub.get("entered_score", sub.get("score"))
-            if got is None or abs(float(got) - float(f["posted_grade"])) > 1e-6:
-                problems.append(f"score is {got}, expected {f['posted_grade']}")
+        if sub.get("excused"):
+            problems.append("still marked excused")
+        else:
+            wrong = grade_problem(f["posted_grade"], sub, gtype, points)
+            problems += [wrong] if wrong else []
     if "text_comment" in f:
         posted = {_norm_comment(c.get("comment"))
                   for c in sub.get("submission_comments") or []}
         if _norm_comment(f["text_comment"]) not in posted:
             problems.append("comment not found")
     return problems
+
+
+def _send(canvas: Canvas, plan: GradePlan, reporter: Reporter) -> str:
+    """The bulk update and Canvas's job for it: the state it ended in. An error
+    here doesn't say whether Canvas saved the grades, so they're read back."""
+    message = ""
+    try:
+        progress = canvas.bulk_update_grades(
+            plan.course_id, plan.assignment["id"],
+            {it.user_id: it.fields for it in plan.to_send})
+        progress = canvas.wait_for_progress(progress)
+        job_state = progress.get("workflow_state") or ""
+        message = progress.get("message") or ""
+    except CANVAS_ERRORS as exc:
+        job_state = "request failed" if isinstance(exc, CanvasHTTPError) else "connection lost"
+        message = str(exc)
+    if job_state == "completed":
+        reporter.info("  Canvas job completed.")
+    else:
+        reporter.info(f"  ! Canvas job {job_state or 'did not finish'}"
+                      + (f": {message}" if message else "")
+                      + ". Checking what was saved anyway.")
+    return job_state
+
+
+def _row(plan: GradePlan, it: PlannedGrade, sub: dict | None, job_state: str,
+         problems: list[str]) -> dict:
+    """One student's line in the log."""
+    a, sub = plan.assignment, sub or {}
+    return {
+        "file": plan.source.path.name,
+        "course_id": plan.course_id,
+        "assignment_id": a["id"],
+        "assignment": a.get("name", ""),
+        "section": (plan.section or {}).get("name", ""),
+        "user_id": it.user_id,
+        "student": it.student,
+        "grade_before": it.grade_before,
+        "grade_sent": "EXCUSED" if "excuse" in it.fields
+                      else it.fields.get("posted_grade", ""),
+        "comment_sent": it.fields.get("text_comment", ""),
+        "comment_skipped_duplicate": "yes" if it.comment_skipped else "",
+        "new_quiz_override": "yes" if plan.new_quiz else "",
+        "job_state": job_state,
+        "canvas_grade_after": _grade_before(sub),
+        "canvas_entered_score_after": sub.get("entered_score", ""),
+        "canvas_score_after": sub.get("score", ""),
+        "result": outcome(problems) if it.fields else "nothing to send",
+        "problems": "; ".join(problems),
+        "note": late_note(sub),
+    }
+
+
+def unchecked_rows(plan: GradePlan, job_state: str, why: str) -> list[dict]:
+    """The file's rows when Canvas couldn't be (or hasn't been) asked."""
+    return [_row(plan, it, None, job_state, [f"{UNCHECKED}: {why}"] if it.fields else [])
+            for it in plan.items]
 
 
 def post_grade_plan(canvas: Canvas, plan: GradePlan,
@@ -368,23 +426,7 @@ def post_grade_plan(canvas: Canvas, plan: GradePlan,
     reporter.info(f"\nPosting {len(to_send)} update(s) for {a.get('name')} "
                   f"({plan.source.path.name})...")
     reporter.event(Stage(f"Posting {plan.source.path.name}", total=len(plan.items)))
-    job_state, message = "", ""
-    try:
-        progress = canvas.bulk_update_grades(
-            plan.course_id, a["id"], {it.user_id: it.fields for it in to_send})
-        progress = canvas.wait_for_progress(progress)
-        job_state = progress.get("workflow_state") or ""
-        message = progress.get("message") or ""
-    except requests.HTTPError as exc:
-        job_state, message = "request failed", str(exc)
-
-    if job_state == "completed":
-        reporter.info("  Canvas job completed.")
-    else:
-        reporter.info(f"  ! Canvas job {job_state or 'did not finish'}"
-                      + (f": {message}" if message else "")
-                      + ". Checking what was saved anyway.")
-
+    job_state = _send(canvas, plan, reporter)
     after = {s.get("user_id"): s
              for s in canvas.submissions_with_comments(plan.course_id, a["id"])}
     rows = []
@@ -392,34 +434,18 @@ def post_grade_plan(canvas: Canvas, plan: GradePlan,
     for n, it in enumerate(plan.items, start=1):
         reporter.progress(n, len(plan.items), it.student)
         sub = after.get(it.user_id)
-        problems = verify_posted(it, sub, a.get("grading_type") or "points") \
-            if it.fields else []
+        problems = verify_posted(it, sub, a.get("grading_type") or "points",
+                                 a.get("points_possible")) if it.fields else []
         if problems:
             bad += 1
             reporter.info(f"  ! {it.student} ({it.user_id}): " + "; ".join(problems))
+        elif "posted_grade" in it.fields and late_note(sub):
+            reporter.info(f"  note: {it.student} ({it.user_id}): {late_note(sub)}")
         reporter.event(ItemDone("grade", it.student,
                                 "problem" if problems else
                                 ("verified" if it.fields else "nothing to send"),
                                 "; ".join(problems)))
-        rows.append({
-            "file": plan.source.path.name,
-            "course_id": plan.course_id,
-            "assignment_id": a["id"],
-            "assignment": a.get("name", ""),
-            "section": (plan.section or {}).get("name", ""),
-            "user_id": it.user_id,
-            "student": it.student,
-            "grade_before": it.grade_before,
-            "grade_sent": "EXCUSED" if "excuse" in it.fields
-                          else it.fields.get("posted_grade", ""),
-            "comment_sent": it.fields.get("text_comment", ""),
-            "comment_skipped_duplicate": "yes" if it.comment_skipped else "",
-            "new_quiz_override": "yes" if plan.new_quiz else "",
-            "job_state": job_state,
-            "canvas_grade_after": _grade_before(sub),
-            "canvas_score_after": (sub or {}).get("score", ""),
-            "problems": "; ".join(problems),
-        })
+        rows.append(_row(plan, it, sub, job_state, problems))
     if not bad:
         reporter.info(f"  Verified: all {len(to_send)} update(s) are on Canvas.")
     return rows
@@ -496,21 +522,29 @@ def post_grade_plans(canvas: Canvas, plans: GradePlanSet, log_dir: Path,
                            "was not allowed for this run; nothing was posted")
     rows: list[dict] = []
     stopped_before = None
-    for plan in plans.plans:
+    log = _PostLog(Path(log_dir), run_started)
+    plan_list = [p for p in plans.plans if p.to_send]
+    for n, plan in enumerate(plan_list):
         if reporter.cancelled():
             stopped_before = plan.source.path.name
             break
-        if plan.to_send:
+        # In the log before it's sent, and again once checked: whatever happens,
+        # the log shows every file that may have reached Canvas.
+        log.write(rows + unchecked_rows(plan, "sending", "Painter stopped before reading "
+                                        "the grades back"))
+        try:
             rows += post_grade_plan(canvas, plan, reporter)
+        except CANVAS_ERRORS as exc:             # posted, or not: Canvas can't be asked
+            rows += _cut_off(plan_list[n:], exc, reporter)
+            break
+        log.write(rows)
 
-    # The log is written whenever anything was posted, including when the
-    # caller cancelled part-way: it is the record of what changed on Canvas.
-    log_path = _write_post_log(rows, Path(log_dir), run_started, reporter) if rows else None
-
+    log.write(rows)
+    log.report(reporter)
     failed = sum(1 for r in rows if r["problems"])
     if failed:
         reporter.warning(f"{failed} update(s) could not be verified; see the log.")
-    result = PostResult(rows, log_path, failed)
+    result = PostResult(rows, log.path, failed)
     if stopped_before is not None:
         raise Cancelled(f"stopped before posting {stopped_before}; "
                         f"{len(rows)} student row(s) posted earlier are in the log",
@@ -518,16 +552,45 @@ def post_grade_plans(canvas: Canvas, plans: GradePlanSet, log_dir: Path,
     return result
 
 
-def _write_post_log(rows: list[dict], log_dir: Path, run_started: datetime,
-                    reporter: Reporter) -> Path | None:
-    log_path = log_dir / run_started.strftime("grade_post_log_%Y%m%d_%H%M%S.csv")
-    try:
-        write_csv(log_path, list(rows[0].keys()), rows)
-        reporter.info(f"\nLog: {log_path}")
-        return log_path
-    except OSError as exc:
-        reporter.warning(f"\nCould not write log {log_path}: {exc}")
-        return None
+def _cut_off(plans: list[GradePlan], exc: Exception, reporter: Reporter) -> list[dict]:
+    """Rows for a file whose grades couldn't be read back, and for the files
+    after it, which are not sent: Canvas isn't answering."""
+    first, rest = plans[0], plans[1:]
+    reporter.warning(f"  ! {first.source.path.name}: the grades couldn't be read back "
+                     f"({exc}). They may or may not be on Canvas.")
+    rows = unchecked_rows(first, "couldn't be read back", "Canvas couldn't be read after "
+                          "sending; it may or may not have saved this")
+    for plan in rest:
+        reporter.warning(f"  ! {plan.source.path.name}: not sent, because Canvas isn't "
+                         "answering.")
+        rows += [_row(plan, it, None, "not sent",
+                      ["not sent: Canvas isn't answering"] if it.fields else [])
+                 for it in plan.items]
+    return rows
+
+
+class _PostLog:
+    """The CSV record of what was sent, rewritten whole after every step."""
+
+    def __init__(self, folder: Path, run_started: datetime):
+        self.file = folder / run_started.strftime("grade_post_log_%Y%m%d_%H%M%S.csv")
+        self.path: Path | None = None            # once written
+        self.error: OSError | None = None
+
+    def write(self, rows: list[dict]) -> None:
+        if not rows:
+            return
+        try:
+            write_csv(self.file, list(rows[0].keys()), rows)
+            self.path, self.error = self.file, None
+        except OSError as exc:
+            self.error = exc
+
+    def report(self, reporter: Reporter) -> None:
+        if self.error is not None:
+            reporter.warning(f"\nCould not write log {self.file}: {self.error}")
+        elif self.path:
+            reporter.info(f"\nLog: {self.path}")
 
 
 def replan_failed(canvas: Canvas, plans: GradePlanSet, result: PostResult,

@@ -13,6 +13,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QGridLayout, QProgressBar
 
 from painter.gui.views import View
+from painter.services.grade_check import UNCHECKED
 from painter.gui.widgets import (
     Banner, Card, StepBar, button, clear, heading, hbox, label, pill_cell, show_problem,
 )
@@ -176,17 +177,22 @@ class GradesResultView(View):
         self.bar.setVisible(False)
         rows = [r for r in res.rows if sent(r)]
         bad = [r for r in rows if r.get("problems")]
-        ok = len(rows) - len(bad)
+        unknown = [r for r in bad if r["problems"].startswith(UNCHECKED)]
+        ok, wrong = len(rows) - len(bad), len(bad) - len(unknown)
         self.h1.setText(f"{ok} of {len(rows)} update{'s' * (len(rows) != 1)} "
                         f"{'is' if len(rows) == 1 else 'are'} on Canvas")
         self.sub.setText("Read back from Canvas after posting." +
-                         (f" {len(bad)} didn't take." if bad else ""))
+                         (f" {wrong} didn't take." if wrong else "") +
+                         (f" {len(unknown)} couldn't be checked." if unknown else ""))
         self.banner.clear_actions()
         if bad:
-            self.banner.set("error", f"{len(bad)} update{'s' * (len(bad) != 1)} failed",
+            what = [f"{wrong} update{'s' * (wrong != 1)} failed"] if wrong else []
+            what += [f"{len(unknown)} couldn't be checked"] if unknown else []
+            self.banner.set("error", ", ".join(what),
                             "Fix the cause in Canvas if needed (for example, enrol the "
                             "student), then post only the failed rows again. Verified rows "
-                            "are not re-sent.")
+                            "are not re-sent." + (" Rows that couldn't be checked are "
+                            "compared with Canvas first." if unknown else ""))
             self.again_all = button(f"↻  Post {len(bad)} failed update{'s' * (len(bad) != 1)} "
                                     "again", "primary", lambda: self.post_again(None))
             self.banner.add_action(self.again_all)
@@ -198,9 +204,12 @@ class GradesResultView(View):
         for i, r in enumerate(bad + [r for r in rows if not r.get("problems")], start=1):
             self.grid.addWidget(label(f"{r['student']} ({r['user_id']})"), i, 0)
             self.grid.addWidget(label(sent_text(r)), i, 1)
-            self.grid.addWidget(label(str(r.get("canvas_grade_after") or "–")), i, 2)
+            now = str(r.get("canvas_grade_after") or "–")
+            self.grid.addWidget(label(f"{now}\n{r['note']}" if r.get("note") else now,
+                                      wrap=bool(r.get("note"))), i, 2)
             if r.get("problems"):
-                self.grid.addWidget(pill_cell("bad", r["problems"][:70]), i, 3)
+                self.grid.addWidget(pill_cell("cached" if r in unknown else "bad",
+                                              r["problems"][:70]), i, 3)
                 again = button("↻ Post again", "secondary",
                                lambda _=False, row=r: self.post_again(row))
                 again.setAccessibleName(f"Post again for {r['student']}")

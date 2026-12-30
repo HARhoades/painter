@@ -39,6 +39,9 @@ RATE_REFILL_PER_SEC = 10.0  # approximate refill rate; Canvas does not publish i
 PACE_CAP = 20.0             # longest single pacing pause, seconds
 
 
+JOB_ENDED = ("completed", "failed", "canceled", "cancelled")   # a Progress job is over
+
+
 DOWNLOAD_ATTEMPTS = 4       # whole-file retries when a transfer is cut off
 
 
@@ -505,7 +508,7 @@ class Canvas:
                       float(done) if isinstance(done, (int, float)) else None)
 
         progress, _ = poll_until(
-            fetch, lambda p: p.get("workflow_state") in ("completed", "failed"),
+            fetch, lambda p: p.get("workflow_state") in JOB_ENDED,
             timeout, sleep=sleep)
         return progress
 
