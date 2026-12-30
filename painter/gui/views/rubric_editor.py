@@ -1,6 +1,8 @@
 """The rubric editor (rubric authoring R2, R3): the outline on the left; on the right
 the chosen item's form, or Try it (gui/rubric_tryit.py), a pretend student graded with
-the rubric as it is; the problems underneath. Offline; saving writes the
+the rubric as it is; the problems underneath. In a narrow window the outline is above.
+With Model assistance beside it, a model's version is marked in the outline, to accept
+or not (gui/rubric_review.py). Offline, apart from that; saving writes the
 rubric file only (and keeps its saved notes in step).
 
 The screen holds the rubric as a Painter-format document and changes it only
@@ -20,17 +22,20 @@ from PySide6.QtWidgets import (
 )
 
 from painter.errors import InvalidInput, LibraryUnavailable, RubricFileError
+from painter.gui.assist import Assist
 from painter.gui.quiz_picker import History
 from painter.gui.rubric_forms import CategoryForm, CodeForm, RubricForm, SubForm
 from painter.gui.grade_panes import scroller
 from painter.gui.rubric_outline import SETTINGS, Outline
+from painter.gui.rubric_review import OnlySuggested, Review, SuggestionCard
 from painter.gui.rubric_tryit import TryIt
 from painter.gui.style import ICONS, PAINTER
 from painter.gui.views import View
-from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle
+from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle, show_now
 from painter.rubric import edit
 from painter.rubric.lint import lint
 from painter.rubric.load import load_rubric, rubric_hash
+from painter.services.ai_replies import as_given, given
 from painter.services.rubric_authoring import (
     SaveRequest, adopt_converted, close_gaps, duplicate_rubric, open_rubric, save_rubric,
 )
@@ -39,6 +44,8 @@ from painter.storage.notebank import notes_path, read_notes
 from painter.storage.rubriclib import has_gaps
 
 OUTLINE_MIN, FORM_MIN = 420, 320
+HANDLE = 14
+SIDE_BY_SIDE, STACKED = 520, 1000  # the least height of the outline and the form
 # kind: (row tint, text, stripe down the left edge)
 PROBLEM_COLORS = {"error": (PAINTER.highlight_tint, PAINTER.ink, PAINTER.highlight),
                   "warning": (PAINTER.primary_tint, PAINTER.ink, PAINTER.primary),
@@ -62,6 +69,7 @@ class ProblemStripe(QStyledItemDelegate):
             painter.fillRect(QRect(r.left(), r.top() + 1, 5, r.height() - 2),
                              QColor(PROBLEM_COLORS[kind][2]))
         painter.restore()
+QWIDGETSIZE_MAX = (1 << 24) - 1
 FORM_SHARE = 3                     # the form takes at most a third of the row
 TRY_SHARE, OUTLINE_MIN_TRYING = 2, 340      # Try it at most half, the outline giving way
 EDIT, TRY = "edit", "try"
@@ -133,6 +141,8 @@ class RubricEditorView(View):
         self.form = None
         self.problems: list = []
         self.usage = Usage()
+        self.review: Review | None = None          # a model's version, being looked at
+        self._review_says: tuple | None = None
         self.back_to = None
         self._build_top()
         self._build_body()
@@ -164,6 +174,8 @@ class RubricEditorView(View):
         self.page.addWidget(self.in_use)
         self.banner = Banner()
         self.page.addWidget(self.banner)
+        self.suggested = Banner()
+        self.page.addWidget(self.suggested)
         self.totals = label("", "muted", wrap=True)
         self.page.addWidget(self.totals)
 
@@ -176,12 +188,17 @@ class RubricEditorView(View):
         self.outline.setFocusPolicy(Qt.StrongFocus)
         self.outline.chosen.connect(self._outline_chosen)
         self.outline.move_requested.connect(self.moved)
+        self.outline.accepted.connect(self.accept)
+        self.outline.dismissed.connect(self.dismiss)
         self.outline.refused.connect(lambda why: self.banner.set("attention", "Not moved", why))
         left.body.addWidget(label("<b>Outline</b> · drag, or Alt+Shift+↑/↓, to reorder",
                                   "muted", wrap=True))
         left.body.addWidget(self.outline, 1)
         left.body.addLayout(self._actions())
         self.form_card = Card("secondary", padding=18)
+        self.suggest_box = QVBoxLayout()
+        self.form_card.body.addLayout(self.suggest_box)
+        self.suggestion: SuggestionCard | None = None
         self.form_box = QVBoxLayout()
         self.form_card.body.addLayout(self.form_box)
         self.form_card.body.addStretch(1)
@@ -193,18 +210,19 @@ class RubricEditorView(View):
         self.side = self._side(scroll)
         split = QSplitter(Qt.Horizontal)
         split.setObjectName("gradepanes")
-        split.setHandleWidth(14)
+        split.setHandleWidth(HANDLE)
         split.addWidget(left)
         split.addWidget(self.side)
         split.setStretchFactor(0, 1)
         split.setStretchFactor(1, 0)
         split.setChildrenCollapsible(False)
         split.setSizes([2 * 1000, 1000])
-        split.setMinimumHeight(520)
+        split.setMinimumHeight(SIDE_BY_SIDE)
         self._form_w = 0                   # the right side's width once dragged; 0 = its share
         self.split = split
-        split.splitterMoved.connect(lambda *_: setattr(self, "_form_w", split.sizes()[1]))
+        split.splitterMoved.connect(self._dragged)
         split.installEventFilter(self)
+        self.area.viewport().installEventFilter(self)
         self.page.addWidget(split, 1)
 
     def _side(self, form_scroll: QScrollArea) -> QWidget:
@@ -251,7 +269,30 @@ class RubricEditorView(View):
         """The pretend student's score on the tab, so an edit's effect shows from Edit."""
         self.tabs[TRY].setText(f"Try it · {text}" if text else "Try it")
 
+    def _dragged(self, *_) -> None:
+        if not self.stacked:
+            self._form_w = self.split.sizes()[1]
+
+    @property
+    def stacked(self) -> bool:
+        return self.split.orientation() == Qt.Vertical
+
+    def _stack(self) -> None:
+        """The form under the outline when there isn't room for both (the side panel is
+        open, say); the screen scrolls."""
+        edges = self.page.contentsMargins()
+        room = self.area.viewport().width() - edges.left() - edges.right()
+        narrow = room < OUTLINE_MIN + HANDLE + FORM_MIN
+        if narrow != self.stacked:
+            self.split.setOrientation(Qt.Vertical if narrow else Qt.Horizontal)
+            self.split.setMinimumHeight(STACKED if narrow else SIDE_BY_SIDE)
+            self._fit_side()
+
     def _fit_side(self) -> None:
+        if self.stacked:
+            self.side.setMaximumWidth(QWIDGETSIZE_MAX)
+            self.split.setSizes([STACKED // 2, STACKED // 2])
+            return
         whole = self.split.width() - self.split.handleWidth()
         self.outline_card.setMinimumWidth(OUTLINE_MIN_TRYING if self.trying else OUTLINE_MIN)
         cap = max(FORM_MIN, self.split.width() // (TRY_SHARE if self.trying else FORM_SHARE))
@@ -291,7 +332,9 @@ class RubricEditorView(View):
     def eventFilter(self, obj, event):                  # noqa: N802 (Qt name)
         """Keep the right side to its share of the row as the window is resized;
         the outline takes the rest."""
-        if obj is self.split and event.type() == QEvent.Resize:
+        if event.type() == QEvent.Resize and obj is self.area.viewport():
+            self._stack()
+        elif event.type() == QEvent.Resize and obj is self.split and not self.stacked:
             self._fit_side()
         return super().eventFilter(obj, event)
 
@@ -341,6 +384,7 @@ class RubricEditorView(View):
         self.saved = json.dumps(self.doc, sort_keys=True)
         self.history = History(self.doc)
         self.selected = SETTINGS
+        self.review = None
         self.tryit.reset()
         self.show_side(EDIT)
         self.banner.clear_actions()
@@ -375,7 +419,7 @@ class RubricEditorView(View):
 
     def _rebuild(self) -> None:
         self._check()
-        self.outline.fill(self.doc, self.marks, self.selected)
+        self._fill()
         self.selected = self.outline.selected()
         self._show_form()
         self._after_change(fill=False)
@@ -384,13 +428,22 @@ class RubricEditorView(View):
         check = load_rubric(self.doc)
         self.check = check
         self.problems = check.problems + (lint(check.rubric) if check.rubric else [])
+        if self.review is not None:
+            self.review.look(self.doc, self.usage.in_use)
         self.marks = {}
         for p in self.problems:
             key = item_of(p.where)
             if self.marks.get(key) != "error":
                 self.marks[key] = p.level
 
+    def _fill(self) -> None:
+        r = self.review
+        self.outline.fill(self.doc, self.marks, self.selected,
+                          r.shown if r else None, r.notes() if r else None)
+        self._show_review()
+
     def _show_form(self) -> None:
+        self._show_suggestion()
         old, self.form = self.form, None
         if old is not None:
             old.hide()
@@ -401,8 +454,8 @@ class RubricEditorView(View):
         self.form.changed.connect(self._edited)
         self.form.action.connect(self._action)
         self.form_box.addWidget(self.form)
-        on_item = self.selected != SETTINGS
-        code = self.selected[0] == "code"
+        on_item = self.here != SETTINGS
+        code = self.here[0] == "code"
         locked = self.usage.in_use
         self.dup_btn.setEnabled(code)
         self.move_btn.setEnabled(code and not locked)
@@ -413,7 +466,14 @@ class RubricEditorView(View):
         self.add_sub_btn.setEnabled(bool(self.doc["categories"]))
         self.add_code_btn.setEnabled(bool(self.doc["categories"]))
 
+    @property
+    def here(self) -> tuple:
+        """The chosen item, if it's in the rubric: what is only suggested can't be edited."""
+        return SETTINGS if self.selected in self.outline.ghosts else self.selected
+
     def _form_for(self, where: tuple):
+        if where in self.outline.ghosts:
+            return OnlySuggested()
         if where[0] == "category":
             return CategoryForm(self._cat(where[1]))
         if where[0] == "sub":
@@ -439,7 +499,8 @@ class RubricEditorView(View):
         """Checks, outline marks, the form's problems, status and buttons."""
         if fill:
             self._check()
-            self.outline.fill(self.doc, self.marks, self.selected)
+            self._fill()
+            self._show_suggestion()
         self.form.show_problems([p for p in self.problems if item_of(p.where) == self.selected])
         self._show_problems()
         self.tryit.set_rubric(self.check.rubric, not self.check.errors)
@@ -462,6 +523,7 @@ class RubricEditorView(View):
         self.save_btn.setEnabled(dirty or self.opened.converted)
         self.undo_btn.setEnabled(self.history.can_undo())
         self.redo_btn.setEnabled(self.history.can_redo())
+        self.assist_changed.emit()
 
     def _show_problems(self) -> None:
         """Red for what stops grading, yellow for what is worth a look, green when
@@ -490,6 +552,85 @@ class RubricEditorView(View):
         if item.data(Qt.UserRole):
             self.show_side(EDIT)
             self.select(tuple(item.data(Qt.UserRole)))
+
+    # ---- Model assistance ----
+    def assist(self) -> Assist | None:
+        if self.doc is None:
+            return None
+        return Assist(
+            pane="rubrics", about=f"rubric:{self.original_id}", category="rubric",
+            student_info=False, name="This rubric, as it stands.json",
+            text=lambda: as_given(self.doc),
+            hint="Ask about this rubric, or for a change to it. Enter sends it, Shift+Enter "
+                 "starts a new line.",
+            about_it="Ask about this rubric, or for a change to it. What the model suggests is "
+                     "marked in the outline, and nothing changes until you accept it.",
+            show=self.show_version, showing=self._showing,
+            shown=self.review.source if self.review else None)
+
+    def _showing(self, conv, x, f) -> bool:
+        return self.review is not None and self.review.source == (conv.id, x.id, f.key)
+
+    def show_version(self, conv, x, f) -> None:
+        """Mark what a version of the rubric in a model's answer would change."""
+        self.review = Review((conv.id, x.id, f.key), f.rubric.doc, given(conv, x))
+        self._rebuild()
+
+    def _show_review(self) -> None:
+        r = self.review
+        says = (*r.words(), bool(r.open_ones)) if r else None
+        if says == self._review_says:              # typing in a form doesn't make it blink
+            return
+        self._review_says = says
+        self.suggested.clear_actions()
+        if r is None:
+            self.suggested.set("info")
+            return
+        self.suggested.set(*says[:3])
+        if r.open_ones:
+            self.suggested.add_action(button("Accept all", "primary", lambda: self.accept()))
+        self.suggested.add_action(button("Discard" if r.open_ones else "Close", "",
+                                         self.close_review))
+        show_now(self.suggested)
+
+    def _show_suggestion(self) -> None:
+        """The chosen row's changes, above its form."""
+        old, self.suggestion = self.suggestion, None
+        if old is not None:
+            old.hide()
+            self.suggest_box.removeWidget(old)
+            old.deleteLater()
+        changes = self.review.rows.get(self.selected) if self.review else None
+        if changes:
+            self.suggestion = card = SuggestionCard(changes)
+            card.accept.connect(lambda: self.accept(self.selected))
+            card.dismiss.connect(lambda: self.dismiss(self.selected))
+            self.suggest_box.addWidget(card)
+            card.show()
+
+    def accept(self, where: tuple | None = None) -> None:
+        """Take in what is suggested on a row, or all of it: one step for Undo."""
+        try:
+            got = self.review.accept(where)
+        except edit.EditError as exc:
+            self.banner.set("attention", "Not accepted", str(exc))
+            return
+        if got.doc == self.doc:
+            self.banner.set("info", "Nothing to change yet",
+                            "It is about something else the model suggests. Accept that first.")
+            return
+        self.banner.set("info")
+        self.apply(edit.EditResult(got.doc), got.made.get(
+            self.review.keys(where)[0]) if where is not None else None)
+
+    def dismiss(self, where: tuple) -> None:
+        """Not that one. The rubric stays as it is."""
+        self.review.dismiss(where)
+        self._rebuild()
+
+    def close_review(self) -> None:
+        self.review = None
+        self._rebuild()
 
     # ---- choosing ----
     def select(self, where: tuple) -> None:
@@ -538,7 +679,7 @@ class RubricEditorView(View):
         return True
 
     def _edited(self, field: str, value) -> None:
-        where = self.selected
+        where = self.here
         target = where if where != SETTINGS else ("rubric",)
         structural = field in ("scoring", "sub") or (where[0] == "sub" and field == "cap")
         if field == "id" and self.usage.in_use:
@@ -575,7 +716,7 @@ class RubricEditorView(View):
 
     def add_sub(self) -> None:
         self.show_side(EDIT)
-        cat = self.outline.category_of(self.selected) or self.doc["categories"][0]
+        cat = self.outline.category_of(self.here) or self.doc["categories"][0]
         n = len(cat.get("subcategories") or []) + 1
         try:
             res = edit.add_subcategory(self.doc, cat["id"], f"Subcategory {n}")
@@ -588,7 +729,7 @@ class RubricEditorView(View):
         """A new code under what's chosen: after a chosen code, in a chosen
         subcategory, or straight in a chosen category."""
         self.show_side(EDIT)
-        where = self.selected
+        where = self.here
         cat = self.outline.category_of(where) or self.doc["categories"][0]
         sub, index = None, None
         if where[0] == "sub":
@@ -600,7 +741,7 @@ class RubricEditorView(View):
         self.run(edit.add_code, cat["id"], "", None, sub=sub, index=index)
 
     def duplicate_code(self) -> None:
-        if self.selected[0] != "code":
+        if self.here[0] != "code":
             return
         cat = self.outline.category_of(self.selected)
         codes = [c["code"] for c in cat["codes"]]
@@ -612,7 +753,7 @@ class RubricEditorView(View):
                  sub=c.get("sub"), index=i + 1, **extra)
 
     def delete(self) -> None:
-        where = self.selected
+        where = self.here
         if where[0] == "code":
             cat = self.outline.category_of(where)
             codes = [c["code"] for c in cat["codes"]]
@@ -627,7 +768,7 @@ class RubricEditorView(View):
             self.run(edit.delete_category, where[1], selected=SETTINGS)
 
     def move_to_category(self) -> None:
-        if self.selected[0] != "code" or self.usage.in_use:
+        if self.here[0] != "code" or self.usage.in_use:
             return
         here = self.outline.category_of(self.selected)["id"]
         choices = [f"{c['id']}  {c.get('name', '')}" for c in self.doc["categories"]

@@ -86,11 +86,14 @@ class LeaveOutDialog(QDialog):
 
 
 class ChatSide(QWidget):
-    def __init__(self, pane, open_settings):
+    """width None: as wide as what it's in (the side panel, gui/model_panel.py)."""
+
+    def __init__(self, pane, open_settings, width: int | None = 272):
         super().__init__()
         self.pane, self.open_settings = pane, open_settings
         self.dialog = None
-        self.setFixedWidth(272)
+        if width is not None:
+            self.setFixedWidth(width)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(12)
@@ -193,8 +196,9 @@ class ChatSide(QWidget):
         found = replies.versions(conv)
         newest = len({x.id for x, _ in found})
         replaced = replies.trim(conv).skip
+        open_ones = [f.id for f in conv.files if f.role == cats.OPEN]
         rows = [self._file(f, f.id in waiting, model[1] if model else None, f.id in replaced)
-                for f in conv.files]
+                for f in conv.files if f.id not in open_ones[:-1]]     # its newest state
         rows += [self._newest(newest)] if newest else []
         rows += [self._missing(i) for i in cats.missing(conv)
                  if not (i.optional and newest)]
@@ -255,7 +259,7 @@ class ChatSide(QWidget):
         tick.setEnabled(bool(f.text or f.data))
         tick.toggled.connect(lambda on: self.pane.tick(f, on))
         take = button("✕", "icon", lambda: self.pane.drop_file(f), "Remove this file") \
-            if new else None
+            if new and f.role != cats.OPEN else None
         lay.addLayout(hbox(tick, None, take) if take else hbox(tick, None))
         notes = [f"about {f.tokens:,} tokens"]
         if not (f.text or f.data):
@@ -303,6 +307,7 @@ class ChatSide(QWidget):
     def request_text(self) -> tuple[str, str]:
         """(everything the next message would send, how much that is)."""
         pane = self.pane
+        pane.catch_up()
         c = pane.context()
         head = f"Model: {pane.model[1].shown}, at {pane.model[0].address}\n\n" if pane.model \
             else "No model chosen yet.\n\n"

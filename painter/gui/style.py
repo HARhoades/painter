@@ -352,6 +352,12 @@ QLabel#outinfo { color: ${muted}; font-size: 13px; }
 QLabel#outmark { font-size: 13px; min-width: 12px; }
 QLabel#outmark[kind="error"] { color: ${highlight}; }
 QLabel#outmark[kind="warning"] { color: ${warning_ink}; }
+QFrame#outrow[suggested="true"] { background: ${primary_tint}; border: 1px dashed ${primary}; }
+QFrame#outrow[suggested="true"][state="selected"] { background: ${primary}; }
+QLabel#outsays { color: ${warning_ink}; font-size: 13px; font-weight: 600; }
+QFrame#outrow QPushButton[role="icon"] { min-width: 22px; max-width: 26px; padding: 0 2px;
+  background: #FFFFFF; }
+QFrame#modelpanel { background: ${surface}; border-left: 2px solid ${secondary}; }
 QLabel#outnote { color: ${muted}; font-size: 12px; font-style: italic; padding: 2px 12px; }
 QPushButton#outaction { text-align: left; min-height: 0; padding: 8px 10px; border: 1px solid ${line};
   border-radius: 8px; background: ${surface}; font-weight: 500; }

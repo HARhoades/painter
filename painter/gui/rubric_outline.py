@@ -2,6 +2,9 @@
 card per category holding its subcategories and codes, each a row with its
 points and a mark for problems (● stops grading, ▲ worth a look).
 
+What a model suggests is marked on the rows it would change, with buttons to accept or
+dismiss it; something new has a row of its own (a ghost) where it would go.
+
 The outline never moves anything itself. A drag (or Alt+Shift+↑/↓) becomes a
 move request, (what, index in its own list, subcategory for a code), which the
 editor applies with painter.rubric.edit.move and then shows the document again.
@@ -13,6 +16,7 @@ the rows are updated where they are, so the outline doesn't flicker or jump.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 import json
 
 from PySide6.QtCore import QMimeData, QPoint, Qt, Signal
@@ -22,7 +26,7 @@ from PySide6.QtWidgets import (
     QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from painter.gui.widgets import restyle
+from painter.gui.widgets import button, restyle
 from painter.rubric.edit import KEEP
 from painter.rubric.model import OFF_THE_TOP, fmt, to_c
 
@@ -30,6 +34,15 @@ SETTINGS = ("rubric",)
 MIME = "application/x-painter-rubric-item"
 ABOVE, BELOW, ON = (QAbstractItemView.AboveItem, QAbstractItemView.BelowItem,
                     QAbstractItemView.OnItem)
+
+
+@dataclass(frozen=True)
+class Suggestion:
+    """What a row says about the changes suggested to it."""
+    mark: str                                        # "New", "Changed", "Moves to E"…
+    tip: str
+    can: bool = True                                 # it can be accepted
+    struck: bool = False                             # it would go from here
 
 
 def _points(d: dict) -> str:
@@ -93,9 +106,15 @@ class Row(QFrame):
         self.info.setObjectName("outinfo")
         self.mark = QLabel()
         self.mark.setObjectName("outmark")
-        for w in (self.badge, self.name, self.info, self.mark):
+        self.says = QLabel()
+        self.says.setObjectName("outsays")
+        self.says.setTextFormat(Qt.PlainText)
+        self.yes = button("✓", "icon", lambda: outline.accepted.emit(self.where), "Accept")
+        self.no = button("✕", "icon", lambda: outline.dismissed.emit(self.where), "Dismiss")
+        for w in (self.badge, self.name, self.says, self.info, self.mark, self.yes, self.no):
             lay.addWidget(w)
         lay.setStretch(1, 1)
+        self.suggest(None)
         self.press: QPoint | None = None
 
     def set(self, badge: str, name: str, info: str, mark: str | None) -> None:
@@ -109,6 +128,21 @@ class Row(QFrame):
                              "Has something worth a look" if mark else "")
         self.setAccessibleName(f"{badge} {name} {info}".strip())
 
+    def suggest(self, s: Suggestion | None) -> None:
+        """Mark what a model suggests here, or nothing."""
+        for w in (self.says, self.yes, self.no):
+            w.setVisible(s is not None)
+        self.yes.setEnabled(s is not None and s.can)
+        self.says.setText(s.mark if s else "")
+        self.setToolTip(s.tip if s else "")
+        font = self.name.font()
+        font.setStrikeOut(s is not None and s.struck)
+        self.name.setFont(font)
+        if s is not None:
+            self.yes.setAccessibleName(f"Accept: {self.accessibleName()}, {s.mark}")
+            self.no.setAccessibleName(f"Dismiss: {self.accessibleName()}, {s.mark}")
+        restyle(self, suggested="true" if s else "")
+
     def select(self, on: bool) -> None:
         restyle(self, state="selected" if on else "")
 
@@ -119,7 +153,7 @@ class Row(QFrame):
             self.outline.choose(self.where)
 
     def mouseMoveEvent(self, event):                    # noqa: N802
-        if self.press is None or self.where == SETTINGS:
+        if self.press is None or self.where == SETTINGS or self.where in self.outline.ghosts:
             return
         if (event.position().toPoint() - self.press).manhattanLength() < \
                 QApplication.startDragDistance():
@@ -162,6 +196,8 @@ class Outline(QScrollArea):
     chosen = Signal(tuple)                           # a row was clicked
     move_requested = Signal(tuple, int, object)      # what, index, sub (or KEEP)
     refused = Signal(str)                            # why a drop wasn't done
+    accepted = Signal(tuple)                         # what is suggested on a row
+    dismissed = Signal(tuple)
 
     def __init__(self):
         super().__init__()
@@ -179,19 +215,34 @@ class Outline(QScrollArea):
         self.doc: dict = {"categories": []}
         self.shape: list = []
         self.current: tuple = SETTINGS
+        self.ghosts: set[tuple] = set()              # rows for what is only suggested
 
     # ---- filling ----
-    def fill(self, doc: dict, marks: dict[tuple, str], selected: tuple) -> None:
+    def fill(self, doc: dict, marks: dict[tuple, str], selected: tuple,
+             shown: dict | None = None, notes: dict[tuple, Suggestion] | None = None) -> None:
         """Show the document. Rows are made again only when the rubric's shape
         changed (something added, removed or moved); otherwise their text and
-        marks are updated where they are."""
-        self.doc = doc
-        shape = self._shape(doc)
+        marks are updated where they are. shown: the document with what is suggested
+        as new in it; notes: what is suggested, by row."""
+        self.doc, shown = doc, shown or doc
+        shape = self._shape(shown)
         if shape != self.shape:
-            self._build(doc)
+            self._build(shown)
             self.shape = shape
-        self._texts(doc, marks)
+        self.ghosts = set(self.items) - self._rows_of(doc)
+        self._texts(shown, marks)
+        for where, row in self.items.items():
+            row.suggest((notes or {}).get(where))
         self.set_selected(selected if tuple(selected) in self.items else SETTINGS)
+
+    @staticmethod
+    def _rows_of(doc: dict) -> set[tuple]:
+        out = {SETTINGS}
+        for cat in doc["categories"]:
+            out.add(("category", cat["id"]))
+            out |= {("sub", cat["id"], s["id"]) for s in cat.get("subcategories") or []}
+            out |= {("code", c["code"]) for c in cat.get("codes", [])}
+        return out
 
     @staticmethod
     def _shape(doc: dict) -> list:
@@ -329,6 +380,8 @@ class Outline(QScrollArea):
     def step(self, where: tuple, by: int) -> None:
         """Move the item one place up (-1) or down (+1); a code crosses into the
         next subcategory (or out of one) as a drag does."""
+        if where in self.ghosts:
+            return
         if where[0] == "category":
             ids = [c["id"] for c in self.doc["categories"]]
             i = ids.index(where[1]) + by

@@ -111,7 +111,17 @@ class RubricCard(FileCard):
         saved = pane.saved_at(self.x, self.f)
         if saved:
             self.body.addWidget(as_typed(f"Saved to your rubrics as {saved.name}", "muted"))
-        if r is not None and r.state != NOT_ONE:
+        beside = pane.assist is not None
+        if r is not None and r.state != NOT_ONE and pane.conv.about:
+            on = beside and pane.assist.showing(pane.conv, self.x, self.f)
+            b = button("✓ Showing in the outline" if on else "Show in the outline" if beside
+                       else "Show the changes in the rubric", "secondary",
+                       lambda: pane.show_changes(self.x, self.f),
+                       "" if on else "Marks what it would change. Nothing changes until you "
+                       "accept it")
+            b.setEnabled(not on)
+            self.body.addLayout(hbox(b, None))
+        if r is not None and r.state != NOT_ONE and not beside:
             row = [button("Open in the rubric editor", "secondary",
                           lambda: pane.open_rubric(self.x, self.f),
                           "" if saved else "Saves it to your rubrics as a new file first")]
@@ -120,7 +130,7 @@ class RubricCard(FileCard):
             self.body.addLayout(hbox(*row, None))
         links = self.plain_buttons()
         if r is not None and r.state != NOT_ONE and not saved:
-            links.insert(0, button("Save to rubrics", "link",
+            links.insert(0, button("Save as a new rubric" if beside else "Save to rubrics", "link",
                                    lambda: pane.keep_rubric(self.x, self.f)))
         self.body.addLayout(hbox(*links, None, spacing=14))
         if r is not None and r.state != READY:

@@ -20,7 +20,7 @@ from painter.rubric.load import (
     CATEGORY_KEYS, CODE_KEYS, PAGE, RUBRIC_KEYS, load_rubric, rubric_to_data,
 )
 from painter.rubric.model import Rubric
-from painter.services.ai_categories import NEWEST, RUBRIC
+from painter.services.ai_categories import NEWEST, OPEN, RUBRIC
 
 READY, PROBLEMS, NOT_ONE = "ready", "problems", "not one"
 OLDER_VERSION = "[An earlier version of the {} was here. A newer one replaces it.]"
@@ -183,6 +183,25 @@ def files_in(conv: cv.Conversation, x: cv.Exchange) -> list[ReplyFile]:
     whole = [replace(f, joined=True) for f in _read(find_files(text), wanted(x))
              if f.found.end > start]
     return whole if any(f.is_version for f in whole) else own
+
+
+def as_given(doc: dict) -> str:
+    """The open rubric, for the model: without its test cases and where it was copied
+    from, which stay as they are whatever the model writes."""
+    return json.dumps({k: v for k, v in doc.items() if k not in PAINTERS_OWN["rubric"]},
+                      ensure_ascii=False, indent=1)
+
+
+def given(conv: cv.Conversation, x: cv.Exchange) -> dict | None:
+    """The open rubric as the model had it when it wrote this answer; None if it
+    wasn't given one."""
+    asked = conv.exchanges[:conv.exchanges.index(x) + 1]
+    files = [f for e in asked for f in e.files if f.role == OPEN and f.text]
+    try:
+        check = load_rubric(json.loads(files[-1].text)) if files else None
+    except (ValueError, RecursionError):
+        return None
+    return rubric_to_data(check.rubric) if check and check.rubric else None
 
 
 def shown_text(x: cv.Exchange, files: list[ReplyFile]) -> str:

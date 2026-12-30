@@ -19,18 +19,14 @@ from painter.gui.chat_pane import ChatPane
 from painter.gui.chat_side import ChatSide
 from painter.gui.chat_text import as_typed, when
 from painter.gui.deletion_list import DeletionList
+from painter.gui.model_panel import STUDENT, STUDENT_TIP
 from painter.gui.style import ICONS
 from painter.gui.views import View
 from painter.gui.widgets import SearchBox, button, hbox, label
 from painter.llm import conversation as cv
 
 NAME_WIDTH = 176                       # a name in the list keeps to one line
-STUDENT = "Contains student information"
 PIN = ICONS / "pin.svg"
-STUDENT_TIP = ("While this is on, the conversation can only go to models marked as approved "
-               "for PII. It covers the whole conversation, because every message sends the "
-               "earlier ones again.")
-
 
 class TitleBox(QLineEdit):
     """The conversation's title, changed where it stands. Enter keeps it, Esc doesn't."""
@@ -100,9 +96,10 @@ class AskModelView(View):
         self.page.addWidget(self.stack, 1)
         self.pane.changed.connect(self._show_head)
         self.pane.kept.connect(self.refresh)
-        self.pane.fresh.connect(self.open)
+        self.pane.fresh.connect(lambda conv: self.open(conv) if self.has_pane else None)
         self.pane.leave.connect(lambda name, kw: win.go(name, **kw))
         self.opened = False
+        self.has_pane, self.mine = True, ""        # lent to the side panel; what was open then
 
     def _tabs(self):
         self.chats_tab = button("Conversations", "chip", lambda: self.show_tab(False))
@@ -173,7 +170,32 @@ class AskModelView(View):
         lay.addLayout(hbox(self.student_btn, None))
         lay.addWidget(self.student_why)
         lay.addWidget(self.pane, 1)
+        self.middle = lay
         return col
+
+    # ---- the conversation widget, lent to the side panel (gui/model_panel.py) ----
+    def lend(self) -> None:
+        self.pane.keep()
+        self.mine = self.pane.conv.id
+        self.has_pane = False
+
+    def receive(self, same: bool) -> None:
+        """It comes back, with the conversation it has now (same) or the one that was
+        open here, read again because it may have been used in the panel."""
+        self.has_pane = self.opened = True
+        self.pane.pane = "ask"
+        self.middle.addWidget(self.pane, 1)
+        self.pane.show()
+        conv = self.pane.conv
+        if not same:
+            try:
+                conv = self.session.chats.load(self.mine)
+            except (PainterError, OSError):        # it was new, or is gone
+                conv = cv.start()
+        self.pane.open(conv)
+        self.title_box.kept = conv.title
+        self.title_box.setText(conv.title)
+        self.refresh()
 
     # ---- the list ----
     def refresh(self) -> None:
@@ -332,7 +354,8 @@ class AskModelView(View):
     # ---- coming and going ----
     def enter(self, chat: str = "", deletion: bool = False, category: str = "",
               called: str = "", **kw) -> None:
-        """category: start a new conversation that asks for that."""
+        """category: start a new conversation that asks for that. (same, from the side
+        panel's Full window, was seen to by the window: receive().)"""
         if not self.opened:
             self.opened = True
             self.pane.open(self.pane.conv)

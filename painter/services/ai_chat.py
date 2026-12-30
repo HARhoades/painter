@@ -19,7 +19,7 @@ from painter.llm.connections import Connection, Model
 from painter.llm.conversation import Answer, Conversation, Exchange
 from painter.llm.errors import ModelError
 from painter.services import model_connections as mc
-from painter.services.ai_categories import NEWEST, header
+from painter.services.ai_categories import NEWEST, OPEN, header
 from painter.services.ai_replies import newest_file, trim
 
 ANY_MODEL = Model("", images=True, pdfs=True)      # before one is chosen: everything goes
@@ -121,6 +121,27 @@ def fresh(conv: Conversation, text: str = "") -> Conversation:
     if newest is not None:
         new.waiting = [f for f in new.waiting if f.role != NEWEST] + [newest]
     return new
+
+
+def offer(conv: Conversation, name: str, text: str) -> bool:
+    """What is open in the screen beside the conversation, as it is now. Only its newest
+    state goes with a message; each earlier one stays with the message it went with. The
+    user's tick stays. True if anything changed."""
+    sent = [f for x in conv.exchanges for f in x.files if f.role == OPEN]
+    waiting = [f for f in conv.waiting if f.role == OPEN]
+    newest = (sent + waiting)[-1] if sent or waiting else None
+    if newest is not None and newest.text == text:
+        return False
+    ticked = newest is None or newest.included
+    conv.waiting = [f for f in conv.waiting if f.role != OPEN]
+    if sent and sent[-1].text == text:             # changed and changed back
+        sent[-1].included = ticked
+        return True
+    for f in sent:
+        f.included = False
+    conv.waiting.insert(0, cv.Attachment(cv.new_id(), name, m.FILE_TEXT, text, role=OPEN,
+                                         included=ticked, auto=True))
+    return True
 
 
 def cant_read(files, model: Model) -> str:

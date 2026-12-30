@@ -2,6 +2,7 @@
 its stack; enter(**kw) is called every time it is shown."""
 from __future__ import annotations
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from painter.gui.widgets import scroll_page
@@ -12,6 +13,7 @@ class View(QWidget):
     section = None            # which sidebar task it belongs to: "download" | "gradefiles" | "rubrics" | "grading" | "grades" | "quizzes" | "ask" | None
     title = "Painter"
     needs_canvas = True       # False: works offline, before connecting (quiz drafts)
+    assist_changed = Signal()  # what assist() says is different now
 
     def __init__(self, win):
         super().__init__()
@@ -21,6 +23,11 @@ class View(QWidget):
 
     def enter(self, **kw) -> None:
         pass
+
+    def assist(self):
+        """What Model assistance needs to stand beside this screen (gui/assist.Assist),
+        or None if it doesn't here."""
+        return None
 
     def unsaved_ok(self, closing: bool = False) -> bool:
         """Called before the window shows another screen: False stays here

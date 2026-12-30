@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from painter.gui.error_hub import ErrorHub
 from painter.gui.file_viewers import open_folder
 from painter.gui.grade_jobs import GradePostJobs
+from painter.gui.model_panel import ModelPanel
 from painter.gui.message_bar import CHECK, ERROR, NEWS, Message, MessageBar
 from painter.gui.session import Session
 from painter.gui.style import ICONS, build_qss, load_fonts
@@ -34,6 +35,7 @@ TASKS = (("download", "Download submissions", "download_setup", "Downloading…"
          ("quizzes", "Quizzes", "quizzes_library", "Working on quizzes…"),
          ("ask", "Ask a model", "ask_model", "Working…"))
 DEFAULT_SIZE = QSize(1240, 860)            # logical pixels; never more than FIT of the screen
+ROOMY = 1500                               # narrower, the task pane folds beside the panel
 FIT = 0.9                                  # of the screen's free space, on a first launch
 TITLE_SEEN = QSize(120, 30)                # how much of the title bar must be on a screen
 
@@ -103,6 +105,13 @@ class MainWindow(QMainWindow):
             v = cls(self)
             self.views[v.name] = v
             self.stack.addWidget(v)
+            v.assist_changed.connect(lambda v=v: self._show_assist() if v is self.current
+                                     else None)
+        self.assist_open = False                 # the panel, in the screens that have it
+        self.panel = ModelPanel(self)
+        self.panel.hide()
+        self.tight = False
+        body.layout().addWidget(self.panel)
         self.session.course_changed.connect(self._course_label)
         self.session.connected.connect(lambda _: self._course_label(self.session.course))
         self.session.connected.connect(lambda _: self._say_unfinished())
@@ -125,7 +134,13 @@ class MainWindow(QMainWindow):
         self.settings_btn.setObjectName("settings")
         self.settings_btn.setCheckable(True)
         self.settings_btn.setAccessibleName("Settings")
-        bar.setLayout(hbox(Logo(), brand, self.course_btn, None, self.host, self.settings_btn,
+        self.assist_btn = button("Model assistance", "", self.toggle_assist,
+                                 "Ask a model about what is open here, beside it")
+        self.assist_btn.setObjectName("settings")
+        self.assist_btn.setCheckable(True)
+        self.assist_btn.hide()
+        bar.setLayout(hbox(Logo(), brand, self.course_btn, None, self.host, self.assist_btn,
+                           self.settings_btn,
                            spacing=14, margins=(20, 0, 20, 0)))
         return bar
 
@@ -338,9 +353,38 @@ class MainWindow(QMainWindow):
 
     # ---- the task pane, full width or folded to a column of icons ----
     def toggle_sidebar(self) -> None:
-        self.session.settings.sidebar_collapsed = not self.session.settings.sidebar_collapsed
+        self.session.settings.sidebar_collapsed = not self.folded
         self.session.save()
         self._fold(self.session.settings.sidebar_collapsed)
+
+    # ---- Model assistance: the panel beside some screens (gui/model_panel.py) ----
+    def toggle_assist(self) -> None:
+        self.assist_open = not self.assist_open
+        self._show_assist()
+
+    def _show_assist(self) -> None:
+        """The button and the panel, for the screen showing and what is open in it."""
+        a = self.current.assist() if self.current is not None else None
+        on = a is not None and self.assist_open
+        self.assist_btn.setVisible(a is not None)
+        self.assist_btn.setChecked(on)
+        if on:
+            self.panel.use(a)
+        elif not self.panel.isHidden():
+            self.panel.put_away()
+        if on == self.panel.isHidden():
+            self.panel.setVisible(on)
+            self._fold_beside()
+
+    def _fold_beside(self) -> None:
+        """Folded while the panel needs the room; the user's own setting stays."""
+        self.tight = not self.panel.isHidden() and self.width() < ROOMY
+        self._fold(bool(self.session.settings.sidebar_collapsed) or self.tight)
+
+    def resizeEvent(self, ev):                   # noqa: N802 (Qt name)
+        super().resizeEvent(ev)
+        if not self.panel.isHidden() and self.tight != (self.width() < ROOMY):
+            self._fold_beside()
 
     def _fold(self, folded: bool) -> None:
         """Folded: square icon buttons, each task's name on hover, and the button that
@@ -401,7 +445,7 @@ class MainWindow(QMainWindow):
         self.go(view)
 
     def go(self, name: str, **kw):
-        view = self.views[name]
+        view, beside = self.views[name], kw.pop("beside", None)
         if self.current is not None and self.current is not view \
                 and not self.current.unsaved_ok():
             self._mark_nav(self.current)               # stay: undo the sidebar's tick
@@ -409,6 +453,8 @@ class MainWindow(QMainWindow):
         if name not in ("connect",) and view.needs_canvas and self.session.canvas is None:
             view = self.views["connect"]
         self.current = view
+        if view.name == "ask_model":
+            self.panel.give_back(kw.pop("same", False))
         view.enter(**kw)
         for job in self.grade_jobs.jobs:
             if self._showing_job(job):
@@ -418,6 +464,11 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(view)
         self.setWindowTitle(f"Painter · {view.title}")
         self._mark_nav(view)
+        if beside is not None and self.current is view:
+            self.assist_open = True
+        self._show_assist()
+        if beside is not None and self.panel.here:     # a conversation, and an answer in it
+            self.panel.show_answer(*beside)
 
     def _mark_nav(self, view):
         self.nav_group.setExclusive(False)
@@ -482,6 +533,8 @@ class MainWindow(QMainWindow):
             self.go("home")
         elif self.current is not None:
             self.current.settings_closed(changed)
+        if self.panel.here:
+            self.panel.pane.settings_changed()
 
     # ---- where the window opens ----
     def place_on_screen(self) -> None:
@@ -551,6 +604,7 @@ class MainWindow(QMainWindow):
         if not self.views["ask_model"].close_ok():
             ev.ignore()                         # an answer is still coming, and wanted
             return
+        self.panel.put_away()
         if self.grade_jobs.running:
             names = ", ".join(j.names for j in self.grade_jobs.pending())
             ans = QMessageBox.question(

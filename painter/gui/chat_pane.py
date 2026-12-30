@@ -30,10 +30,11 @@ from painter.services import ai_chat as chat
 from painter.services import ai_sources as src
 from painter.services import model_connections as mc
 from painter.services.ai_replies import READY, fix_message
-from painter.services.rubric_authoring import add_draft, course_prefix
+from painter.services.rubric_authoring import add_draft, course_prefix, find_rubric
 from painter.storage.atomic import atomic_write
 
 CONTINUE = "Continue exactly where you stopped."
+ANYTHING = "Ask anything. Files you add go with every message until you untick them."
 FILES = ("Files a model can read (*.txt *.md *.csv *.tsv *.json *.docx *.xlsx *.pptx *.pdf "
          "*.png *.jpg *.jpeg *.gif *.webp *.py *.html *.xml);;All files (*)")
 
@@ -99,11 +100,13 @@ class ChatPane(QWidget):
     kept = Signal()                    # it was written to disk
     fresh = Signal(object)             # a new conversation made from this one
     leave = Signal(str, dict)          # open another screen: its name, what it needs
+    answered = Signal(object)          # the exchange, when its answer is all there
 
     def __init__(self, session, pane: str):
         super().__init__()
         self.session, self.pane = session, pane
         self.ask = Ask
+        self.assist = None                         # the screen it stands beside (gui/assist.py)
         self.conv = cv.start()
         self.model = None                          # (connection, model) or None
         self.job: Job | None = None
@@ -134,8 +137,7 @@ class ChatPane(QWidget):
         self.list.setSpacing(14)
         col = QVBoxLayout(inner)
         col.setContentsMargins(0, 0, 10, 0)
-        self.empty = label("Ask anything. Files you add go with every message until you "
-                           "untick them.", "muted", wrap=True)
+        self.empty = label(ANYTHING, "muted", wrap=True)
         col.addWidget(self.empty)
         col.addLayout(self.list)
         col.addStretch(1)
@@ -243,7 +245,15 @@ class ChatPane(QWidget):
     def _show_category(self) -> None:
         c = cats.category(self.conv.category)
         self.category.setCurrentIndex(self.category.findData(c.name))
-        self.box.setPlaceholderText(c.hint)
+        self.box.setPlaceholderText(self.assist.hint if self.assist else c.hint)
+        self.empty.setText(self.assist.about_it if self.assist else ANYTHING)
+
+    def catch_up(self) -> None:
+        """What is open in the screen beside it goes as it is now."""
+        a = self.assist
+        if a is not None and a.about == self.conv.about and \
+                chat.offer(self.conv, a.name, a.text()):
+            self.changed.emit()
 
     # ---- student information ----
     def mark(self, on: bool) -> bool:
@@ -417,6 +427,7 @@ class ChatPane(QWidget):
     # ---- sending ----
     def send(self) -> None:
         text = self.box.toPlainText()
+        self.catch_up()
         if text.strip() and self.job is None and self._go(chat.next_exchange(self.conv, text), True):
             self.box.blockSignals(True)
             self.box.clear()
@@ -507,6 +518,8 @@ class ChatPane(QWidget):
         if job.conv is self.conv:
             self._show(job.exchange)
         self.changed.emit()
+        if job.conv is self.conv:
+            self.answered.emit(job.exchange)
 
     def _broke(self, exc) -> None:
         """A fault in Painter: the message is kept, without an answer."""
@@ -630,6 +643,20 @@ class ChatPane(QWidget):
         path = self.keep_rubric(x, f)
         if path is not None:
             self.leave.emit("rubric_editor", {"path": path, "back": ("ask_model", {})})
+
+    def show_changes(self, x: cv.Exchange, f) -> None:
+        """What it would change in the rubric this conversation is about, in the editor."""
+        if self.assist is not None:
+            self.assist.show(self.conv, x, f)
+            return
+        path = find_rubric(self.session.settings.rubric_library,
+                           self.conv.about.partition(":")[2])
+        if path is None:
+            self.banner.set("attention", "That rubric isn't in your rubric folder any more",
+                            "Open this version in the rubric editor instead.")
+            return
+        self.leave.emit("rubric_editor", {"path": path, "back": ("ask_model", {}),
+                                          "beside": (self.conv.id, x.id, f.key)})
 
     def grade_with(self, x: cv.Exchange, f) -> None:
         path = self.keep_rubric(x, f) if f.rubric.state == READY else None

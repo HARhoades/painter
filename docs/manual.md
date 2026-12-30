@@ -1153,6 +1153,33 @@ holds). It works offline.
    deleting categories are locked (**Duplicate instead** makes a copy).
    **Close the gaps in code numbers…** (in Rubric settings) numbers each
    category's codes 1, 2, 3… with a preview first, and saves straight away.
+10. **Model assistance**, in the top bar while a rubric is open, puts a conversation
+   with a model beside the editor. Ask about the rubric, or for a change to it. The
+   model gets the rubric as it is when you send, saved or not, with Painter's rubric
+   format; **Model and files** shows what else it gets and which model it is.
+   - A changed rubric in the answer is marked in the outline at once, and **nothing
+     changes until you accept it**. A row says New, Changed, Removed, Reordered or
+     where the code moves to; choose it to read each change, old and new. Use ✓ or ✕
+     on the row (**Accept** or **Dismiss** beside it), or **Accept all** or
+     **Discard** above the outline.
+   - Undo takes back each acceptance in one step, and what you undo is suggested
+     again. Nothing is written to the file until you save.
+   - Codes keep their numbers even if the model numbered them again: Painter knows a
+     code by its name, then its description, then its number. A new code gets the next
+     free number when you accept it. A removed one is retired. One that moves to
+     another category gets a number there, and its old one still reads in old comments.
+   - What you change yourself while the model answers isn't undone by its answer. The
+     rubric's id and test cases always stay.
+   - While the rubric is in use, codes can't move between categories and categories
+     can't be removed; those rows say so, and the rest can still be accepted.
+   - If the answer leaves out more than half of your codes, Painter warns that it may
+     be only part of the rubric.
+   - The conversations about a rubric are in the list at the top of the panel, and in
+     Ask a model. **Full window** carries on with this one there, where **Show the
+     changes in the rubric** on a rubric's card brings you back. One model answers at a
+     time, in the panel or in Ask a model.
+   - In a window narrower than 1500 pixels the task pane folds to icons while the panel
+     is open, and in a small one the chosen item's form goes under the outline.
 
 The quiz library and rubric folders should be folders of your own. If one is
 inside Painter's own folder, Settings and its screen say so, because updating or
@@ -1572,7 +1599,8 @@ files and a short header to the message, both shown by "See what will be sent". 
 the model gets" then lists what usually helps: the assignment instructions
 (**From Canvas…** reads the points and instructions of an assignment in the open
 course, or use a file) and an older rubric. Neither is required. **Draft with a
-model…** in Rubrics opens such a conversation.
+model…** in Rubrics opens such a conversation. To change a rubric you already have,
+open it and use **Model assistance** (see **Rubrics**).
 
 A rubric in the answer gets a card. It says Ready, or how many problems would stop
 you grading with it, and what is worth a look, such as a key the model misspelled.

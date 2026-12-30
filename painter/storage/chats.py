@@ -42,16 +42,18 @@ class Summary:
     pinned: bool = False
     to_delete: str = ""
     problem: str = ""                  # why it can't be opened, if it can't
+    about: str = ""
 
 
 # ---- to and from JSON ------------------------------------------------------------------
 _FILE_KEYS = ("id", "name", "kind", "media_type", "student_info", "included", "source",
-              "stamp", "role")
+              "stamp", "role", "auto")
 _ANSWER_KEYS = tuple(f.name for f in fields(Answer) if f.name != "usage")
 _USAGE_KEYS = tuple(f.name for f in fields(Usage))
 _ASKED_KEYS = ("id", "at", "text", "included", "category", "header", "read_as", "continues")
 _CONV_KEYS = ("id", "title", "created", "used", "student_info", "student_why", "connection",
-              "model", "pinned", "draft", "category", "newest_only", "to_delete")
+              "model", "pinned", "draft", "category", "newest_only", "to_delete",
+              "about")
 
 
 def _pick(obj, keys) -> dict:
@@ -180,7 +182,8 @@ class ChatStore:
                 d = self._read(folder.name)
                 out.append(Summary(folder.name, str(d.get("title") or "New conversation"),
                                    str(d.get("used") or ""), d.get("student_info") is True,
-                                   d.get("pinned") is True, str(d.get("to_delete") or "")))
+                                   d.get("pinned") is True, str(d.get("to_delete") or ""),
+                                   about=str(d.get("about") or "")))
             except ChatError as exc:
                 out.append(Summary(folder.name, "Can't be read", problem=str(exc),
                                    to_delete=self._noted(folder)))

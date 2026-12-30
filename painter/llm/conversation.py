@@ -46,6 +46,7 @@ class Attachment:
     role: str = ""                     # which expected input it is (ai_categories), if one
     source: str = ""                   # where it was read from, to notice a change
     stamp: str = ""                    # and what it looked like then
+    auto: bool = False                 # Painter put it there by itself
 
     def part(self, model: Model) -> m.Part | None:
         """How this goes to a model; None if the model can't read it."""
@@ -143,6 +144,7 @@ class Conversation:
     category: str = ""                 # of the next message
     newest_only: bool = True           # of the files a category makes, send the newest only
     to_delete: str = ""                # when it was put on the deletion list
+    about: str = ""                    # what it was started beside: "rubric:<its id>"
     extra: dict = field(default_factory=dict)
 
     @property
@@ -155,7 +157,8 @@ class Conversation:
 
     @property
     def empty(self) -> bool:
-        return not (self.exchanges or self.waiting or self.draft.strip() or self.title)
+        return not (self.exchanges or any(not f.auto for f in self.waiting) or
+                    self.draft.strip() or self.title)
 
     @property
     def totals(self) -> tuple[int, int, bool]:
@@ -297,5 +300,5 @@ def fresh(conv: Conversation, text: str = "") -> Conversation:
     messages."""
     return start(student_info=conv.student_info, student_why=conv.student_why,
                  connection=conv.connection, model=conv.model, draft=text,
-                 category=conv.category, newest_only=conv.newest_only,
+                 category=conv.category, newest_only=conv.newest_only, about=conv.about,
                  waiting=[f.copy() for f in conv.files if f.included])

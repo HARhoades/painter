@@ -116,6 +116,13 @@ def add_draft(folder: Path, doc: dict, prefix: str = "") -> Path:
     return library.create({**copy.deepcopy(doc), "id": free})
 
 
+def find_rubric(folder, rubric_id: str) -> Path | None:
+    """The file in the rubric folder with this id."""
+    if not folder or not rubric_id or not Path(folder).is_dir():
+        return None
+    return next((r.path for r in RubricLibrary(Path(folder)).rubrics() if r.id == rubric_id), None)
+
+
 # ---- open -----------------------------------------------------------------------------
 @dataclass
 class OpenedRubric:

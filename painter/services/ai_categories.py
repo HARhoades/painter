@@ -7,7 +7,7 @@ the message or the answer. To add one: add it to CATEGORIES, and its reader and 
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from painter.formats import FORMATS, Format
 from painter.llm import conversation as cv
@@ -16,6 +16,7 @@ from painter.llm import model as m
 GENERAL, RUBRIC = "", "rubric"
 # Roles: which expected input a file is
 FORMAT, INSTRUCTIONS, OLDER, NEWEST = "format", "instructions", "older", "newest"
+OPEN = "open"                          # what is open in the screen beside the conversation
 
 
 @dataclass(frozen=True)
@@ -65,6 +66,11 @@ def header(conv: cv.Conversation) -> str:
         lines.append(f"Files: {names}")
     lines.append(f"If the answer has a {cat.title.lower()} in it: give the whole file, in one "
                  f"```json block.")
+    mine = next((f for f in reversed(conv.files) if f.role == OPEN and f.included), None)
+    if mine is not None:
+        lines.append(f"The {cat.title.lower()} to change is in the file \"{mine.name}\". Keep "
+                     "what the message doesn't ask about exactly as it is, code numbers "
+                     "included.")
     return "\n".join(lines)
 
 
@@ -88,7 +94,7 @@ def choose(conv: cv.Conversation, name: str) -> None:
     if have:
         have[-1].included = True
     else:
-        conv.waiting.append(format_file(cat))
+        conv.waiting.append(replace(format_file(cat), auto=bool(conv.about)))
 
 
 def missing(conv: cv.Conversation) -> list[Input]:
