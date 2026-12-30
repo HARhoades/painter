@@ -108,7 +108,7 @@ def test_the_list_shows_status_use_and_files_that_aren_t_rubrics(window, library
     library.refresh()
     texts = {r.path.name: " ".join(p.text() for p in row.findChildren(type(library.empty))
                                    if p.objectName() == "pill") for row, r in library.rows}
-    assert "Not a rubric" in texts["junk.json"]
+    assert "Can't be read" in texts["junk.json"]
     assert "Browser grader file" in texts["page.json"]
     assert "In use" in texts[path.name] and "Same id as another rubric" in texts[path.name]
     library.search.setText("twin")

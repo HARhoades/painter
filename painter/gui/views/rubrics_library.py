@@ -57,7 +57,7 @@ class Ask:
 def status_of(row) -> tuple[str, str]:
     """(pill kind, words) for one rubric's row."""
     if row.problem:
-        return "bad", "Not a rubric"
+        return "bad", "Can't be read"
     if row.errors:
         return "bad", f"{row.errors} problem{'s' * (row.errors != 1)}"
     if row.warnings:

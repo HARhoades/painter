@@ -409,3 +409,72 @@ def test_time_left_reads_as_an_estimate():
     big, caption, tip = pace_figure(Pace(3, 14, 300.0, 4200.0))
     assert big == "≈ 1 h 10 min" and caption == "left at your pace · 14 to go"
     assert "median" in tip and "a group counting once" in tip
+
+
+# ---- the version line -------------------------------------------------------------------
+PAINTERS = "ai105-digital-footprint.painter.json"
+
+
+def without_version(schema=None) -> dict:
+    data = raw(PAINTERS)
+    del data["schema"]
+    return data if schema is None else {"schema": schema, **data}
+
+
+@pytest.mark.parametrize("schema", [None, "", "rubric", 1])
+def test_a_missing_version_line_is_read_as_version_1(schema):
+    """It used to be read as the browser grader's format, with an error per code."""
+    check = load_rubric(without_version(schema))
+    assert check.ok and "version line" in check.warnings[0]
+    assert rubric_to_data(check.rubric) == rubric_to_data(rubric(PAINTERS))
+    assert rubric_hash(check.rubric) == rubric_hash(rubric(PAINTERS))
+
+
+def test_one_sign_of_painters_format_is_enough():
+    codes = [{"code": "A1", "name": "Late", "deduction": {"kind": "fixed", "points": 1}}]
+    for cat in ({"id": "A", "cap": 5, "codes": codes},
+                {"id": "A", "cap": 5, "scoring": "capped", "codes": []}):
+        check = load_rubric({"id": "x", "title": "x", "categories": [cat]})
+        assert check.ok and check.rubric.source_format != "page"
+
+
+@pytest.mark.parametrize("schema, says", [
+    ("painter.rubric/2", "newer format (painter.rubric/2)"),
+    ("painter.rubric/0", "isn't one Painter knows"),
+    ("painter.rubric/new", "isn't one Painter knows"),
+    ("painter.quiz/1", "isn't a rubric: it says it is painter.quiz/1"),
+])
+def test_another_version_is_refused_with_one_reason(schema, says):
+    """Not guessed at: saving it again could drop what the newer version added."""
+    check = load_rubric(without_version(schema))
+    assert check.rubric is None and len(check.errors) == 1 and says in check.errors[0]
+
+
+@pytest.mark.parametrize("name", PAGE_FILES)
+def test_the_browser_graders_files_are_still_told_apart(name):
+    data = raw(name)
+    assert load_rubric(data).rubric.source_format == "page"
+    del data["schemaVersion"]                             # by its keys, too
+    assert load_rubric(data).rubric.source_format == "page"
+
+
+def test_a_rubric_from_a_newer_painter_is_never_written_over(tmp_path):
+    from painter.services.rubric_authoring import SaveRequest, save_rubric
+    path = tmp_path / "newer.json"
+    path.write_text(json.dumps(without_version("painter.rubric/2")), encoding="utf-8")
+    before = path.read_bytes()
+    with pytest.raises(RubricFileError, match="newer format"):
+        save_rubric(SaveRequest(path, raw(PAINTERS)))
+    assert path.read_bytes() == before
+
+
+def test_saving_a_rubric_without_its_version_line_puts_it_back(tmp_path):
+    from painter.services.rubric_authoring import SaveRequest, open_rubric, save_rubric
+    path = tmp_path / "mine.json"
+    path.write_text(json.dumps(without_version()), encoding="utf-8")
+    opened = open_rubric(path)
+    assert not opened.converted                           # not a browser grader file
+    saved = save_rubric(SaveRequest(path, opened.doc, opened.mtime, opened.doc["id"]))
+    assert saved.path == path
+    assert json.loads(path.read_text(encoding="utf-8"))["schema"] == "painter.rubric/1"
+    assert not load_rubric(path.read_text(encoding="utf-8")).warnings

@@ -57,8 +57,17 @@ def load_rubric(data) -> RubricCheck:
         return RubricCheck(None, [problem("This isn't a rubric: it has no list of categories.")])
     errors: list[str] = []
     warnings: list[str] = []
+    schema = data.get("schema")
+    if isinstance(schema, str) and schema.startswith("painter.") and schema != SCHEMA:
+        return RubricCheck(None, [problem(_other_schema(schema))])
+    painters = schema == SCHEMA
+    if not painters and _painter_shaped(data):
+        painters = True
+        warnings.append(problem(f"The version line (\"schema\": \"{SCHEMA}\") is missing or "
+                                "isn't one Painter knows; the rubric was read as that "
+                                "version.", ("rubric", "schema"), WARNING))
     try:
-        if data.get("schema") == SCHEMA:
+        if painters:
             rubric = _from_painter(data, errors, warnings)
         else:
             rubric = _from_page(data, errors)
@@ -67,6 +76,32 @@ def load_rubric(data) -> RubricCheck:
     check_rubric(rubric, errors, warnings)
     return RubricCheck(rubric, [problem(e, level=ERROR) for e in errors],
                        [problem(w, level=WARNING) for w in warnings])
+
+
+def _other_schema(schema: str) -> str:
+    """Why a file that names another of Painter's formats, or another version of
+    this one, isn't read: guessing could lose what the newer version added."""
+    kind, _, version = schema.partition("/")
+    if kind != SCHEMA.partition("/")[0]:
+        return f"This isn't a rubric: it says it is {schema}."
+    if version.isdigit() and int(version) > int(SCHEMA.partition("/")[2]):
+        return (f"This rubric was written in a newer format ({schema}). This Painter reads "
+                f"{SCHEMA}; update Painter to open it.")
+    return f"This rubric's version, {schema}, isn't one Painter knows. It reads {SCHEMA}."
+
+
+def _painter_shaped(data: dict) -> bool:
+    """Whether a rubric without a usable version line is written Painter's way
+    (total_points, scoring, a deduction with a kind), not the browser grader's
+    (schemaVersion, totalPoints, a mode on each code)."""
+    if "schemaVersion" in data:
+        return False
+    if "total_points" in data or "deduction_rules" in data:
+        return True
+    cats = [c for c in data["categories"] if isinstance(c, dict)]
+    codes = [c for cat in cats for c in cat.get("codes") or [] if isinstance(c, dict)]
+    return any("scoring" in c for c in cats) or \
+        any(isinstance(c.get("deduction"), dict) for c in codes)
 
 
 # ---- numbers --------------------------------------------------------------------
