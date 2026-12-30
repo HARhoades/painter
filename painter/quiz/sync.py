@@ -214,6 +214,7 @@ class ItemDiff:
     selected: bool = True           # what a push does by default
     in_painter: list[str] = field(default_factory=list)   # changed since the push, in words
     in_canvas: list[str] = field(default_factory=list)    # changed in Canvas, in words
+    accept: bool = False            # take Canvas's version into the draft (quiz/accept.py)
 
 
 @dataclass
@@ -225,6 +226,7 @@ class QuizDiff:
     media: list[str]                 # media/ paths to upload first
     quiz_in_painter: list[str] = field(default_factory=list)  # the settings' changes,
     quiz_in_canvas: list[str] = field(default_factory=list)   # in words, on each side
+    moved_in_canvas: bool = False    # Canvas's order isn't the one the last push left
 
     def doing(self) -> list[ItemDiff]:
         return [d for d in self.items if d.selected and d.state in PUSHABLE]
@@ -316,7 +318,25 @@ def state_of(local, snap: dict, remote) -> tuple[str, dict | None, dict | None]:
     if remote is not None and snap.get("unverified") is not None:
         return UNVERIFIED, snap["unverified"], snap["unverified"]
     pushed, base = snap.get("pushed"), snap.get("remote")
-    return classify(local, pushed, remote, base), pushed, base
+    state = classify(local, pushed, remote, base)
+    if state == CONFLICT and _same_change(local, pushed, remote, base):
+        state = UNCHANGED                         # both sides made the same change
+    return state, pushed, base
+
+
+def _paths(value, where: str = "") -> set[str]:
+    if not isinstance(value, dict):
+        return {where}
+    return set().union(*(_paths(v, f"{where}.{k}") for k, v in value.items()), {where})
+
+
+def _same_change(local, pushed, remote, base) -> bool:
+    """Canvas holds all of local, and no more than the keys it had added before
+    (so something cleared here but not there still counts as a difference)."""
+    if not covers(local, remote):
+        return False
+    added = _paths(canon(remote)) - _paths(canon(local))
+    return added <= _paths(canon(base or {})) - _paths(canon(pushed or {}))
 
 
 def creatable(item: dict) -> bool:
@@ -401,4 +421,7 @@ def compare(doc: dict, binding: dict, remote_quiz: dict | None, remote_items: li
     remote_order = [str(qi.get("id")) for qi in sorted(
         remote_items or [], key=lambda q: q.get("position") or 0) if str(qi.get("id")) in order]
     media = sorted(p for p in local_media(doc) if p in hashes)
-    return QuizDiff(state, qfields, diffs, order != remote_order, media, q_mine, q_theirs)
+    left = [c for c in binding.get("order") or [] if c in order]     # by the last push
+    seen = [c for c in remote_order if c in left]
+    return QuizDiff(state, qfields, diffs, order != remote_order, media, q_mine, q_theirs,
+                    bool(left) and seen != left)

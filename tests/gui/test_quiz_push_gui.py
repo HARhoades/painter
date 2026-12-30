@@ -4,7 +4,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtWidgets import QCheckBox, QLabel  # noqa: E402
+from PySide6.QtWidgets import QLabel, QRadioButton  # noqa: E402
 
 from conftest import connect_window  # noqa: E402
 from fake_new_quizzes import FakeNewQuizzes  # noqa: E402
@@ -37,6 +37,12 @@ def setup(window, courses, qtbot, tmp_path):
     return window, nq, editor, view, folder
 
 
+def pick(view, name, answer):
+    return next(b for b in view.findChildren(QRadioButton)
+                if name in b.accessibleName() and b.property("answer") == answer
+                and b.window() is view.window() and not b.isHidden())
+
+
 def checked(window, qtbot, start):
     with qtbot.waitSignal(window.runner.finished, timeout=5000):
         start()
@@ -63,11 +69,10 @@ def test_a_question_changed_in_canvas_is_replaced_only_when_ticked(setup, qtbot)
     first = next(i for i in nq.items[aid] if i["entry"]["title"] == "First")
     first["entry"]["item_body"] = "<p>First, edited in Canvas</p>"
     checked(window, qtbot, view.check)
-    assert "Nothing to push" in view.summary.text()
-    box = next(b for b in view.findChildren(QCheckBox) if "First" in b.text()
-               and not b.isHidden())
-    assert not box.isChecked()
-    section = box.parentWidget()
+    assert "Nothing chosen" in view.summary.text()
+    box = pick(view, "First", "send")
+    assert not box.isChecked() and pick(view, "First", "leave").isChecked()
+    section = box.parentWidget().parentWidget()
     assert section.property("kind") == "canvas"
     texts = [w.text() for w in section.findChildren(QLabel)]
     assert "<b>Changed in Canvas only</b> · 1 item" in texts
@@ -177,3 +182,50 @@ def test_closing_during_a_push_waits_and_says_what_is_running(setup, pushing, qt
     else:
         qtbot.wait(50)
         assert window.isVisible() and "problems" in view.banner.title.text()
+
+
+# ---- taking Canvas's version ----------------------------------------------------------
+@pytest.fixture
+def edited(setup, qtbot):
+    """Pushed, then the first question edited in Canvas."""
+    window, nq, editor, view, folder = setup
+    checked(window, qtbot, editor.push)
+    checked(window, qtbot, view.push)
+    first = next(i for i in nq.items[next(iter(nq.quizzes))] if i["entry"]["title"] == "First")
+    first["entry"]["item_body"] = "<p>First, edited in Canvas</p>"
+    window.go("quiz_editor", path=folder)
+    return first
+
+
+def test_canvas_version_comes_into_the_draft_and_can_be_undone(setup, edited, qtbot):
+    window, nq, editor, view, folder = setup
+    writes = len(nq.writes)
+    checked(window, qtbot, editor.compare)
+    assert view.h1.text().startswith("Compare with") and not view.take_btn.isVisibleTo(view)
+    pick(view, "First", "take").setChecked(True)
+    assert "from Canvas to bring into your draft" in view.summary.text()
+    assert view.take_btn.text() == "Update my draft (1)" and not view.push_btn.isEnabled()
+    checked(window, qtbot, view.take)
+    assert load_quiz(folder)["items"][0]["stem_html"] == "<p>First, edited in Canvas</p>"
+    assert "Your draft was updated" in view.banner.title.text()
+    assert "Nothing to push" in view.summary.text() and len(nq.writes) == writes
+    window.go("quiz_editor", path=folder)
+    assert editor.doc["items"][0]["stem_html"] == "<p>First, edited in Canvas</p>"
+    window.go("quiz_push")
+    qtbot.waitUntil(lambda: not window.runner.running)
+    checked(window, qtbot, view.undo_take)
+    assert load_quiz(folder)["items"][0]["stem_html"] == "<p>First</p>"
+    assert pick(view, "First", "leave").isChecked()
+
+
+def test_a_draft_edited_since_is_not_put_back(setup, edited, qtbot):
+    window, nq, editor, view, folder = setup
+    checked(window, qtbot, editor.compare)
+    pick(view, "First", "take").setChecked(True)
+    checked(window, qtbot, view.take)
+    doc = load_quiz(folder)
+    doc["title"] = "Act One"
+    save_quiz(folder, doc)
+    view.undo_take()
+    assert "edited since" in view.banner.text.text()
+    assert load_quiz(folder)["title"] == "Act One"

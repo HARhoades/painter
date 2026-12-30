@@ -120,7 +120,7 @@ def test_changes_made_in_canvas_are_not_overwritten(canvas, nq, draft):
 
     # the sections say which side changed what, in words
     secs = {sec.key: sec for sec in plan_sections(plan)}
-    assert [sec.key for sec in plan_sections(plan)] == ["both", "canvas", "other"]
+    assert [sec.key for sec in plan_sections(plan)] == ["both", "canvas", "canvas-only"]
     assert secs["canvas"].title == "Changed in Canvas only"
     (only,) = secs["canvas"].entries
     assert only.label == "Q3 'Discuss'" and only.lines == [

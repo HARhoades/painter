@@ -130,8 +130,12 @@ class QuizEditorView(View):
         self.save_btn = button("Save", "primary", self.save, "Save quiz.json (Ctrl+S)")
         self.push_btn = button("Push to Canvas…", "secondary", self.push,
                                "Save, then compare with the chosen course and push")
+        self.compare_btn = button("Compare with Canvas", "", self.compare,
+                                  "Save, then see what differs in the chosen course. Nothing "
+                                  "is sent.")
         self.page.addLayout(hbox(button("← All quizzes", "", self.back), self.status, None,
-                                 self.undo_btn, self.redo_btn, self.save_btn, self.push_btn))
+                                 self.undo_btn, self.redo_btn, self.save_btn, self.compare_btn,
+                                 self.push_btn))
         self.banner = Banner()
         self.page.addWidget(self.banner)
         self.points_bar = QFrame()
@@ -507,6 +511,10 @@ class QuizEditorView(View):
 
     def back(self) -> None:
         self.win.go("quizzes_library")
+
+    def compare(self) -> None:
+        if self.doc is not None and self.save():
+            self.win.go("quiz_push", path=self.path, compare=True)
 
     def push(self) -> None:
         """Save first: the push reads the draft from disk."""

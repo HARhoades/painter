@@ -28,6 +28,7 @@ from painter.canvas.client import Canvas
 from painter.domain.naming import slug
 from painter.errors import CanvasHTTPError, NotFound, QuizFileError
 from painter.events import NULL, Reporter, watches_canvas
+from painter.quiz.accept import remote_order
 from painter.quiz.changes import name_of
 from painter.quiz.document import set_in_canvas_on
 from painter.quiz.sync import (
@@ -73,7 +74,13 @@ class PushPlan:
     uploads: list[str] = field(default_factory=list)       # images in text
     hot_uploads: list[str] = field(default_factory=list)   # hot spot images
     manual: list[str] = field(default_factory=list)        # set in Canvas by hand
-    replace_quiz: bool = False      # the window's tick: replace settings changed in Canvas
+    replace_quiz: bool = False      # chosen: replace settings changed in Canvas
+    replace_order: bool = False     # chosen: replace an order changed in Canvas
+    accept_quiz: bool = False       # chosen: Canvas's settings, order, into the draft
+    accept_order: bool = False
+    remote_quiz: dict | None = None                         # as Canvas has them now
+    remote_items: list[dict] = field(default_factory=list)
+    group_names: dict = field(default_factory=dict)         # gradebook groups, id -> name
     windows: WindowPlan = field(default_factory=WindowPlan)   # access windows
 
     @property
@@ -84,11 +91,28 @@ class PushPlan:
                                   (d.quiz in (CONFLICT, CANVAS_CHANGED, UNVERIFIED) and force))
 
     @property
+    def order_selected(self) -> bool:
+        """Put the questions in the draft's order. An order changed in Canvas is kept
+        unless the user says otherwise."""
+        d = self.diff
+        return d is not None and d.moved and (
+            not d.moved_in_canvas or self.replace_order or
+            self.request.overwrite_canvas_changes)
+
+    @property
+    def accepting(self) -> int:
+        """Changes to take from Canvas into the draft."""
+        if self.diff is None:
+            return 0
+        return sum(d.accept for d in self.diff.items) + int(self.accept_quiz) + \
+            int(self.accept_order)
+
+    @property
     def total(self) -> int:
         """Changes the push would make (0: nothing to push)."""
         if self.diff is None:
             return 0
-        return (int(self.quiz_selected) + len(self.diff.doing()) + int(self.diff.moved) +
+        return (int(self.quiz_selected) + len(self.diff.doing()) + int(self.order_selected) +
                 len(self.uploads) + len(self.hot_uploads) + int(bool(self.group_to_create)) +
                 len(self.windows.actions) + int(self.republish))
 
@@ -213,10 +237,14 @@ def plan_push(canvas: Canvas, req: PushRequest, reporter: Reporter = NULL) -> Pu
     plan.binding = load_binding(req.draft, canvas.base, req.course_id)
     reporter.info(f"Reading course {req.course_id} in Canvas…")
     quiz, items = _remote(canvas, plan)
+    plan.remote_quiz, plan.remote_items = quiz, items
     _group(canvas, plan)
     plan.hashes = media_hashes(req.draft, local_media(plan.doc))
     plan.diff = compare(plan.doc, plan.binding, quiz, items, plan.hashes,
                         req.overwrite_canvas_changes, req.recreate_deleted)
+    if plan.diff.quiz in (CANVAS_CHANGED, CONFLICT, UNVERIFIED):
+        plan.group_names = {g.get("id"): g.get("name")
+                            for g in canvas.assignment_groups(req.course_id)}
     _uploads(plan)
     _windows(canvas, plan)
     _attempt_rules(plan)
@@ -247,8 +275,9 @@ def _canvas_changes_note(d) -> str:
     if not parts:
         return ""
     return ("Since the last push, " + "; ".join(parts) + ". Canvas's version is kept "
-            "unless you tick it below (on the command line: --overwrite-canvas-changes); "
-            "ticking replaces it with the draft's, and the edits made in Canvas are lost.")
+            "unless you choose otherwise below: take it into the draft, or send the draft's "
+            "(on the command line: --overwrite-canvas-changes), which loses the edits made "
+            "in Canvas.")
 
 
 # ---- executing --------------------------------------------------------------------------
@@ -463,6 +492,8 @@ def _order(run: _Run) -> None:
     remote = sorted(run.canvas.new_quiz_items(run.cid, run.aid),
                     key=lambda q: q.get("position") or 0)
     current = [str(q["id"]) for q in remote]
+    if run.plan.diff.moved_in_canvas and not run.plan.order_selected:
+        return                                   # Canvas's order stays, as the plan said
     wanted = [c for c in desired_order(run.plan.doc, run.b) if c in current]
     target = wanted + [c for c in current if c not in wanted]
     moved = 0
@@ -474,7 +505,7 @@ def _order(run: _Run) -> None:
             moved += 1
     if moved:
         run.did(f"questions put in order ({moved} moved)")
-    if run.plan.diff.moved:
+    if run.plan.order_selected:
         run.tick("order")
 
 
@@ -502,6 +533,8 @@ def _verify(run: _Run) -> None:
             run.result.unverified.append(f"{label}: Canvas holds a different "
                                          f"{_names(off)} from what was sent")
         s.update(pushed=sent, remote=mine)
+    if run.plan.order_selected or not run.plan.diff.moved_in_canvas:
+        run.b["order"] = remote_order(run.b, list(remote.values()))
     settle(run.b, quiz, list(remote.values()))      # changes that failed: did they arrive?
     run.save()
     run.tick("verify")
@@ -584,7 +617,9 @@ class PlanEntry:
     label: str                      # "Q2 'Pivot tables'" or "Quiz settings"
     lines: list[str]                # what changed, in words
     diff: object = None             # the ItemDiff (None: the quiz's settings)
-    choice: str = ""                # what ticking does ("" : no tick)
+    choice: str = ""                # what sending the draft's side does ("": no choice)
+    accept: str = ""                # what taking Canvas's side does ("": no choice)
+    what: str = "item"              # "item" | "quiz" | "order"
 
 
 @dataclass
@@ -600,25 +635,52 @@ SECTIONS = (
      "Edited in the draft since the last push. Pushing sends these to Canvas."),
     ("both", (CONFLICT,), "Changed in both Painter and Canvas",
      "Edited in the draft and in Canvas since the last push. Canvas's version is kept "
-     "unless ticked; ticking sends the draft's version and the Canvas edits are lost."),
+     "unless you choose: use it in the draft (losing the draft's edit), or send mine "
+     "(losing the edit in Canvas)."),
     ("canvas", (CANVAS_CHANGED,), "Changed in Canvas only",
-     "Edited in Canvas since the last push; the draft hasn't changed. Canvas's version "
-     "is kept unless ticked; ticking puts the draft's version back."),
+     "Edited in Canvas since the last push; the draft hasn't changed. Use Canvas's "
+     "version to bring the edit into the draft, or send mine to undo it in Canvas."),
     ("unchecked", (UNVERIFIED,), "Sent, but not checked",
      "The last push was interrupted before Painter could read these back, and Canvas "
      "doesn't hold exactly what was sent: Canvas may have tidied the text, or someone may "
-     "have edited it. Canvas's version is kept unless ticked."),
+     "have edited it. Canvas's version is kept unless you choose to send the draft's."),
+    ("canvas-only", (CANVAS_ONLY,), "Only in Canvas",
+     "Made in Canvas, not by Painter. Left as they are unless you add them to the draft."),
     ("new", (ADD,), "New in Painter", "Added to the draft; pushing adds them to Canvas."),
     ("removed", (DELETE,), "Removed from the draft",
-     "Still in Canvas. Ticked ones are removed from Canvas."),
+     "Still in Canvas, and removed there by a push unless you leave them."),
     ("deleted", (DELETED_IN_CANVAS,), "Deleted in Canvas",
-     "Removed in Canvas since the last push. Ticked ones are added again."),
-    ("other", (CANVAS_ONLY, CANT_CREATE), "Not pushed",
-     "Only in Canvas, or a kind Canvas's API can't create; left as they are."),
+     "Removed in Canvas since the last push. Take them out of the draft too, or add "
+     "them to Canvas again."),
+    ("other", (CANT_CREATE,), "Not pushed",
+     "A kind of question Canvas's API can't create."),
 )
 TICK = {CONFLICT: "send the draft's version", CANVAS_CHANGED: "send the draft's version",
         UNVERIFIED: "send the draft's version",
         DELETE: "remove it from Canvas", DELETED_IN_CANVAS: "add it again"}
+ACCEPT = {CONFLICT: "use Canvas's version", CANVAS_CHANGED: "use Canvas's version",
+          UNVERIFIED: "use Canvas's version", DELETED_IN_CANVAS: "remove it from my draft",
+          CANVAS_ONLY: "add it to my draft"}
+LEAVE, TAKE, SEND = "leave", "take", "send"       # an entry's answer
+
+
+def answer(plan: PushPlan, e: PlanEntry) -> str:
+    if e.what == "quiz":
+        return TAKE if plan.accept_quiz else SEND if plan.quiz_selected else LEAVE
+    if e.what == "order":
+        return TAKE if plan.accept_order else SEND if plan.order_selected else LEAVE
+    return TAKE if e.diff.accept else SEND if e.diff.selected else LEAVE
+
+
+def choose(plan: PushPlan, e: PlanEntry, value: str) -> None:
+    """The user's answer for one entry: leave it for now, take Canvas's version into
+    the draft, or send the draft's."""
+    if e.what == "quiz":
+        plan.accept_quiz, plan.replace_quiz = value == TAKE, value == SEND
+    elif e.what == "order":
+        plan.accept_order, plan.replace_order = value == TAKE, value == SEND
+    else:
+        e.diff.accept, e.diff.selected = value == TAKE, value == SEND
 
 
 def _entry_lines(state: str, in_painter: list[str], in_canvas: list[str]) -> list[str]:
@@ -640,14 +702,19 @@ def plan_sections(plan: PushPlan) -> list[PlanSection]:
             entries.append(PlanEntry("Quiz settings",
                                      _entry_lines(d.quiz, d.quiz_in_painter,
                                                   d.quiz_in_canvas),
-                                     None, TICK.get(d.quiz, "")))
+                                     None, TICK.get(d.quiz, ""), ACCEPT.get(d.quiz, ""),
+                                     "quiz"))
+        if key == "canvas" and d.moved and d.moved_in_canvas:
+            entries.append(PlanEntry("The questions' order", [], None,
+                                     "put them in the draft's order", "use Canvas's order",
+                                     "order"))
         if key == "new" and d.quiz == ADD:
-            entries.append(PlanEntry("The quiz itself (made unpublished)", []))
+            entries.append(PlanEntry("The quiz itself (made unpublished)", [], what="quiz"))
         for x in d.items:
             if x.state in states:
                 entries.append(PlanEntry(x.label, _entry_lines(x.state, x.in_painter,
                                                                x.in_canvas),
-                                         x, TICK.get(x.state, "")))
+                                         x, TICK.get(x.state, ""), ACCEPT.get(x.state, "")))
         if entries:
             out.append(PlanSection(key, title, explain, entries))
     return out
@@ -660,7 +727,7 @@ def also_lines(plan: PushPlan) -> list[str]:
         lines.append(f"+ make gradebook group {plan.group_to_create!r}")
     lines += [f"+ upload image {p}" for p in plan.uploads + plan.hot_uploads]
     lines += [describe(a) for a in plan.windows.actions]
-    if plan.diff.moved:
+    if plan.order_selected:
         lines.append("~ put the questions in the draft's order")
     if plan.republish:
         lines.append("~ publish the quiz again (a push that was interrupted left it "
@@ -677,14 +744,13 @@ def plan_lines(plan: PushPlan) -> list[str]:
     for sec in plan_sections(plan):
         lines.append(f"  {sec.title.upper()} ({len(sec.entries)})")
         for e in sec.entries:
-            sent = e.diff.selected if e.diff is not None else \
-                (plan.quiz_selected or sec.key == "new")
+            sent = answer(plan, e) == SEND
             if e.choice:
                 mark = "[x]" if sent else "[ ]"
                 lines.append(f"  {mark} {e.label}" + (f" — {e.choice}" if sent else
                                                        " — kept as Canvas has it"))
             else:
-                lines.append(f"  {'·' if sec.key == 'other' else '~' if sec.key == 'painter' else '+'}"
+                lines.append(f"  {'·' if sec.key in ('other', 'canvas-only') else '~' if sec.key == 'painter' else '+'}"
                              f" {e.label}")
             lines += [f"        {x}" for x in e.lines]
     also = also_lines(plan)

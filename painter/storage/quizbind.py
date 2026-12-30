@@ -6,6 +6,7 @@
   quiz: {pushed, remote}   the quiz's settings as sent, and as Canvas had them after
   items: {card id: {canvas_id, pushed, remote}}
   (quiz and items also: unverified, what was sent and not read back yet)
+  order: [canvas ids]      the questions' order after the last push
   creating: {card id: payload}   questions being added when a push was interrupted
   creating_quiz: true      the quiz itself was being made when a push was interrupted
   republish: true          a push of a published quiz began and hasn't ended

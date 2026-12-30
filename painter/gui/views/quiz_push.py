@@ -1,10 +1,12 @@
-"""Push a quiz draft to the chosen course: the plan (read from Canvas), ticks
-for what to replace, then the push and what it did (plan section 3.4)."""
+"""Compare a quiz draft with the chosen course, then push it, or take changes made
+in Canvas into the draft (plan section 3.4). For each thing changed in Canvas the
+user says which version wins; nothing is replaced on either side without that."""
 from __future__ import annotations
 
+import html
 from pathlib import Path
 
-from PySide6.QtWidgets import QCheckBox, QFrame, QMessageBox, QVBoxLayout
+from PySide6.QtWidgets import QButtonGroup, QFrame, QMessageBox, QRadioButton, QVBoxLayout, QWidget
 
 from painter.gui.message_bar import ERROR, NEWS, Message
 from painter.gui.views import View
@@ -12,8 +14,11 @@ from painter.gui.widgets import (
     Banner, Card, button, clear, heading, hbox, label, plain, show_problem,
 )
 from painter.quiz.sync import UNCHANGED
+from painter.errors import PainterError
+from painter.services.quiz_accept import Accepted, accept_changes, undo
 from painter.services.quiz_sync import (
-    PushRequest, also_lines, execute_push, plan_push, plan_sections,
+    LEAVE, SEND, TAKE, PushRequest, also_lines, answer, choose, execute_push, plan_push,
+    plan_sections,
 )
 
 
@@ -50,11 +55,17 @@ class QuizPushView(View):
         card.body.addLayout(self.rows)
         self.page.addWidget(card)
         self.push_btn = button("Push to Canvas", "primary", self.push)
+        self.take_btn = button("Update my draft", "secondary", self.take,
+                               "Bring the changes you chose from Canvas into the draft. "
+                               "Nothing is sent to Canvas.")
+        self.take_btn.setVisible(False)
+        self.taken: Accepted | None = None       # the last update, for Undo
         self.again_btn = button("Check again", "", self.check)
         self.page.addLayout(hbox(button("← Back to the quiz", "", self.back), None,
-                                 self.again_btn, self.push_btn))
+                                 self.again_btn, self.take_btn, self.push_btn))
         self.page.addStretch(1)
         self.path: Path | None = None
+        self.compare = False
         self.plan = None
         self._busy = None                        # "plan" | "push" while the runner is ours
         self.pushing: Path | None = None         # the draft being pushed now
@@ -64,9 +75,11 @@ class QuizPushView(View):
         win.runner.cancelled.connect(self._stopped)
 
     # ---- checking ----
-    def enter(self, path=None, **kw):
+    def enter(self, path=None, compare: bool = False, **kw):
         if path is not None:
             self.path = Path(path)
+            self.compare = compare               # came to look, not to push
+            self.taken = None
         self.check()
 
     def check(self) -> None:
@@ -74,13 +87,15 @@ class QuizPushView(View):
         clear(self.rows)
         self.plan = None
         self.push_btn.setEnabled(False)
+        self.take_btn.setVisible(False)
+        self.banner.clear_actions()
         self.notes.set("info")
         if course is None or self.path is None:
             self.h1.setText("Push to Canvas")
             self.banner.set("attention", "Choose a course first",
                             "Pick the course on Home, then come back to the quiz.")
             return
-        self.h1.setText(f"Push to {course.name}")
+        self.h1.setText(f"{'Compare with' if self.compare else 'Push to'} {course.name}")
         self.sub.setText(str(self.path))
         if self.win.runner.running:
             self.banner.set("info", "Painter is busy", "Try again in a moment.")
@@ -134,6 +149,8 @@ class QuizPushView(View):
         if plan.errors:
             self.banner.set("error", "Fix the draft first",
                             "<br>".join(f"✕ {e}" for e in plan.errors))
+        elif self.taken is not None:
+            self._say_taken()
         else:
             self.banner.set("info")
         self.notes.set("attention" if plan.notes else "info",
@@ -178,27 +195,89 @@ class QuizPushView(View):
                 lay.addWidget(detail)
         return box
 
-    def _entry(self, plan, sec, e):
-        if not e.choice:
+    def _entry(self, plan, sec, e) -> QWidget:
+        """One question (or the settings, or the order), with a choice of versions
+        when Canvas's differs."""
+        if not e.choice and not e.accept:
             mark = {"painter": "~", "new": "+", "other": "·"}.get(sec.key, "~")
             return label(f"{mark} {e.label}", "muted" if sec.key == "other" else "")
-        box = QCheckBox(plain(f"{e.label} — tick to {e.choice}"))
-        if e.diff is None:                                   # the quiz's settings
-            box.setChecked(plan.replace_quiz)
-            box.toggled.connect(lambda on: (setattr(plan, "replace_quiz", on),
-                                            self._refresh()))
-        else:
-            box.setChecked(e.diff.selected)
-            box.toggled.connect(lambda on, x=e.diff: (setattr(x, "selected", on),
-                                                      self._refresh()))
-        return box
+        w = QWidget()
+        col = QVBoxLayout(w)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(2)
+        col.addWidget(label(f"<b>{html.escape(e.label)}</b>", wrap=True))
+        group, picks = QButtonGroup(w), []
+        options = [(LEAVE, "Leave for now")]
+        options += [(TAKE, e.accept[0].upper() + e.accept[1:])] if e.accept else []
+        options += [(SEND, e.choice[0].upper() + e.choice[1:])] if e.choice else []
+        now = answer(plan, e)
+        for value, text in options:
+            rb = QRadioButton(plain(text))
+            rb.setAccessibleName(f"{e.label}: {text}")
+            rb.setProperty("answer", value)
+            rb.setChecked(value == now)
+            rb.toggled.connect(lambda on, v=value, x=e: on and (choose(plan, x, v),
+                                                                self._refresh()))
+            group.addButton(rb)
+            picks.append(rb)
+        col.addLayout(hbox(*picks, None, spacing=18))
+        return w
 
     def _refresh(self) -> None:
         plan = self.plan
-        n = plan.total
-        self.summary.setText(f"<b>{n} change(s)</b> to make in Canvas." if n else
-                             "Nothing to push: Canvas already has this draft.")
-        self.push_btn.setEnabled(bool(n) and not plan.errors and not self.win.runner.running)
+        n, m = plan.total, plan.accepting
+        words = [f"<b>{n} change(s)</b> to make in Canvas."] if n else []
+        words += [f"<b>{m} change(s)</b> from Canvas to bring into your draft."] if m else []
+        self.summary.setText(" ".join(words) or (
+            "Nothing to push: Canvas already has this draft." if plan.diff.same else
+            "Nothing chosen: what changed in Canvas is left as it is."))
+        free = not self.win.runner.running
+        # One at a time: after an update the draft is compared again, then pushed.
+        self.push_btn.setEnabled(bool(n) and not m and not plan.errors and free)
+        self.push_btn.setToolTip("Update your draft first; then push the rest." if n and m
+                                 else "")
+        self.take_btn.setVisible(bool(m))
+        self.take_btn.setEnabled(free)
+        self.take_btn.setText(f"Update my draft ({m})")
+
+    # ---- Canvas's version into the draft (on this computer only) ----
+    def take(self) -> None:
+        if self.plan is None or not self.plan.accepting or self.win.runner.running:
+            return
+        try:
+            taken = accept_changes(self.plan)
+        except (PainterError, OSError) as exc:
+            show_problem(self.banner, exc, self.win.open_settings)
+            return
+        self._draft_changed()
+        self.taken = taken
+        self.check()                             # what's left to push, with the new draft
+
+    def _say_taken(self) -> None:
+        t = self.taken
+        self.banner.set("ok", f"Your draft was updated: {len(t.done)} change"
+                        f"{'s' * (len(t.done) != 1)} from Canvas",
+                        "; ".join(t.done) + ". Nothing was sent to Canvas."
+                        + "".join(f" {n}" for n in t.notes))
+        self.banner.add_action(button("Undo", "link", self.undo_take))
+
+    def undo_take(self) -> None:
+        taken, self.taken = self.taken, None
+        if taken is None:
+            return
+        try:
+            undo(taken)
+        except (PainterError, OSError) as exc:
+            show_problem(self.banner, exc, self.win.open_settings)
+            return
+        self._draft_changed()
+        self.check()
+
+    def _draft_changed(self) -> None:
+        """The editor opens the draft afresh: its own copy is out of date."""
+        editor = self.win.views["quiz_editor"]
+        if editor.path is not None and editor.path == self.path:
+            editor.doc = None
 
     # ---- pushing ----
     def push(self) -> None:
@@ -206,6 +285,9 @@ class QuizPushView(View):
                 self.win.runner.running or not self.confirm(self, self.plan):
             return
         self.push_btn.setEnabled(False)
+        self.take_btn.setVisible(False)
+        self.taken = None
+        self.banner.clear_actions()
         self.again_btn.setEnabled(False)
         self.banner.set("info", "Pushing…", "Each change is recorded as it's made.")
         self._busy, self.pushing = "push", self.path
