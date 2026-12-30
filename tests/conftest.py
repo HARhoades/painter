@@ -332,6 +332,20 @@ class MemoryStore:
     def set_token(self, base_url, token):
         self.tokens[base_url.rstrip("/")] = token
 
+    def save_model_key(self, connection_id, origin, key):
+        self.model_keys = {**getattr(self, "model_keys", {}), connection_id: (origin, key)}
+
+    def model_key(self, connection_id, origin):
+        home, key = getattr(self, "model_keys", {}).get(connection_id, ("", None))
+        return key if home == origin else None
+
+    def model_key_hint(self, connection_id, origin):
+        key = self.model_key(connection_id, origin)
+        return "" if key is None else key[-4:]
+
+    def remove_model_key(self, connection_id):
+        getattr(self, "model_keys", {}).pop(connection_id, None)
+
 
 @pytest.fixture
 def window(painter_qapp, courses, tmp_path, qtbot):

@@ -925,6 +925,32 @@ Windows it also has **Mark files downloaded earlier…**: choose a folder of
 files downloaded before Painter marked its downloads, and every file in it
 is marked once.
 
+Settings › **Models** lists the models Painter can ask for help: on this computer,
+on your network, or at a service. Nothing in Painter uses them yet; this is where
+they are set up and tried.
+
+- **A connection** is a service's address and how to sign in. The address is its
+  API address, such as `https://models.example.edu/v1`, or
+  `http://localhost:11434/v1` for a model on this computer. An unencrypted `http`
+  address on another computer needs a tick to say you trust the network. The
+  request format is the one most local model servers use (chat completions).
+- **The key** is kept in Windows Credential Manager, never in a file, and is sent
+  only to the address it was saved for: change the address and it has to be
+  entered again. Painter doesn't follow a service that redirects elsewhere. It can
+  come from an environment variable instead, whose name has to start with
+  `PAINTER_KEY_`. "Goes in" is the header the service expects it in.
+- **A model** is added under its connection, by name; **Get the list** asks the
+  service which it has. You have to say whether it is **approved for PII**.
+  Student information will only go to models marked Yes, and the answer holds for
+  that address: if it changes, the question comes back. Painter can't check the
+  answer for you. The context window is filled in if the service gives it.
+- **Test** sends one fixed sentence, shown under the list, and nothing else. It
+  shows the answer, the time and the tokens, or what went wrong. **Stop** works at
+  any time, but the model may still finish what it was doing.
+- **Advanced** has how long a silence to wait for (300 seconds at first) and extra
+  headers some services need. Those are kept in `settings.json`, so one that looks
+  like it holds a key is refused.
+
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
 each task (Download submissions, Make grade files, Rubrics, Grade with a

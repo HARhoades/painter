@@ -10,6 +10,7 @@ from painter.errors import (
     AuthFailed, BrowserUnavailable, CanvasHTTPError, CanvasUnavailable, Forbidden,
     InvalidInput, MissingDependency, NotFound, PainterError, is_connection_error,
 )
+from painter.llm.errors import ModelError
 
 
 # Errors with words of their own below. Anything else is a fault in Painter.
@@ -49,6 +50,8 @@ def _plain(text: str) -> str:
 
 def describe(exc: BaseException) -> Problem:
     mark_shown(exc)
+    if isinstance(exc, ModelError):
+        return Problem(exc.title, exc.body)
     if isinstance(exc, AuthFailed):
         return Problem("Canvas didn't accept your token",
                        "Make a new token in Canvas (Account › Settings › New access token) "
