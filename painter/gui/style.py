@@ -68,6 +68,9 @@ QPushButton#nav:disabled { color: ${muted}; }
 QPushButton#nav[compact="true"] { padding: 0; text-align: center; }
 QToolButton#navfold { border: 0; border-radius: 8px; background: transparent; padding: 0; }
 QToolButton#navfold:hover { background: ${primary_tint}; }
+QToolButton#treetool { border: 0; border-radius: 6px; background: transparent; padding: 3px; }
+QToolButton#treetool:hover { background: ${primary_tint}; }
+QToolButton#treetool:disabled { background: transparent; }
 QDialog#settingsdialog { background: ${background}; }
 QPushButton#settings:checked { background: ${primary}; color: ${on_primary}; border: 2px solid ${ink};
   font-weight: 600; ${brush} }

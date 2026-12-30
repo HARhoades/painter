@@ -674,3 +674,59 @@ def test_settings_edits_the_default_rules(window):
     assert window.session.settings.open_first_default[0] == {"pattern": "*report*"}
     ed._remove()
     assert window.session.settings.open_first_default == [{"kind": "video"}]
+
+
+# ---- moving about the file list -------------------------------------------------------
+def folder_tree(pane):
+    """outer > (inner > deep.txt, a.txt), other > b.txt, then 40 files: taller than the list."""
+    from PySide6.QtWidgets import QTreeWidgetItem
+    outer, other = QTreeWidgetItem(["outer"]), QTreeWidgetItem(["other"])
+    inner = QTreeWidgetItem(["inner"])
+    inner.addChild(QTreeWidgetItem(["deep.txt"]))
+    outer.addChildren([inner, QTreeWidgetItem(["a.txt"])])
+    other.addChild(QTreeWidgetItem(["b.txt"]))
+    pane.tree.addTopLevelItems([outer, other]
+                               + [QTreeWidgetItem([f"f{i}.txt"]) for i in range(40)])
+    pane._tree_btns_enabled()
+    return outer, inner, other
+
+
+def test_the_list_buttons_scroll_collapse_and_expand_one_level(qtbot):
+    from painter.gui.submissions_pane import SubmissionsPane
+    pane = SubmissionsPane()
+    qtbot.addWidget(pane)
+    assert not any(b.isEnabled() for b in pane.tree_btns)        # nothing listed yet
+    assert all(b.toolTip() and not b.icon().isNull() for b in pane.tree_btns)
+    outer, inner, other = folder_tree(pane)
+    assert all(b.isEnabled() for b in pane.tree_btns)
+    pane.resize(400, 300)
+    pane.show()
+    bar = pane.tree.verticalScrollBar()
+    pane.bottom_btn.click()
+    assert bar.value() == bar.maximum() > 0
+    pane.top_btn.click()
+    assert bar.value() == 0
+    pane.tree.expandAll()
+    pane.collapse_btn.click()
+    assert not any(i.isExpanded() for i in (outer, inner, other))
+    pane.expand_btn.click()                       # the folders shown: outer and other
+    assert outer.isExpanded() and other.isExpanded() and not inner.isExpanded()
+    pane.expand_btn.click()                       # now inner shows: it opens too
+    assert inner.isExpanded()
+
+
+def test_a_folder_inside_a_closed_one_stays_closed(qtbot):
+    from painter.gui.submissions_pane import SubmissionsPane
+    pane = SubmissionsPane()
+    qtbot.addWidget(pane)
+    outer, inner, other = folder_tree(pane)
+    other.setExpanded(True)                       # outer closed, inner inside it closed
+    pane.expand_btn.click()
+    assert outer.isExpanded() and not inner.isExpanded()
+
+
+def test_the_list_buttons_follow_the_student(window, setup, downloads):
+    g = start(window, setup)
+    assert all(b.isEnabled() for b in g.files.tree_btns)
+    g.files.show_student(None, "Nobody")
+    assert not any(b.isEnabled() for b in g.files.tree_btns)

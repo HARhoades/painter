@@ -9,15 +9,17 @@ from __future__ import annotations
 from pathlib import Path
 import zipfile
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
-    QComboBox, QDialog, QFileDialog, QMenu, QSplitter, QTreeWidget, QTreeWidgetItem,
-    QTreeWidgetItemIterator, QVBoxLayout, QWidget,
+    QComboBox, QDialog, QFileDialog, QMenu, QSplitter, QToolButton, QTreeWidget,
+    QTreeWidgetItem, QTreeWidgetItemIterator, QVBoxLayout, QWidget,
 )
 
 from painter.gui.file_viewers import FileViewer
 from painter.gui.open_rules import OpenRulesDialog
-from painter.gui.widgets import button, hbox, label
+from painter.gui.style import ICONS as ICON_DIR
+from painter.gui.widgets import FlowLayout, button, hbox, label
 from painter.services.submission_files import (
     RULE_KINDS, Node, OpenRule, SubmissionIndex, extract_member, index_submissions,
     other_assignments, pick_first, rule_kind_of, suggest_pattern,
@@ -32,6 +34,19 @@ def canvas_id(key: str | None) -> int | None:
     if key and key.startswith("id:") and key[3:].isdigit():
         return int(key[3:])
     return None
+
+
+def tree_button(icon: str, tip: str, slot) -> QToolButton:
+    """A small icon-only button for moving about the file list; its words on hover."""
+    b = QToolButton()
+    b.setObjectName("treetool")
+    b.setIcon(QIcon(str(ICON_DIR / f"tree-{icon}.svg")))
+    b.setIconSize(QSize(16, 16))
+    b.setToolTip(tip)
+    b.setAccessibleName(tip)
+    b.setCursor(Qt.PointingHandCursor)
+    b.clicked.connect(slot)
+    return b
 
 
 def pick_folder(parent, start: str) -> str:
@@ -86,7 +101,20 @@ class SubmissionsPane(QWidget):
         lay.addLayout(hbox(label("Submissions", "h2"), None, self.popout_btn, spacing=12))
         self.where = label("", "muted", wrap=True)
         lay.addWidget(self.where)
-        lay.addLayout(hbox(self.refresh_btn, self.change_btn, None, spacing=12))
+        self.top_btn = tree_button("top", "Scroll to the top of the list", self.scroll_top)
+        self.bottom_btn = tree_button("bottom", "Scroll to the last file shown",
+                                      self.scroll_bottom)
+        self.collapse_btn = tree_button("collapse", "Collapse all folders", self.collapse_all)
+        self.expand_btn = tree_button("expand", "Expand the folders shown, one level",
+                                      self.expand_shown)
+        self.tree_btns = (self.top_btn, self.bottom_btn, self.collapse_btn, self.expand_btn)
+        # The four stay together, and wrap under the links when the pane is narrow.
+        tools = QWidget()
+        tools.setLayout(hbox(*self.tree_btns, spacing=2))
+        row = FlowLayout(spacing=12)
+        for w in (self.refresh_btn, self.change_btn, tools):
+            row.addWidget(w)
+        lay.addLayout(row)
         self.others = QComboBox()
         self.others.setAccessibleName("Show the submissions of another assignment")
         self.others.activated.connect(self._other_picked)
@@ -128,6 +156,7 @@ class SubmissionsPane(QWidget):
         self.student: tuple[int | None, str] = (None, "")
         self._extracted: dict[tuple[str, str], Path] = {}
         self.wide_by_width = False
+        self._tree_btns_enabled()
 
     def set_wide(self, wide: bool | None) -> None:
         """True (full width under the other panes): the file list beside the viewer.
@@ -197,12 +226,54 @@ class SubmissionsPane(QWidget):
             if self.index is not None:            # remembered only if it had files
                 self.folder_chosen.emit(chosen, self.index.matched)
 
+    # ---- moving about the list ------------------------------------------------------
+    def _tree_btns_enabled(self) -> None:
+        for b in self.tree_btns:
+            b.setEnabled(self.tree.topLevelItemCount() > 0)
+
+    def scroll_top(self) -> None:
+        """To the top of the list, where the student's top folder is."""
+        self.tree.scrollToTop()
+
+    def scroll_bottom(self) -> None:
+        """To the last row shown: inside open folders, not closed ones."""
+        self.tree.scrollToBottom()
+
+    def collapse_all(self) -> None:
+        self.tree.collapseAll()
+
+    def expand_shown(self) -> None:
+        """Open each closed folder that can be seen now, one level only: the folders
+        inside them stay as they were."""
+        shown = []
+        it = QTreeWidgetItemIterator(self.tree)
+        while it.value() is not None:
+            item = it.value()
+            if item.childCount() and not item.isExpanded() and self._shown(item):
+                shown.append(item)
+            it += 1
+        for item in shown:                  # after the walk: nothing it opens counts
+            item.setExpanded(True)
+
+    @staticmethod
+    def _shown(item: QTreeWidgetItem) -> bool:
+        """Not hidden, and every folder above it open."""
+        if item.isHidden():
+            return False
+        parent = item.parent()
+        while parent is not None:
+            if not parent.isExpanded() or parent.isHidden():
+                return False
+            parent = parent.parent()
+        return True
+
     # ---- the student --------------------------------------------------------------
     def show_student(self, cid: int | None, name: str) -> None:
         self.student = (cid, name)
         self.tree.blockSignals(True)
         self.tree.clear()
         self.tree.blockSignals(False)
+        self._tree_btns_enabled()
         if self.index is None:
             self.viewer.show_message("No files to show.")
             return
@@ -217,6 +288,7 @@ class SubmissionsPane(QWidget):
             return
         for node in files.nodes:
             self.tree.addTopLevelItem(self._item(node))
+        self._tree_btns_enabled()
         self.tree.expandAll()
         self.tree.resizeColumnToContents(0)
         self.open_first()
