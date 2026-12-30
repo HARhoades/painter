@@ -23,6 +23,7 @@ are Painter's own records: read them if you like, but never write them.
 | Grading session | `painter.grading-session/1` | `_sessions/` in the grade files folder | `services/grading_session.py` | yes |
 | Grading record | `painter.grading-record/1` | `_records/` in the grade files folder | `services/grading_records.py` | Canvas user IDs and codes; no student names |
 | Quiz binding | `painter.quiz-binding/1` | `.canvas/` in a quiz draft | `storage/quizbind.py` | none |
+| Conversation with a model | `painter.conversation/1` | `%LOCALAPPDATA%\painter\chats` | `storage/chats.py` | can: the conversation says so |
 | Saved course data | `"schema": 1` | `.painter-cache/`, or `%LOCALAPPDATA%\painter\cache` | `storage/cache.py` | the class lists: yes |
 | Posts under way | none | `%LOCALAPPDATA%\painter\pending` | `storage/pending_posts.py` | none: IDs of courses and assignments, and file paths |
 | Settings | none | `%LOCALAPPDATA%\painter\settings.json` | `config.py` | none |

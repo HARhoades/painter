@@ -9,6 +9,10 @@ from painter.domain.matching import (  # noqa: F401  (match_* re-exported)
     section_names,
 )
 
+# Columns that mean a table lists students: Painter's class list, and Canvas's exports.
+STUDENT_COLUMNS = {"Student Canvas ID", "Student Full Name", "sis_user_id", "SIS User ID",
+                   "SIS Login ID"}
+
 
 # --------------------------------------------------------------------------
 # Main workflow

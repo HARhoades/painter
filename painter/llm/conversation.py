@@ -1,0 +1,266 @@
+"""A conversation with a model: what was asked, what came back, and what the next
+message would send. No I/O (storage/chats.py keeps them).
+
+Services don't remember earlier messages, so each message sends the whole
+conversation again: every question and answer still included, and every file still
+ticked. That is why the student information mark is the conversation's, not a
+message's, and why the context grows with each turn.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
+import uuid
+
+from painter.llm import model as m
+from painter.llm.connections import Model
+
+IMAGE_TOKENS = 1000                    # a picture, roughly; services differ a lot
+WARN_AT = 0.8                          # of the context window
+LOW, HIGH = 0.6, 3.0                   # how far a service's count may be from the estimate
+SURE_FROM = 2000                       # tokens; below this a difference says nothing
+TITLE_LONGEST = 60
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+# ---- the pieces -------------------------------------------------------------------
+@dataclass
+class Attachment:
+    """A file as it was when it was added. A PDF has its text (if it could be read)
+    and itself; which one is sent depends on the model."""
+    id: str
+    name: str
+    kind: str                          # m.FILE_TEXT, m.IMAGE or m.PDF
+    text: str = ""
+    data: bytes = b""
+    media_type: str = ""
+    student_info: bool = False
+    included: bool = True              # ticked: goes with every message
+    source: str = ""                   # where it was read from, to notice a change
+    stamp: str = ""                    # and what it looked like then
+
+    def part(self, model: Model) -> m.Part | None:
+        """How this goes to a model; None if the model can't read it."""
+        if self.kind == m.IMAGE:
+            return m.Part(m.IMAGE, data=self.data, media_type=self.media_type,
+                          name=self.name) if model.images else None
+        if self.kind == m.PDF and model.pdfs and self.data:
+            return m.Part(m.PDF, self.text, self.data, name=self.name)
+        return m.Part(m.FILE_TEXT, self.text, name=self.name) if self.text else None
+
+    @property
+    def tokens(self) -> int:
+        return IMAGE_TOKENS if self.kind == m.IMAGE else m.estimate_tokens(self.text) + 10
+
+    def copy(self) -> "Attachment":
+        return replace(self, id=new_id())
+
+
+@dataclass
+class Answer:
+    """One try at an answer. A failed one has no text and says why."""
+    at: str
+    connection: str = ""               # ids and names as they were, for the record
+    model: str = ""
+    shown: str = ""
+    approved: bool = False             # was the model approved for PII then
+    text: str = ""
+    stop: str = m.ENDED
+    usage: m.Usage = field(default_factory=m.Usage)
+    estimate: int = 0                  # what Painter thought it was sending
+    error: str = ""
+    reached: bool = True               # False: it failed before anything was sent
+    request_id: str = ""
+
+    @property
+    def complete(self) -> bool:
+        return not self.error and self.stop not in m.INCOMPLETE
+
+    @property
+    def cut_input(self) -> bool:
+        """The service counted far less than was sent: some of it was probably dropped."""
+        return self.usage.reported and self.estimate >= SURE_FROM and \
+            0 < self.usage.sent < self.estimate * LOW
+
+
+@dataclass
+class Exchange:
+    """A message and the tries at answering it."""
+    id: str
+    at: str
+    text: str
+    files: list[Attachment] = field(default_factory=list)
+    answers: list[Answer] = field(default_factory=list)
+    included: bool = True
+
+    @property
+    def answer(self) -> Answer | None:
+        """The answer that counts: the latest with any text."""
+        return next((a for a in reversed(self.answers) if a.text), None)
+
+    @property
+    def last(self) -> Answer | None:
+        return self.answers[-1] if self.answers else None
+
+    @property
+    def needs_answer(self) -> bool:
+        """Nothing came back, or not all of it."""
+        return self.last is None or not self.last.complete
+
+
+@dataclass
+class Conversation:
+    id: str
+    title: str = ""
+    created: str = ""
+    used: str = ""                     # when a message was last sent or answered
+    student_info: bool = False
+    student_why: str = ""              # why Painter turned it on, if it did
+    connection: str = ""               # the model last chosen in it
+    model: str = ""
+    exchanges: list[Exchange] = field(default_factory=list)
+    waiting: list[Attachment] = field(default_factory=list)   # added, not sent yet
+    draft: str = ""
+    to_delete: str = ""                # when it was put on the deletion list
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def name(self) -> str:
+        return self.title or "New conversation"
+
+    @property
+    def files(self) -> list[Attachment]:
+        return [f for x in self.exchanges for f in x.files] + self.waiting
+
+    @property
+    def empty(self) -> bool:
+        return not self.exchanges and not self.waiting and not self.draft.strip()
+
+    @property
+    def totals(self) -> tuple[int, int, bool]:
+        """(sent, received, all as the service counted) over every try."""
+        used = [a.usage for x in self.exchanges for a in x.answers if a.usage.sent]
+        return (sum(u.sent for u in used), sum(u.received for u in used),
+                all(u.reported for u in used))
+
+    def unapproved(self) -> list[str]:
+        """Models that aren't approved for PII and were (or may have been) sent some
+        of this."""
+        return list(dict.fromkeys(a.shown for x in self.exchanges for a in x.answers
+                                  if a.model and a.reached and not a.approved))
+
+
+def start(**kw) -> Conversation:
+    at = now()
+    return Conversation(new_id(), created=at, used=at, **kw)
+
+
+def title_from(text: str) -> str:
+    """The first words of the first message."""
+    line = " ".join((text or "").split())
+    if len(line) <= TITLE_LONGEST:
+        return line
+    cut = line[:TITLE_LONGEST]
+    return (cut[:cut.rfind(" ")] if " " in cut[20:] else cut).rstrip(" ,;:.") + "…"
+
+
+# ---- what a message sends --------------------------------------------------------------
+def messages(conv: Conversation, model: Model, asking: Exchange) -> tuple[m.Message, ...]:
+    """Everything still included, then the exchange being asked. The files of a
+    message that is left out go with the next one, so a ticked file is always sent."""
+    out: list[m.Message] = []
+    carried: list[m.Part] = []
+    for x in [x for x in conv.exchanges if x.id != asking.id] + [asking]:
+        parts = carried + [p for f in x.files if f.included for p in [f.part(model)] if p]
+        carried = []
+        if not x.included and x is not asking:
+            carried = parts
+            continue
+        if x.text.strip():
+            parts = [*parts, m.Part(m.TEXT, x.text)]
+        if out and out[-1].role == m.USER:          # the one before got no answer
+            out[-1] = m.Message(m.USER, (*out[-1].parts, *parts))
+        elif parts:
+            out.append(m.Message(m.USER, tuple(parts)))
+        if x is not asking and x.answer is not None:
+            out.append(m.said(m.ASSISTANT, x.answer.text))
+    return tuple(out)
+
+
+def next_exchange(conv: Conversation, text: str) -> Exchange:
+    """What Send would add: the text, and the files waiting."""
+    return Exchange("next", now(), text, list(conv.waiting))
+
+
+def unreadable(conv: Conversation, model: Model) -> list[Attachment]:
+    """Ticked files this model can't be given in any form."""
+    return [f for f in conv.files if f.included and f.part(model) is None]
+
+
+def estimate(msgs) -> int:
+    return sum(IMAGE_TOKENS if p.kind == m.IMAGE else m.estimate_tokens(p.as_text() or p.text)
+               for msg in msgs for p in msg.parts)
+
+
+def _scale(conv: Conversation) -> float:
+    """How this service counts, against the estimate: from the last answer it
+    counted. An odd count (input it dropped, say) isn't used."""
+    for x in reversed(conv.exchanges):
+        for a in reversed(x.answers):
+            if a.usage.reported and a.usage.sent and a.estimate >= 200:
+                ratio = a.usage.sent / a.estimate
+                return ratio if LOW <= ratio <= HIGH else 1.0
+    return 1.0
+
+
+@dataclass(frozen=True)
+class Context:
+    """How much the next message would send, against what the model can take in."""
+    tokens: int
+    window: int | None
+    reply: int = 0                     # kept free for the longest reply, if one is set
+
+    @property
+    def share(self) -> float | None:
+        return (self.tokens + self.reply) / self.window if self.window else None
+
+    @property
+    def high(self) -> bool:
+        return self.share is not None and self.share > WARN_AT
+
+    @property
+    def over(self) -> bool:
+        return self.share is not None and self.share > 1
+
+
+def context(conv: Conversation, model: Model | None, text: str) -> Context:
+    model = model or Model("", images=True, pdfs=True)
+    size = estimate(messages(conv, model, next_exchange(conv, text)))
+    return Context(round(size * _scale(conv)), model.window, model.longest_reply or 0)
+
+
+def as_sent(msgs) -> str:
+    """What will be sent, to read before sending it."""
+    who = {m.USER: "You", m.ASSISTANT: "Model", m.SYSTEM: "Instructions"}
+    out = []
+    for msg in msgs:
+        parts = [p.as_text() if p.kind in (m.TEXT, m.FILE_TEXT) else
+                 f"[{'Picture' if p.kind == m.IMAGE else 'PDF file'}: {p.name}, "
+                 f"{len(p.data) / 1024:,.0f} KB]" for p in msg.parts]
+        out.append(f"===== {who.get(msg.role, msg.role)} =====\n" + "\n\n".join(parts))
+    return "\n\n".join(out)
+
+
+def fresh(conv: Conversation, text: str = "") -> Conversation:
+    """A new conversation with the same model, ticked files and mark, and none of the
+    messages."""
+    return start(student_info=conv.student_info, student_why=conv.student_why,
+                 connection=conv.connection, model=conv.model, draft=text,
+                 waiting=[f.copy() for f in conv.files if f.included])

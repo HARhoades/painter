@@ -10,6 +10,9 @@ TIMED_OUT, LOST, DROPPED = "timed_out", "lost", "dropped"
 TOO_LARGE, BUSY, REFUSED = "too_large", "busy", "refused"
 SERVER, BAD_REPLY = "server", "bad_reply"
 
+# Failures before anything was sent.
+NEVER_SENT = (NO_KEY, UNREACHABLE, CERTIFICATE)
+
 # kind -> (title, what to do)
 WORDS = {
     KEY_REFUSED: ("The service didn't accept the key",

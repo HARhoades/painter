@@ -15,6 +15,7 @@ from painter.config import (
 )
 from painter.services.courses import CourseInfo, identify, list_courses
 from painter.storage.cache import CacheStore, Entry
+from painter.storage.chats import ChatStore
 
 ENV = "env"                               # the token in CANVAS_API_TOKEN, as a choice
 
@@ -45,6 +46,7 @@ class Session(QObject):
         self.recovery_dir = (Path(settings_path).parent if settings_path
                              else app_data_dir()) / "recovery"
         self.pending_dir = self.recovery_dir.parent / "pending"    # posts not confirmed yet
+        self.chats = ChatStore(self.recovery_dir.parent / "chats")   # asked of models
         self.user_id: int | None = None
         self.courses_at: datetime | None = None
         # damaged: why the settings file couldn't be read. Nothing is written over

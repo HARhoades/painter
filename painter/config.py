@@ -174,6 +174,7 @@ class Settings:
     submission_roots: dict = field(default_factory=dict)  # course id -> folder downloaded to
     submission_folders: dict = field(default_factory=dict)  # assignment id -> folder graded from
     model_connections: list = field(default_factory=list)  # llm/connections.py; never a key
+    last_models: dict = field(default_factory=dict)     # pane -> the model last used in it
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -257,6 +258,9 @@ def _checked(data: dict) -> Settings:
         s.submission_folders = {}
     if not isinstance(s.model_connections, list):
         s.model_connections = []
+    if not isinstance(s.last_models, dict) or \
+            not all(isinstance(v, dict) for v in s.last_models.values()):
+        s.last_models = {}
     return s
 
 

@@ -1,0 +1,144 @@
+"""One turn of a conversation: may it be sent, what is sent, and what came back.
+
+prepare() is the only way to make something ask() will send, and it refuses to
+send student information to a model that isn't approved for PII. The window checks
+the same rule to explain it, but the rule is kept here.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from painter.config import Settings
+from painter.errors import Cancelled, InvalidInput
+from painter.events import NULL, Reporter
+from painter.llm import conversation as cv
+from painter.llm import errors as e
+from painter.llm import model as m
+from painter.llm.adapters import adapter
+from painter.llm.connections import Connection, Model
+from painter.llm.conversation import Answer, Conversation, Exchange
+from painter.llm.errors import ModelError
+from painter.services import model_connections as mc
+
+NOT_APPROVED = "This model isn't approved for PII, so nothing can be sent."
+
+
+class NotApproved(InvalidInput):
+    """Student information, and a model the user hasn't approved for it."""
+
+
+@dataclass(frozen=True)
+class ReplyText:
+    """An event: a piece of the answer, as it comes."""
+    text: str
+
+
+# ---- which model ---------------------------------------------------------------------------
+def choices(settings: Settings) -> list[tuple[Connection, Model]]:
+    return [(c, x) for c in mc.connections(settings) for x in c.models]
+
+
+def pick(settings: Settings, connection: str, model: str) -> tuple[Connection, Model] | None:
+    return next(((c, x) for c, x in choices(settings)
+                 if c.id == connection and x.name == model), None)
+
+
+def may_send(conn: Connection, model: Model, student_info: bool) -> bool:
+    return not student_info or conn.approved(model)
+
+
+def model_for(settings: Settings, pane: str, conv: Conversation) \
+        -> tuple[Connection, Model] | None:
+    """The model a conversation opens with: its own last one, else the last used in
+    this pane; with student information, only an approved one. None: ask."""
+    last = settings.last_models.get(pane) or {}
+    tried = [(conv.connection, conv.model),
+             tuple(last.get("approved" if conv.student_info else "any") or ("", ""))]
+    for connection, model in tried:
+        hit = pick(settings, connection, model)
+        if hit and may_send(*hit, conv.student_info):
+            return hit
+    fit = [x for x in choices(settings) if may_send(*x, conv.student_info)]
+    return fit[0] if len(fit) == 1 else None
+
+
+def remember_model(settings: Settings, pane: str, conn: Connection, model: Model) -> None:
+    """The caller saves settings."""
+    last = dict(settings.last_models.get(pane) or {})
+    last["any"] = [conn.id, model.name]
+    if conn.approved(model):
+        last["approved"] = [conn.id, model.name]
+    settings.last_models = {**settings.last_models, pane: last}
+
+
+# ---- a turn ------------------------------------------------------------------------------------
+@dataclass(frozen=True)
+class Prepared:
+    """What prepare() allowed: only this is ever sent."""
+    connection: Connection
+    model: Model
+    request: m.ChatRequest
+    estimate: int
+
+
+def prepare(conv: Conversation, conn: Connection, model: Model, asking: Exchange) -> Prepared:
+    """The request for one exchange. NotApproved or InvalidInput if it can't be sent."""
+    if not may_send(conn, model, conv.student_info):
+        raise NotApproved(NOT_APPROVED)
+    bad = cv.unreadable(conv, model)
+    if bad:
+        raise InvalidInput(cant_read(bad, model))
+    msgs = cv.messages(conv, model, asking)
+    if not msgs or msgs[-1].role != m.USER:
+        raise InvalidInput("Write a message first.")
+    size = cv.estimate(msgs)
+    return Prepared(conn, model, m.ChatRequest(model.name, msgs, model.longest_reply), size)
+
+
+def cant_read(files, model: Model) -> str:
+    f = files[0]
+    if f.kind == m.IMAGE:
+        why = f"is a picture, and {model.shown} isn't marked as reading pictures"
+    elif f.data:
+        why = (f"has no text Painter can read (it may be a scan), and {model.shown} isn't "
+               "marked as reading PDF files")
+    else:
+        why = "has nothing left to send"
+    return f"{f.name} {why}. Untick it, or choose another model."
+
+
+def ask(prepared: Prepared, key: str, reporter: Reporter = NULL) -> Answer:
+    """Send it. Whatever happens to it comes back as an Answer: whole, broken off,
+    stopped, or failed with the reason. Only a fault in Painter raises."""
+    conn, model = prepared.connection, prepared.model
+
+    def answer(reply: m.ChatReply, **kw) -> Answer:
+        return Answer(cv.now(), conn.id, model.name, model.shown, conn.approved(model),
+                      reply.text, reply.stop, reply.usage, prepared.estimate,
+                      request_id=reply.request_id, **kw)
+    try:
+        return answer(adapter(conn.format).send(
+            mc.open_link(conn, key, reporter), prepared.request,
+            lambda text: reporter.event(ReplyText(text))))
+    except Cancelled as stop:
+        return answer(stop.result or m.ChatReply(stop=m.STOPPED))
+    except ModelError as exc:
+        return answer(m.ChatReply(stop=m.DROPPED), error=str(exc),
+                      reached=exc.kind not in e.NEVER_SENT)
+
+
+# ---- student information ----------------------------------------------------------------------
+def mark(conv: Conversation, why: str = "") -> list[str]:
+    """Mark the conversation as containing student information. Returns the models that
+    aren't approved and already have some of it: that can't be undone."""
+    if not conv.student_info:
+        conv.student_info, conv.student_why = True, why
+    return conv.unapproved()
+
+
+def add_file(conv: Conversation, f: cv.Attachment, why: str) -> None:
+    """A file for the next message. One that holds student information marks the
+    conversation."""
+    conv.waiting.append(f)
+    if why:
+        mark(conv, f"On because of {f.name}: {why}.")
