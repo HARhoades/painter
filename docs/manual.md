@@ -1585,3 +1585,17 @@ pictures are never fetched.
 Conversations are kept in `%LOCALAPPDATA%\painter\chats`, one folder each, with the
 text of the files as sent. That is outside OneDrive and Painter's own folder,
 because they can hold student information. Painter never deletes one by itself.
+
+*The deletion list* is the second tab: conversations you mean to delete, until you
+do. **Delete later** beside a conversation's name puts it there, as does
+right-clicking it in the list. In the tab, tick some and choose:
+
+- **Delete selected** or **Delete all** removes those conversations from this
+  computer for good, after asking: their messages and the text of their files. They
+  don't go to the Recycle Bin. Anything you saved from them stays, and so does any
+  copy a model's service keeps. One that can't be removed (a file in it is open)
+  stays on the list with the reason.
+- **Clear selected** or **Clear all** takes them off the list and keeps them.
+
+"All" is everything on the list, never every conversation. While the list isn't
+empty, a line says how many are waiting each time Painter opens, with a link to it.

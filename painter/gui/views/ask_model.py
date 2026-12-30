@@ -2,24 +2,27 @@
 anything, with any files. Works offline as far as Canvas is concerned.
 
 Three columns: the conversations, the one that's open (gui/chat_pane.py), and what
-the model gets (gui/chat_side.py).
+the model gets (gui/chat_side.py). The second tab is the deletion list
+(gui/deletion_list.py).
 """
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QHBoxLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QScrollArea, QFrame,
-    QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem, QMenu,
+    QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from painter.errors import PainterError
 from painter.gui.chat_pane import ChatPane
 from painter.gui.chat_side import ChatSide
 from painter.gui.chat_text import as_typed, when
+from painter.gui.deletion_list import DeletionList
 from painter.gui.views import View
 from painter.gui.widgets import SearchBox, button, hbox, label
 from painter.llm import conversation as cv
 
+NAME_WIDTH = 176                       # a name in the list keeps to one line
 STUDENT = "Contains student information"
 STUDENT_TIP = ("While this is on, the conversation can only go to models marked as approved "
                "for PII. It covers the whole conversation, because every message sends the "
@@ -31,6 +34,7 @@ class AskModelView(View):
     section = "ask"
     title = "Ask a model"
     needs_canvas = False
+    waiting = Signal(int)              # how many are on the deletion list now
 
     def __init__(self, win):
         super().__init__(win)
@@ -38,7 +42,10 @@ class AskModelView(View):
         self.page.setSpacing(12)
         self.pane = ChatPane(self.session, "ask")
         self.side = ChatSide(self.pane, win.open_settings)
-        body = QHBoxLayout()
+        self.page.addLayout(self._tabs())
+        work = QWidget()
+        body = QHBoxLayout(work)
+        body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(14)
         body.addWidget(self._list())
         body.addWidget(self._middle(), 1)
@@ -49,11 +56,37 @@ class AskModelView(View):
         side.setWidget(self.side)
         side.setFixedWidth(self.side.width() + 14)
         body.addWidget(side)
-        self.page.addLayout(body, 1)
+        self.deletion = DeletionList(self.session.chats)
+        self.deletion.busy = lambda: self.pane.job.conv.id if self.pane.job else ""
+        self.deletion.cleared.connect(self.pane.listed)
+        self.deletion.deleted.connect(self.pane.forget)
+        self.deletion.opened.connect(self._open_listed)
+        self.deletion.changed.connect(self.refresh)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(work)
+        self.stack.addWidget(self.deletion)
+        self.page.addWidget(self.stack, 1)
         self.pane.changed.connect(self._show_head)
         self.pane.kept.connect(self.refresh)
         self.pane.fresh.connect(self.open)
         self.opened = False
+
+    def _tabs(self):
+        self.chats_tab = button("Conversations", "chip", lambda: self.show_tab(False))
+        self.delete_tab = button("Deletion list", "chip", lambda: self.show_tab(True),
+                                 "Conversations you mean to delete, until you do")
+        for b in (self.chats_tab, self.delete_tab):
+            b.setCheckable(True)
+        self.chats_tab.setChecked(True)
+        return hbox(self.chats_tab, self.delete_tab, None)
+
+    def show_tab(self, deletion: bool) -> None:
+        self.pane.keep()
+        self.stack.setCurrentIndex(int(deletion))
+        self.chats_tab.setChecked(not deletion)
+        self.delete_tab.setChecked(deletion)
+        self.refresh()
+        self._show_head()
 
     def _list(self) -> QWidget:
         col = QWidget()
@@ -74,6 +107,8 @@ class AskModelView(View):
         self.chats.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.chats.itemClicked.connect(self._clicked)
         self.chats.itemActivated.connect(self._clicked)
+        self.chats.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.chats.customContextMenuRequested.connect(self._menu)
         lay.addWidget(self.chats, 1)
         self.none = label("No conversations yet.", "muted", wrap=True)
         lay.addWidget(self.none)
@@ -87,7 +122,8 @@ class AskModelView(View):
         lay.setSpacing(8)
         self.name_label = as_typed("", "h2")
         self.rename_btn = button("Rename", "link", self.rename)
-        head = hbox(self.name_label, self.rename_btn)
+        self.list_btn = button("", "link", self._list_open)
+        head = hbox(self.name_label, self.rename_btn, self.list_btn)
         lay.addLayout(head)
         self.student_btn = button(STUDENT, "chip", lambda on: self.pane.mark(on), STUDENT_TIP)
         self.student_btn.setCheckable(True)
@@ -103,14 +139,20 @@ class AskModelView(View):
         self.rows = self.session.chats.list()
         self.chats.clear()
         for s in self.rows:
-            facts = ["Student info"] * s.student_info + [when(s.used)] * bool(s.used)
-            it = QListWidgetItem(f"{s.name}\n{' · '.join(facts) or s.problem}")
+            facts = ["To delete"] * bool(s.to_delete)
+            facts += ["Student info"] * s.student_info + [when(s.used)] * bool(s.used)
+            name = self.chats.fontMetrics().elidedText(s.name, Qt.ElideRight, NAME_WIDTH)
+            it = QListWidgetItem(f"{name}\n{' · '.join(facts) or s.problem}")
             it.setData(Qt.UserRole, s)
             it.setToolTip(s.problem or s.name)
             self.chats.addItem(it)
             if s.id == self.pane.conv.id:
                 self.chats.setCurrentItem(it)
         self.none.setVisible(not self.rows)
+        self.deletion.show_rows(self.rows)
+        n = sum(bool(s.to_delete) for s in self.rows)
+        self.delete_tab.setText(f"Deletion list ({n})" if n else "Deletion list")
+        self.waiting.emit(n)
         self._filter()
 
     def _filter(self) -> None:
@@ -132,6 +174,37 @@ class AskModelView(View):
             return
         self.open(conv)
 
+    def _open_listed(self, chat_id: str) -> None:
+        self.show_tab(False)
+        self.open_id(chat_id)
+
+    # ---- putting one on the deletion list by hand ----
+    def set_listed(self, chat_id: str, on: bool) -> None:
+        at = cv.now() if on else ""
+        try:
+            self.session.chats.mark(chat_id, at)
+        except (PainterError, OSError) as exc:
+            self.pane.banner.set("error", "The deletion list wasn't changed", str(exc))
+            return
+        self.pane.listed(chat_id, at)
+        self.refresh()
+        self._show_head()
+
+    def _list_open(self) -> None:
+        if self.pane.keep():
+            self.set_listed(self.pane.conv.id, not self.pane.conv.to_delete)
+
+    def _menu(self, at) -> None:
+        item = self.chats.itemAt(at)
+        if item is None:
+            return
+        s = item.data(Qt.UserRole)
+        menu = QMenu(self)
+        menu.addAction("Take off the deletion list" if s.to_delete else
+                       "Add to the deletion list",
+                       lambda: self.set_listed(s.id, not s.to_delete))
+        menu.popup(self.chats.viewport().mapToGlobal(at))
+
     def open(self, conv: cv.Conversation) -> None:
         self.pane.open(conv)
         self.refresh()
@@ -145,6 +218,11 @@ class AskModelView(View):
         c = self.pane.conv
         self.name_label.setText(c.name)
         self.rename_btn.setVisible(bool(c.exchanges or c.title))
+        self.list_btn.setVisible(bool(c.exchanges or c.title))
+        self.list_btn.setText("Don't delete" if c.to_delete else "Delete later")
+        self.list_btn.setToolTip("Take it off the deletion list" if c.to_delete else
+                                 "Put it on the deletion list. Nothing is deleted until you "
+                                 "do it there.")
         self.student_btn.setChecked(c.student_info)
         self.student_btn.setText(("✓ " if c.student_info else "") + STUDENT)
         self.student_why.setText(c.student_why if c.student_info else "")
@@ -163,12 +241,12 @@ class AskModelView(View):
             self._show_head()
 
     # ---- coming and going ----
-    def enter(self, chat: str = "", **kw) -> None:
+    def enter(self, chat: str = "", deletion: bool = False, **kw) -> None:
         if not self.opened:
             self.opened = True
             self.pane.open(self.pane.conv)
         self.pane.settings_changed()
-        self.refresh()
+        self.show_tab(deletion)
         if chat:
             self.open_id(chat)
 

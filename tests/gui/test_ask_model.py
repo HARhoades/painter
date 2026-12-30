@@ -137,7 +137,7 @@ def test_a_conversation_about_a_file_survives_a_restart(window, view, service, q
     again.show()
     again.go("ask_model")
     v = again.views["ask_model"]
-    assert listed(v)[0].startswith("What is in week one?")
+    assert v.chats.item(0).toolTip() == "What is in week one?"
     v._clicked(v.chats.item(0))
     assert replies(v) == [TEXT, TEXT] and v.pane.box.toPlainText() == "a draft"
     assert v.pane.model[1].name == "yes"

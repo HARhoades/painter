@@ -6,7 +6,7 @@
     chats/<id>/files/<file id>.bin   a picture or PDF
 
 A conversation on the deletion list is marked so in its own file, so the list and
-the conversations can't disagree.
+the conversations can't disagree. (One that can't be read has a to-delete.txt.)
 """
 from __future__ import annotations
 
@@ -24,6 +24,7 @@ from painter.storage.atomic import atomic_write
 SCHEMA = "painter.conversation/1"
 FILE, FILES = "conversation.json", "files"
 _ID = re.compile(r"^[0-9a-f]{32}$")
+MARK = "to-delete.txt"
 _GOING = "_deleting-"                  # a folder on its way out
 
 
@@ -179,17 +180,35 @@ class ChatStore:
                                    str(d.get("used") or ""), d.get("student_info") is True,
                                    str(d.get("to_delete") or "")))
             except ChatError as exc:
-                out.append(Summary(folder.name, "Can't be read", problem=str(exc)))
+                out.append(Summary(folder.name, "Can't be read", problem=str(exc),
+                                   to_delete=self._noted(folder)))
         return sorted(out, key=lambda s: s.used, reverse=True)
 
     def mark(self, chat_id: str, to_delete: str) -> None:
         """Put a conversation on the deletion list (a time), or take it off ("").
-        Only that changes: the file is read and written back as it is."""
-        data = self._read(chat_id)
+        Only that changes: the file is read and written back as it is, and one that
+        can't be read isn't touched."""
+        folder = self._folder(chat_id)
+        try:
+            data = self._read(chat_id)
+        except ChatError:
+            if not folder.is_dir():
+                raise
+            (folder / MARK).unlink(missing_ok=True)
+            if to_delete:
+                (folder / MARK).write_text(to_delete, encoding="utf-8")
+            return
         data["to_delete"] = to_delete
         with atomic_write(self._folder(chat_id) / FILE, "w", encoding="utf-8",
                           durable=True) as fh:
             json.dump(data, fh, ensure_ascii=False, indent=1)
+
+    @staticmethod
+    def _noted(folder: Path) -> str:
+        try:
+            return (folder / MARK).read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError):
+            return ""
 
     def delete(self, chat_id: str) -> None:
         """Remove a conversation's folder for good. OSError if it can't all be removed;

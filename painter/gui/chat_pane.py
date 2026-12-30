@@ -174,6 +174,20 @@ class ChatPane(QWidget):
             self._save(conv)                       # one started fresh, with its files
         self.changed.emit()
 
+    def forget(self, gone) -> None:
+        """Conversations deleted from disk: the open one isn't kept again."""
+        if self.conv.id in gone:
+            self.conv = cv.start()
+            self.box.clear()
+            self.open(self.conv)
+
+    def listed(self, chat_id: str, at: str) -> None:
+        """Put on the deletion list, or taken off: so in memory too, or the next save
+        would undo it."""
+        for conv in (self.conv, self.job.conv if self.job else None):
+            if conv is not None and conv.id == chat_id:
+                conv.to_delete = at
+
     def settings_changed(self) -> None:
         """Models may have come, gone or lost their approval."""
         self.model = chat.model_for(self.session.settings, self.pane, self.conv)

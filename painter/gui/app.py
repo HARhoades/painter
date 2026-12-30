@@ -110,6 +110,7 @@ class MainWindow(QMainWindow):
         self.go("connect", auto=True)
         if self.session.damaged:
             self._say_settings_damaged()
+        self._say_waiting_chats()
 
     # ---- chrome ----
     def _topbar(self) -> QWidget:
@@ -241,6 +242,29 @@ class MainWindow(QMainWindow):
             self.session.choose_course(course)
         self.messages.clear(f"open-push-{push.draft}-{push.course_id}")
         self.go("quiz_push", path=push.draft)
+
+    # ---- the deletion list of Ask a model ----
+    def _say_waiting_chats(self) -> None:
+        """Once, as Painter opens: how many conversations wait to be deleted. After
+        that the line only follows the list down."""
+        try:
+            self.session.chats.finish_deleting()
+            n = sum(bool(s.to_delete) for s in self.session.chats.list())
+        except OSError:                          # said when Ask a model is opened
+            return
+        if n:
+            self._waiting_line(n)
+        self.views["ask_model"].waiting.connect(
+            lambda n: self._waiting_line(n) if "chats-waiting" in self.messages else None)
+
+    def _waiting_line(self, n: int) -> None:
+        if not n:
+            self.messages.clear("chats-waiting")
+            return
+        self.messages.post(Message(
+            "chats-waiting", "info", f"{n} model conversation{'s are' if n != 1 else ' is'} "
+            "waiting to be deleted", "", NEWS,
+            [("Open the deletion list", lambda: self.go("ask_model", deletion=True))]))
 
     # ---- a settings file that can't be read ----
     def _say_settings_damaged(self, problem: str = "") -> None:
