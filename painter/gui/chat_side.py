@@ -269,7 +269,7 @@ class ChatSide(QWidget):
         elif replaced:
             notes = ["left out: there is a newer version"]
         role = {i.role: i.title for i in cats.category("rubric").inputs}.get(f.role)
-        if role and f.role != cats.FORMAT:
+        if role and f.role != cats.FORMAT and not f.name.startswith("Instructions"):
             notes.insert(0, role.lower().removeprefix("an "))
         if f.student_info:
             notes.append("student information")
@@ -300,6 +300,10 @@ class ChatSide(QWidget):
             b.setEnabled(not pane.busy_here)
         sent, received, reported = pane.conv.totals
         self.totals.setVisible(bool(sent))
+        by = pane.conv.by_model
+        self.totals.setToolTip(SENT_TIP + "".join(
+            f"\n{name}: {s:,} sent, {r:,} received" for name, (s, r) in by.items()
+            if len(by) > 1))
         self.totals.setText(f"This conversation so far: {'' if reported else 'about '}{sent:,} "
                             f"sent, {received:,} received.")
 

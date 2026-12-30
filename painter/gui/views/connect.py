@@ -12,6 +12,7 @@ from painter.config import TOKEN_ENV
 from painter.gui.download_prefs import DownloadPrefs
 from painter.gui.grade_prefs import GradeFilePrefs
 from painter.gui.model_prefs import ModelPrefs
+from painter.gui.prompt_prefs import PromptPrefs
 from painter.gui.quiz_prefs import QuizPrefs
 from painter.gui.rubric_prefs import RubricPrefs
 from painter.gui.saved_grading_prefs import SavedGradingPrefs
@@ -55,6 +56,8 @@ class ConnectView(View):
         self.page.addWidget(self.rubric_prefs)
         self.model_prefs = ModelPrefs(self.session)
         self.page.addWidget(self.model_prefs)
+        self.prompt_prefs = PromptPrefs(self.session)
+        self.page.addWidget(self.prompt_prefs)
         self.saved_grading = SavedGradingPrefs(self.session)
         self.page.addWidget(self.saved_grading)
 
@@ -295,6 +298,7 @@ class ConnectView(View):
         self.quiz_prefs.load()
         self.rubric_prefs.load()
         self.model_prefs.load()
+        self.prompt_prefs.load()
         self.saved_grading.load()
         self.go_btn.setText("Continue" if self.dialog is None else
                             "Done" if s.canvas is not None else "Connect")

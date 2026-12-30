@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from painter.errors import PainterError
+from painter.gui.chat_groups import GroupLine, Heading, arranged
 from painter.gui.chat_pane import ChatPane
 from painter.gui.chat_side import ChatSide
 from painter.gui.chat_text import as_typed, when
@@ -24,7 +25,9 @@ from painter.gui.style import ICONS
 from painter.gui.views import View
 from painter.gui.widgets import SearchBox, button, hbox, label
 from painter.llm import conversation as cv
+from painter.services.ai_prompts import groups
 
+HEADING = Qt.UserRole + 1              # on a list row that is a heading
 NAME_WIDTH = 176                       # a name in the list keeps to one line
 PIN = ICONS / "pin.svg"
 
@@ -99,6 +102,8 @@ class AskModelView(View):
         self.pane.fresh.connect(lambda conv: self.open(conv) if self.has_pane else None)
         self.pane.leave.connect(lambda name, kw: win.go(name, **kw))
         self.opened = False
+        self.folded: set[str] = set()              # headings whose conversations are hidden
+        self.rows = []
         self.has_pane, self.mine = True, ""        # lent to the side panel; what was open then
 
     def _tabs(self):
@@ -164,6 +169,9 @@ class AskModelView(View):
         head = hbox(self.title_box, self.pin_btn, self.list_btn)
         head.setStretch(0, 1)
         lay.addLayout(head)
+        self.group_line = GroupLine()
+        self.group_line.chosen.connect(self._group_open)
+        lay.addWidget(self.group_line)
         self.student_btn = button(STUDENT, "chip", lambda on: self.pane.mark(on), STUDENT_TIP)
         self.student_btn.setCheckable(True)
         self.student_why = as_typed("", "muted")
@@ -202,7 +210,10 @@ class AskModelView(View):
         """The conversations on disk, pinned ones first; the open one stays chosen."""
         self.rows = self.session.chats.list()
         self.chats.clear()
-        for s in self.rows:
+        for s in arranged(self.rows):
+            if isinstance(s, Heading):
+                self.chats.addItem(self._heading(s))
+                continue
             facts = ["To delete"] * bool(s.to_delete)
             facts += ["Student info"] * s.student_info + [when(s.used)] * bool(s.used)
             name = self.chats.fontMetrics().elidedText(
@@ -220,16 +231,45 @@ class AskModelView(View):
         n = sum(bool(s.to_delete) for s in self.rows)
         self.delete_tab.setText(f"Deletion list ({n})" if n else "Deletion list")
         self.waiting.emit(n)
+        self.group_line.show_for(self.pane.conv, self.rows)
         self._filter()
+
+    def _heading(self, h: Heading) -> QListWidgetItem:
+        """A group's name, with what its conversations have used, sent and received."""
+        n = h.sent + h.received
+        room = NAME_WIDTH + 8 - self.chats.fontMetrics().horizontalAdvance(f"{n:,}  ▾ ") \
+            if n else NAME_WIDTH
+        name = self.chats.fontMetrics().elidedText(h.text, Qt.ElideRight, room)
+        it = QListWidgetItem(f"{'▸' if h.text in self.folded else '▾'} {name}"
+                             + (f"  {n:,}" if n else ""))
+        it.setData(HEADING, h)
+        font = it.font()
+        font.setBold(True)
+        it.setFont(font)
+        it.setFlags(Qt.ItemIsEnabled)
+        it.setToolTip(f"{h.text}\n{h.sent:,} tokens sent, {h.received:,} received" if h.group
+                      else h.text)
+        return it
 
     def _filter(self) -> None:
         shown, pinned = 0, self.pinned_btn.isChecked()
+        head, under = None, 0
         for i in range(self.chats.count()):
             it = self.chats.item(i)
+            if it.data(HEADING):
+                head, under = it, 0
+                it.setHidden(True)                 # until something under it matches
+                continue
             s = it.data(Qt.UserRole)
-            ok = self.search.matches(s.name) and (s.pinned or not pinned)
-            it.setHidden(not ok)
+            ok = self.search.matches(s.name, s.group.get("name", "")) and \
+                (s.pinned or not pinned)
             shown += ok
+            under += ok
+            if head is not None and under:
+                head.setHidden(False)
+                ok = ok and (self.search.active or pinned or
+                             head.data(HEADING).text not in self.folded)
+            it.setHidden(not ok)
         self.none.setText("No conversations yet." if not self.rows else
                           "No conversations match." if self.search.active else
                           "None are pinned yet. “Pin” is beside a conversation's title.")
@@ -251,7 +291,44 @@ class AskModelView(View):
         if self.pane.keep():
             self.set_pinned(self.pane.conv.id, not self.pane.conv.pinned)
 
+    # ---- groups ----
+    def set_group(self, chat_id: str, group: dict) -> bool:
+        try:
+            self.session.chats.put_in_group(chat_id, group)
+        except (PainterError, OSError) as exc:
+            self.pane.banner.set("error", "The group wasn't changed", str(exc))
+            return False
+        self.pane.changed_on_disk(chat_id, group=dict(group))
+        return True
+
+    def _group_open(self, group: dict) -> None:
+        if self.pane.keep() and self.set_group(self.pane.conv.id, group):
+            self.folded.discard(group.get("name", ""))
+            self.refresh()
+
+    def rename_group(self, name: str) -> None:
+        """Every conversation in it gets the new name. One that exists: they join it."""
+        new = self.group_line.ask_name(self, "Rename the group", name)
+        if not new or new == name:
+            return
+        there = groups(self.rows)
+        for s in [s for s in self.rows if s.group.get("name") == name]:
+            if not self.set_group(s.id, there.get(new) or {**s.group, "name": new}):
+                break                              # the rest stay, under the old name
+        self.refresh()
+
+    def ungroup(self, name: str) -> None:
+        for s in [s for s in self.rows if s.group.get("name") == name]:
+            if not self.set_group(s.id, {}):
+                break
+        self.refresh()
+
     def _clicked(self, item) -> None:
+        h = item.data(HEADING)
+        if h:                                      # fold its conversations away, or open them
+            self.folded ^= {h.text}
+            self.refresh()
+            return
         self.open_id(item.data(Qt.UserRole).id)
 
     def open_id(self, chat_id: str) -> None:
@@ -289,8 +366,16 @@ class AskModelView(View):
         item = self.chats.itemAt(at)
         if item is None:
             return
-        s = item.data(Qt.UserRole)
+        h = item.data(HEADING)
+        if h and not h.group:
+            return
         menu = QMenu(self)
+        if h:
+            menu.addAction("Rename the group", lambda: self.rename_group(h.group))
+            menu.addAction("Ungroup its conversations", lambda: self.ungroup(h.group))
+            menu.popup(self.chats.viewport().mapToGlobal(at))
+            return
+        s = item.data(Qt.UserRole)
         if not s.problem:
             menu.addAction("Unpin" if s.pinned else "Pin",
                            lambda: self.set_pinned(s.id, not s.pinned))
@@ -324,6 +409,8 @@ class AskModelView(View):
         self.list_btn.setToolTip("Take it off the deletion list" if c.to_delete else
                                  "Put it on the deletion list. Nothing is deleted until you "
                                  "do it there.")
+        self.group_line.setVisible(kept)
+        self.group_line.show_for(c, self.rows)
         self.student_btn.setChecked(c.student_info)
         self.student_btn.setText(("✓ " if c.student_info else "") + STUDENT)
         self.student_why.setText(c.student_why if c.student_info else "")

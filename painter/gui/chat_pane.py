@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 
 from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFrame, QMessageBox, QScrollArea, QVBoxLayout, QWidget,
 )
@@ -19,22 +20,28 @@ from PySide6.QtWidgets import (
 from painter.errors import PainterError
 from painter.gui.chat_exchange import ExchangeCard
 from painter.gui.chat_inputs import AssignmentPicker, RubricPicker
+from painter.gui.chat_prompts import SavePrompt, VersionsDialog, prompt_menu
 from painter.gui.chat_text import MessageBox, ReplyText
 from painter.gui.problems import describe
-from painter.gui.widgets import Banner, button, clear, hbox, label, show_now
+from painter.gui.widgets import Banner, FlowLayout, button, clear, hbox, label, show_now
 from painter.gui.worker import TaskRunner
 from painter.llm import conversation as cv
 from painter.llm import model as m
 from painter.services import ai_categories as cats
 from painter.services import ai_chat as chat
+from painter.services import ai_prompts as prompts
 from painter.services import ai_sources as src
 from painter.services import model_connections as mc
+from painter.services.ai_categories import INSTRUCTIONS
+from painter.services.ai_prompts import to_fill
 from painter.services.ai_replies import READY, fix_message
 from painter.services.rubric_authoring import add_draft, course_prefix, find_rubric
+from painter.storage import promptlib
 from painter.storage.atomic import atomic_write
 
 CONTINUE = "Continue exactly where you stopped."
 ANYTHING = "Ask anything. Files you add go with every message until you untick them."
+STARTS = 4                             # prompts offered in an empty conversation
 FILES = ("Files a model can read (*.txt *.md *.csv *.tsv *.json *.docx *.xlsx *.pptx *.pdf "
          "*.png *.jpg *.jpeg *.gif *.webp *.py *.html *.xml);;All files (*)")
 
@@ -112,6 +119,7 @@ class ChatPane(QWidget):
         self.job: Job | None = None
         self.live: ReplyText | None = None
         self.cards: dict[str, QWidget] = {}
+        self.editing = ""                          # the message being changed: its id
         self.runner = TaskRunner(self)
         self.runner.event.connect(self._event)
         self.runner.finished.connect(self._answered)
@@ -139,6 +147,12 @@ class ChatPane(QWidget):
         col.setContentsMargins(0, 0, 10, 0)
         self.empty = label(ANYTHING, "muted", wrap=True)
         col.addWidget(self.empty)
+        self.versions_btn = button("", "link", self.show_versions,
+                                   "The conversation as it was before a message was changed")
+        col.addWidget(self.versions_btn, 0, Qt.AlignLeft)
+        self.starts = QWidget()                    # saved prompts, in an empty conversation
+        self.starts_lay = FlowLayout(self.starts)
+        col.addWidget(self.starts)
         col.addLayout(self.list)
         col.addStretch(1)
         self.area.setWidget(inner)
@@ -151,6 +165,8 @@ class ChatPane(QWidget):
         lay.addWidget(self.box)
         self.add_btn = button("Add files…", "", self.add_files)
         self.why = label("", "muted", wrap=True)
+        self.prompts_btn = button("Saved prompts ▾", "link", self._prompt_menu,
+                                  "Start from a saved prompt, or save this message as one")
         self.send_btn = button("Send", "primary", self.send)
         self.stop_btn = button("Stop", "secondary", self.stop)
         self.category = QComboBox()
@@ -161,7 +177,9 @@ class ChatPane(QWidget):
             self.category.addItem(c.title, c.name)
         self.category.activated.connect(
             lambda i: self.set_category(self.category.itemData(i)))
-        lay.addWidget(self.why)
+        why = hbox(self.why, self.prompts_btn)
+        why.setStretch(0, 1)
+        lay.addLayout(why)
         lay.addLayout(hbox(self.add_btn, self.category, None, self.stop_btn, self.send_btn))
         self.typed = QTimer(self)                  # counting waits for a pause in typing
         self.typed.setSingleShot(True)
@@ -175,7 +193,7 @@ class ChatPane(QWidget):
         self.keep()
         if self.job is not None and self.job.conv.id == conv.id:
             conv = self.job.conv
-        self.conv = conv
+        self.conv, self.editing = conv, ""
         self.model = chat.model_for(self.session.settings, self.pane, conv)
         self.banner.clear_actions()
         self.banner.set("info")
@@ -208,7 +226,8 @@ class ChatPane(QWidget):
                     setattr(conv, name, value)
 
     def settings_changed(self) -> None:
-        """Models may have come, gone or lost their approval."""
+        """Models may have come, gone or lost their approval; prompts may have changed."""
+        self._show_starts()
         self.model = chat.model_for(self.session.settings, self.pane, self.conv)
         self.changed.emit()
 
@@ -239,6 +258,7 @@ class ChatPane(QWidget):
         """What the next message asks for. Its format's document joins the files."""
         cats.choose(self.conv, name)
         self._show_category()
+        self._show_starts()
         self.keep()
         self.changed.emit()
 
@@ -306,6 +326,7 @@ class ChatPane(QWidget):
         d.open()
 
     def _add_instructions(self, got) -> None:
+        self.conv.place = prompts.place_of(self.session.course, got)
         name = re.sub(r'[\\/:*?"<>|]+', "-", got.name)
         self.conv.waiting.append(cv.Attachment(
             cv.new_id(), f"Instructions - {name}.md", m.FILE_TEXT, got.text,
@@ -384,11 +405,11 @@ class ChatPane(QWidget):
     def busy_here(self) -> bool:
         return self.job is not None and self.job.conv is self.conv
 
-    def context(self) -> cv.Context:
+    def context(self, text: str | None = None) -> cv.Context:
         return chat.context(self.conv, self.model[1] if self.model else None,
-                            self.box.toPlainText())
+                            self.box.toPlainText() if text is None else text)
 
-    def why_not(self, retry: bool = False) -> str:
+    def why_not(self, retry: bool = False, text: str | None = None) -> str:
         """Why the next message can't go, or "" (an empty box isn't a reason)."""
         if self.job is not None:
             return "" if self.busy_here else "A model is still answering in another conversation."
@@ -406,16 +427,19 @@ class ChatPane(QWidget):
         bad = cv.unreadable(self.conv, model)
         if bad:
             return chat.cant_read(bad, model)
-        if self.context().over and not retry:
+        if not retry and self.context(text).over:
             return "This is more than the model can take in."
         return ""
 
     def refresh(self) -> None:
         """The buttons, for the conversation as it is now."""
         why = self.why_not()
+        for card in self.cards.values():
+            card.edit.setEnabled(self.job is None)
         nothing = not self.box.toPlainText().strip()
-        self.why.setText(why)
-        self.why.setVisible(bool(why))
+        left = to_fill(self.box.toPlainText())
+        gaps = f"Still to fill in: {', '.join(left)}" if left else ""
+        self.why.setText("\n".join(t for t in (why, gaps) if t))
         self.send_btn.setEnabled(not why and not nothing and self.job is None)
         self.send_btn.setVisible(not self.busy_here)
         self.stop_btn.setVisible(self.busy_here)
@@ -449,8 +473,139 @@ class ChatPane(QWidget):
         if self.job is None and self.conv.exchanges:
             self._go(self.conv.exchanges[-1], False)
 
+    # ---- changing a message ----
+    def edit(self, x: cv.Exchange | None) -> None:
+        """Open a message to change it (None: close it again)."""
+        was, self.editing = self.editing, x.id if x else ""
+        for y in [y for y in self.conv.exchanges if y.id in (was, self.editing) and y.id]:
+            self._show(y)
+
+    def resend(self, x: cv.Exchange, text: str) -> None:
+        """Ask a message differently, from where it stood. It and what came after stay
+        readable as an earlier version."""
+        if not text.strip() or self.job is not None:
+            return
+        self.catch_up()
+        c = self.conv
+        before = {k: list(v) if isinstance(v, list) else v for k, v in vars(c).items()}
+        ticks = [(f, f.included) for f in c.files]
+        cv.rewind(c, x)
+        self.editing = ""
+        self._show_all()
+        if self._go(chat.next_exchange(c, text), True):
+            self._show_category()
+            return
+        vars(c).update(before)                     # not sent: as it was, still being changed
+        for f, on in ticks:
+            f.included = on
+        self.editing = x.id
+        self._show_all()
+        self.cards[x.id].editor.setPlainText(text)
+
+    def show_versions(self) -> None:
+        self.dialog = d = VersionsDialog(self, self.conv, self.job is None)
+        d.accepted.connect(lambda: self.go_back(d.chosen()))
+        d.open()
+
+    def go_back(self, v: cv.Version) -> None:
+        """Carry on from an earlier version."""
+        if self.job is None and v in self.conv.versions:
+            cv.go_back(self.conv, v)
+            self.editing = ""
+            self.catch_up()
+            self.keep()
+            self._show_all()
+            self.changed.emit()
+
+    # ---- saved prompts (gui/chat_prompts.py) ----
+    def _prompts(self, say: bool = False) -> list:
+        try:
+            return promptlib.every(self.session.settings.prompt_folder)
+        except (PainterError, OSError) as exc:
+            if say:
+                self.banner.set("attention", "Your saved prompts can't be listed", str(exc))
+            return promptlib.shipped()
+
+    def _prompt_menu(self) -> None:
+        self.menu = prompt_menu(self, self._prompts(say=True))
+        self.menu.popup(self.prompts_btn.mapToGlobal(self.prompts_btn.rect().bottomLeft()))
+
+    def use_prompt(self, p) -> None:
+        """Set the message up from a saved prompt: its category, what it attaches, and
+        its text with what is known filled in. Nothing is sent."""
+        if self.box.toPlainText().strip() and not self.ask.confirm(
+                self, "Replace your message?", "What you've written in the message box will be "
+                "replaced by the prompt.", "Replace"):
+            return
+        self.set_category(p.category)
+        s = self.session
+        here = s.canvas is not None and s.course is not None
+        if not prompts.asks_for_assignment(p) or self.conv.place or not here:
+            self._fill_in(p)
+            return
+        self.dialog = d = AssignmentPicker(self, s, needs_text=False)
+
+        def got():
+            if d.got.text and INSTRUCTIONS in p.attach:
+                self._add_instructions(d.got)
+            else:
+                self.conv.place = prompts.place_of(s.course, d.got)
+            self._fill_in(p, "" if d.got.text else d.got.name)
+        d.accepted.connect(got)
+        d.rejected.connect(lambda: self._fill_in(p))
+        d.open()
+
+    def _fill_in(self, p, bare: str = "") -> None:
+        """bare: an assignment that has no instructions in Canvas."""
+        place = dict(self.conv.place)
+        if self.session.course is not None:
+            place.setdefault("course", self.session.course.name)
+        text = prompts.fill(p.text, place)
+        self.box.setPlainText(text)
+        left = to_fill(text)
+        if bare and INSTRUCTIONS in p.attach:
+            self.banner.set("attention", f"{bare} has no instructions in Canvas",
+                            "They may be in a file or on a page. Add that as a file.")
+        elif INSTRUCTIONS in p.attach and not any(
+                f.role == INSTRUCTIONS and f.included for f in self.conv.files):
+            self.banner.set("info", "This prompt works best with the assignment's instructions",
+                            "Choose a course to take them from Canvas, or add them as a file.")
+        if left:                                   # the first gap is chosen, to type over
+            at = self.box.textCursor()
+            at.setPosition(text.index(left[0]))
+            at.setPosition(text.index(left[0]) + len(left[0]), QTextCursor.KeepAnchor)
+            self.box.setTextCursor(at)
+        self.box.setFocus()
+        self.keep()
+        self._show_starts()
+        self.changed.emit()
+
+    def save_prompt(self) -> None:
+        """The message in the box, or the last one sent, as a prompt."""
+        last = self.conv.exchanges[-1] if self.conv.exchanges else None
+        text = self.box.toPlainText().strip()
+        category = self.conv.category if text or last is None else last.category
+        self.dialog = d = SavePrompt(self, self.session, text or (last.text if last else ""),
+                                     category, self.conv)
+        d.accepted.connect(lambda: self.banner.set("ok", "Prompt saved", str(d.path)))
+        d.accepted.connect(self._show_starts)
+        d.open()
+
+    def _show_starts(self) -> None:
+        """A few prompts to begin with, in a conversation that hasn't begun."""
+        clear(self.starts_lay)
+        c = self.conv
+        fit = [] if c.exchanges or self.assist or self.box.toPlainText().strip() else \
+            [p for p in self._prompts() if not p.problem and
+             (not c.category or p.category == c.category)][:STARTS]
+        for p in fit:
+            self.starts_lay.addWidget(button(p.name, "chip", lambda _=False, p=p:
+                                             self.use_prompt(p), "Use this saved prompt"))
+        show_now(self.starts)
+        self.starts.setVisible(bool(fit))
+
     def _go(self, x: cv.Exchange, new: bool) -> bool:
-        why = self.why_not(retry=not new)
+        why = self.why_not(retry=not new, text=x.text)
         if why:
             self.banner.set("attention", "Not sent", why)
             return False
@@ -556,6 +711,10 @@ class ChatPane(QWidget):
         for x in self.conv.exchanges:
             self._show(x)
         self.empty.setVisible(not self.conv.exchanges)
+        self._show_starts()
+        n = len(self.conv.versions)
+        self.versions_btn.setText(f"{n} earlier version{'s' * (n != 1)}")
+        self.versions_btn.setVisible(bool(n))
 
     def _show(self, x: cv.Exchange) -> None:
         """Draw a message and its answer, in place of how it was."""
@@ -574,6 +733,7 @@ class ChatPane(QWidget):
             old.deleteLater()
             self.cards[x.id] = card
         self.empty.setVisible(False)
+        self.starts.setVisible(False)
         show_now(card)
         card.show()
 

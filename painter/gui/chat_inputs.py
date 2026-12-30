@@ -73,11 +73,14 @@ class Picker(QDialog):
 class AssignmentPicker(Picker):
     """The open course's assignments; .got is the instructions of the one chosen."""
 
-    def __init__(self, parent, session):
-        super().__init__(parent, "Instructions from Canvas",
+    def __init__(self, parent, session, needs_text: bool = True):
+        """needs_text False: one without instructions will do, for its name and points."""
+        super().__init__(parent, "Instructions from Canvas" if needs_text else
+                         "Which assignment is it for?",
                          f"{session.course.name}. Painter reads the assignment's instructions "
                          "and points: no dates, students or grades.", "assignments",
-                         "Add the instructions")
+                         "Add the instructions" if needs_text else "Use this assignment")
+        self.needs_text = needs_text
         self.session, self.course = session, session.course
         self.got: Instructions | None = None
         self.refresh_btn = button("Refresh the list", "link", self.refresh)
@@ -123,7 +126,7 @@ class AssignmentPicker(Picker):
             self.session.remember("assignments", self.course.id,
                                   assignments_to_data(result, self.tz))
             self._show(result)
-        elif not result.text:
+        elif not result.text and self.needs_text:
             self.banner.set("attention", f"{result.name} has no instructions in Canvas",
                             "They may be in a file or on a page. Add that as a file instead.")
         else:

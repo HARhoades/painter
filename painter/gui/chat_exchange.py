@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QFrame, QVBoxLayout, QWidget
 
-from painter.gui.chat_text import ReplyText, as_typed, when
+from painter.gui.chat_text import MessageBox, ReplyText, as_typed, when
 from painter.gui.reply_cards import card_for
 from painter.gui.widgets import Banner, Pill, button, hbox, label
 from painter.llm import conversation as cv
@@ -58,13 +58,39 @@ class ExchangeCard(QWidget):
                             "from now on" if x.included else
                             "Sends this message and its answer again from now on")
         self.leave.setEnabled(not waiting)
+        self.edit = button("Edit", "link", lambda: self.pane.edit(x),
+                           "Change this message and send it again. What came after it stays "
+                           "readable as an earlier version")
+        self.edit.setEnabled(self.pane.job is None)
+        self.edit.setVisible(not x.continues and self.pane.editing != x.id)
         lay.addLayout(hbox(label("<b>You</b>"), label(when(x.at), "muted"),
                            Pill("cached", category(x.category).title) if x.category else None,
-                           None if x.included else Pill("cached", "Left out"), None, self.leave))
-        lay.addWidget(as_typed(x.text))
+                           None if x.included else Pill("cached", "Left out"), None, self.edit,
+                           self.leave))
+        if self.pane.editing == x.id:
+            self._editor(lay)
+        else:
+            lay.addWidget(as_typed(x.text))
         if x.files:
             lay.addWidget(as_typed("Files: " + ", ".join(f.name for f in x.files), "muted"))
         return box
+
+    def _editor(self, lay) -> None:
+        x, pane = self.x, self.pane
+        self.editor = MessageBox(lambda: pane.resend(x, self.editor.toPlainText()))
+        self.editor.setAccessibleName("Change the message")
+        self.editor.setPlainText(x.text)
+        lay.addWidget(self.editor)
+        later = len(pane.conv.exchanges) - pane.conv.exchanges.index(x) - 1
+        if later:
+            what = "The message after it stays" if later == 1 else \
+                f"The {later} messages after it stay"
+            lay.addWidget(label(f"{what} in an earlier version, and won't be sent with this one.",
+                                "muted", wrap=True))
+        lay.addLayout(hbox(None, button("Cancel", "", lambda: pane.edit(None)),
+                           button("Send again", "primary",
+                                  lambda: pane.resend(x, self.editor.toPlainText()))))
+        self.editor.setFocus()
 
     def _answer(self, a: cv.Answer, old: bool) -> QFrame:
         box = QFrame()

@@ -950,6 +950,9 @@ on your network, or at a service. **Ask a model** uses them.
   headers some services need. Those are kept in `settings.json`, so one that looks
   like it holds a key is refused.
 
+Settings › **Prompts** has the folder your saved prompts are kept in, a text file each
+(see **Ask a model**).
+
 **Choose a course.** Courses where you are a teacher or a TA, current term
 first, with a filter by name, term and role. Under the list, a button for
 each task (Download submissions, Build grading templates, Rubrics, Grade student
@@ -1588,6 +1591,28 @@ Painter.
    written. **Stop** keeps what has come. An answer that broke off or reached its
    length limit says so, with **Continue** and **Try again**.
 
+*Saved prompts.* **Saved prompts ▾** under the message box lists yours and the one
+that comes with Painter, **Draft a rubric**; an empty conversation shows a few as
+buttons. Choosing one fills in the message box, sets the category and, if the prompt
+asks for it, lets you pick an assignment and adds its instructions. Nothing is sent
+until you press Send, and changing the message doesn't change the prompt.
+
+- `{course}`, `{assignment}` and `{points}` in a prompt are filled in from the open
+  course and the assignment. One that isn't known stays as it is; a line under the box
+  says what is still to fill in.
+- **Save this message as a prompt…** keeps the message in the box, or the last one you
+  sent. It goes in your prompt folder, which the first save asks for (later: Settings ›
+  **Prompts**).
+- A prompt is a text file, so it can be edited, shared and deleted like any other. A
+  saved one called "Draft a rubric" takes the place of Painter's. Keep student
+  information out of them.
+
+*Changing a message.* **Edit** on a message lets you change it and send it again, with
+the same files. What came after it isn't sent any more, but nothing is lost: the
+conversation as it was becomes an **earlier version**, listed at the top of the
+conversation, to read or to go back to. Its tokens stay in the totals, and Painter
+still names a model that received it when that matters for student information.
+
 *What goes with each message.* The service doesn't remember earlier messages, so
 the whole conversation goes again every time, with every file ticked under "What the
 model gets". Untick a file, or press **Leave out** on a message, and it stays here
@@ -1641,6 +1666,13 @@ sent.
 above it to change it, at any time; Enter keeps the change and Esc drops it. **Pin**
 keeps it at the top of the list, and the **Pinned** button over the list shows only
 those. Right-clicking a conversation in the list has both.
+
+*Groups.* **Group: none ▾** under the title puts a conversation in a group, or makes a
+new one. The list then has a heading for each group, with the tokens its conversations
+have sent and received; click a heading to fold it. If the instructions came from an
+assignment, Painter offers that assignment's group, or a new one named after it. A
+conversation is in one group or none. Right-click a heading to rename the group or
+ungroup its conversations; that never deletes any.
 
 An answer can be copied or saved to a file. Nothing in it is run, and its links and
 pictures are never fetched.
