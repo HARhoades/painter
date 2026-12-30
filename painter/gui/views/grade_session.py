@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 
 from painter.gui.grade_summary import StripFigures, SummaryStrip
 from painter.gui.views.grade_grouping import GroupingMixin
-from painter.gui.views.grade_late import LateCard, LateMixin
+from painter.gui.views.grade_late import LateCard, LateMixin, LateQuestion
 from painter.gui.views.grade_notes import NotesMixin
 from painter.gui.views.grade_saving import SavingMixin
 from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
@@ -101,6 +101,8 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
                                  self.late_btn, self.files_btn, self.edit_rubric_btn,
                                  self.export_btn))
         self.page.addWidget(self._summary_strip())
+        self.late_question = LateQuestion()              # who takes off late points
+        self.page.addWidget(self.late_question)
         self.banner = Banner()
         self.page.addWidget(self.banner)
         self.page.setContentsMargins(24, 28, 24, 28)     # a little more room for the panes

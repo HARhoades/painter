@@ -7,10 +7,12 @@ kept apart so that file stays readable.
   Different amount…, No penalty… (a reason is required), Check Canvas, Policy….
 - Student list: "late 1 day" under a late student's status.
 - "Late (N)…" above the panes: every late student in a table, decided row by row.
+- The first time a course is graded: "Does Canvas take off late points in this
+  course?" (LateQuestion). If Canvas does, Painter suggests nothing for it.
 - Mark done on a late student with no decision asks first. Nothing is ever
   deducted without a click.
 
-The facts come from the download's manifest (services/lateness.py), or from
+The answer is kept in Settings.late_policies[course]["who"]. The facts come from the download's manifest (services/lateness.py), or from
 Canvas when "Check Canvas" is used; the policy is per course, with optional
 per-assignment overrides, in Settings.late_policies.
 """
@@ -19,14 +21,14 @@ from __future__ import annotations
 import html
 
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
+    QAbstractItemView, QButtonGroup, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox,
     QFormLayout, QFrame, QHeaderView, QRadioButton, QSpinBox, QTableWidget,
     QTableWidgetItem, QVBoxLayout,
 )
 
 from painter.gui.submissions_pane import canvas_id
 from painter.gui.problems import short_reason
-from painter.gui.widgets import button, hbox, label
+from painter.gui.widgets import Banner, button, hbox, label
 from painter.rubric.late import (
     NONE, PERCENT, POINTS, LatePolicy, default_policy, lateness_text, suggest_late,
 )
@@ -34,7 +36,11 @@ from painter.services.grading_actions import GROUP, INDIVIDUAL
 from painter.services.grading_session import (
     APPLIED, WAIVED, adopt_late_line, decide_late, late_decision,
 )
-from painter.services.lateness import LateFacts, fresh_from_canvas, lateness_for
+from painter.services.lateness import (
+    LateFacts, canvas_late_policy_on, fresh_from_canvas, lateness_for,
+)
+
+BY_CANVAS, BY_PAINTER = "canvas", "painter"      # who takes off late points in a course
 
 
 def short_late(seconds: int) -> str:
@@ -58,6 +64,75 @@ class LateMixin:
             adopt_late_line(self.s.state(k))     # rebuilt by an earlier version): decided
         self._late_runner_setup()
         self.refresh_late_button()
+        self.late_question.ask(self)
+        self._ask_canvas_who()
+
+    def _ask_canvas_who(self) -> None:
+        """Canvas's own setting for this course, in the background (read only)."""
+        if self.can_check_canvas() and not self.who_runner.running:
+            self._who_course = self.s.course_id
+            self.who_runner.start(canvas_late_policy_on, self.session.task_canvas(),
+                                  self.s.course_id, cancellable=False)
+
+    # ---- who takes off late points: Canvas or Painter ----
+    def late_who(self) -> str:
+        """BY_CANVAS, BY_PAINTER, or "" while the user hasn't said."""
+        store = self.session.settings.late_policies.get(str(self.s.course_id or "none")) or {}
+        return store.get("who") if store.get("who") in (BY_CANVAS, BY_PAINTER) else ""
+
+    def set_late_who(self, who: str) -> None:
+        self._policy_store()["who"] = who
+        self.session.save()
+        self.late_question.ask(self)
+        self.refresh_list()
+        self.refresh_late_button()
+        self.refresh_late_card()
+
+    def _who_arrived(self, on: bool | None) -> None:
+        if self.s is not None and self.s.course_id == self._who_course:
+            self._canvas_said(on)
+        elif self.s is not None:
+            self._ask_canvas_who()               # another course was opened meanwhile
+
+    def _canvas_said(self, on: bool | None) -> None:
+        """Canvas's own setting for the course arrived (None: it wouldn't say)."""
+        if on is None:
+            return
+        self.canvas_policy_on = on
+        self.late_question.ask(self)
+        self.refresh_late_card()
+
+    def late_contradiction(self) -> str:
+        """The answer and Canvas's own setting disagree: what that would do."""
+        if not self.late_who() or self.canvas_policy_on is None or \
+                self.canvas_policy_on == (self.late_who() == BY_CANVAS):
+            return ""
+        return ("You chose to handle late points in Painter, but Canvas's own late policy is "
+                "on for this course: both would take points off."
+                if self.canvas_policy_on else
+                "You said Canvas takes off late points in this course, but its late policy is "
+                "off: nobody would.")
+
+    def contradiction_told(self) -> bool:
+        return self._policy_store().get("told") == [self.late_who(), self.canvas_policy_on]
+
+    def tell_contradiction(self) -> None:
+        self._policy_store()["told"] = [self.late_who(), self.canvas_policy_on]
+        self.session.save()
+
+    def _who_first(self) -> bool:
+        """Before a penalty is applied: the question, if it's still open. False: no
+        answer, or Canvas does it."""
+        if self.late_who():
+            return True
+        pick = self.choose(self, "Who takes off late points?",
+                           "Does Canvas take off late points in this course? If it does and "
+                           "Painter does too, students lose them twice.",
+                           [("No, I handle it in Painter", BY_PAINTER),
+                            ("Yes, Canvas does", BY_CANVAS)])
+        if pick in (BY_PAINTER, BY_CANVAS):
+            self.set_late_who(pick)
+        return pick == BY_PAINTER
 
     def facts_for(self, key: str | None) -> LateFacts | None:
         return getattr(self, "late_facts", {}).get(canvas_id(key)) if key else None
@@ -89,7 +164,7 @@ class LateMixin:
 
     def suggestion(self, key: str):
         f = self.facts_for(key)
-        if f is None or not f.late:
+        if f is None or not f.late or self.late_who() == BY_CANVAS:
             return None
         return suggest_late(f.seconds_late, self.late_policy()[0], self.s.rubric.max_c)
 
@@ -115,6 +190,8 @@ class LateMixin:
     def apply_late(self, key: str, points: str | None = None, reason: str | None = None) -> bool:
         """Apply the suggestion (or the points given) to the student, or to each member
         of their group in group scope, each with their own lateness."""
+        if not self._who_first():
+            return False
         done = 0
         for k in self.decision_keys(key):
             f, sug = self.facts_for(k), self.suggestion(k)
@@ -161,8 +238,10 @@ class LateMixin:
 
     def edit_late_policy(self) -> None:
         policy, where = self.late_policy()
-        dlg = LatePolicyDialog(self, policy, where, self.canvas_policy_on)
+        dlg = LatePolicyDialog(self, policy, where, self.canvas_policy_on, self.late_who())
         if self.run_policy_dialog(dlg):
+            if dlg.who():
+                self.set_late_who(dlg.who())
             self.save_late_policy(dlg.policy(), dlg.for_assignment.isChecked())
             self.refresh_late_card()
             self.refresh_late_button()
@@ -185,7 +264,8 @@ class LateMixin:
     def late_ok_to_finish(self, key: str) -> bool:
         """Before Mark done: a late student needs a decision. True to go on."""
         f = self.facts_for(key)
-        if f is None or not f.late or late_decision(self.s.state(key)) is not None:
+        if f is None or not f.late or late_decision(self.s.state(key)) is not None \
+                or self.late_who() == BY_CANVAS:
             return True
         sug = self.suggestion(key)
         options = ([(f"Apply {sug.points}", "apply")] if sug else []) + [
@@ -206,6 +286,9 @@ class LateMixin:
     def _late_runner_setup(self) -> None:
         if getattr(self, "late_runner", None) is None:
             from painter.gui.worker import TaskRunner
+            self.who_runner = TaskRunner(self)       # Canvas's own late policy, on opening
+            self.who_runner.finished.connect(self._who_arrived)
+            self.who_runner.failed.connect(short_reason)      # not needed: say nothing
             self.late_runner = TaskRunner(self)
             self.late_runner.finished.connect(self._canvas_checked)
             self.late_runner.failed.connect(
@@ -223,7 +306,7 @@ class LateMixin:
     def _canvas_checked(self, result) -> None:
         facts, policy_on = result
         self.late_facts.update(facts)
-        self.canvas_policy_on = policy_on
+        self._canvas_said(policy_on)
         n = sum(1 for k in self.s.keys if (f := self.facts_for(k)) is not None and f.late)
         self.banner.set("ok", "Submission times from Canvas",
                         f"{n} late. " + ("Canvas's own late policy is on for this course."
@@ -235,7 +318,8 @@ class LateMixin:
     # ---- what's shown ----
     def refresh_late_button(self) -> None:
         n = len(self.late_keys())
-        undecided = sum(1 for k in self.late_keys() if late_decision(self.s.state(k)) is None)
+        undecided = 0 if self.late_who() == BY_CANVAS else \
+            sum(1 for k in self.late_keys() if late_decision(self.s.state(k)) is None)
         self.late_btn.setText(f"Late ({n})…" + (f" {undecided} to decide" if undecided else ""))
         self.late_btn.setVisible(bool(n))
 
@@ -255,6 +339,34 @@ class LateMixin:
             return
         card.setVisible(True)
         card.show_facts(self, f)
+
+
+class LateQuestion(Banner):
+    """Across the top of the Grade screen until the course's question is answered; then
+    once more if the answer and Canvas's own setting disagree."""
+
+    def ask(self, view) -> None:
+        self.clear_actions()
+        if view.s is None:
+            self.set("info")
+        elif not view.late_who():
+            said = {True: " Canvas says its own late policy is on for this course.",
+                    False: " Canvas says its own late policy is off for this course."}.get(
+                        view.canvas_policy_on, "")
+            self.set("attention", "Does Canvas take off late points in this course?",
+                     "If it does, Painter won't suggest late penalties, so nobody loses the "
+                     f"points twice.{said} You can change this under Policy… later.")
+            for text, who in (("Yes, Canvas does", BY_CANVAS),
+                              ("No, I handle it in Painter", BY_PAINTER)):
+                self.add_action(button(text, "secondary",
+                                       lambda _=False, w=who: view.set_late_who(w)))
+        elif view.late_contradiction() and not view.contradiction_told():
+            self.set("attention", "Check who takes off late points", view.late_contradiction())
+            self.add_action(button("Policy…", "link", view.edit_late_policy))
+            self.add_action(button("Keep it as it is", "link", lambda: (
+                view.tell_contradiction(), self.ask(view))))
+        else:
+            self.set("info")
 
 
 class LateCard(QFrame):
@@ -301,7 +413,8 @@ class LateCard(QFrame):
         policy, where = view.late_policy()
         sug = view.suggestion(view.key)
         whose = {"assignment": "this assignment", "course": "course"}.get(where, "default")
-        self._set("Policy", f"{policy.describe()} ({whose})" + (f" → {sug.points}" if sug else ""))
+        self._set("Policy", "Canvas takes off late points in this course"
+                  if view.late_who() == BY_CANVAS else f"{policy.describe()} ({whose})" + (f" → {sug.points}" if sug else ""))
         self.apply_btn.setText(f"Apply {sug.points}" if sug else "Apply")
         self.apply_btn.setVisible(sug is not None and not f.excused)
         for b in (self.other_btn, self.waive_btn):
@@ -317,13 +430,16 @@ class LateCard(QFrame):
             notes.append(f"Applied {st.late.get('points')}: {st.late.get('reason')}")
         elif d == WAIVED:
             notes.append(f"No penalty: {st.late.get('reason')}")
-        elif not f.excused:
+        elif not f.excused and view.late_who() != BY_CANVAS:
             notes.append("No penalty decided yet.")
         basis = (st.late or {}).get("basis") or {}
         if d and basis and (basis.get("attempt"), basis.get("submitted_at")) != (
                 f.attempt, f.submitted_at):
             notes.append("Submitted again since you decided: have another look.")
-        if view.canvas_policy_on:
+        if d == APPLIED and view.late_who() == BY_CANVAS:
+            notes.append("Canvas takes off late points in this course too: this student would "
+                         "lose them twice. Remove the adjustment unless you mean both.")
+        elif view.canvas_policy_on and view.late_who() != BY_CANVAS:
             notes.append("Canvas's own late policy is on for this course: it may take "
                          "points off again when grades are posted.")
         if sug and sug.zero:
@@ -334,10 +450,21 @@ class LateCard(QFrame):
 class LatePolicyDialog(QDialog):
     """The course's late policy, or this assignment's own."""
 
-    def __init__(self, parent, policy: LatePolicy, where: str, canvas_on: bool | None):
+    def __init__(self, parent, policy: LatePolicy, where: str, canvas_on: bool | None,
+                 who: str = ""):
         super().__init__(parent)
         self.setWindowTitle("Late policy")
         lay = QVBoxLayout(self)
+        lay.addWidget(label("<b>Who takes off late points in this course?</b>"))
+        self.whos = {w: QRadioButton(t) for w, t in ((BY_PAINTER, "I do, in Painter"),
+                                                     (BY_CANVAS, "Canvas does"))}
+        one = QButtonGroup(self)                     # apart from the kinds of policy below
+        for rb in self.whos.values():
+            one.addButton(rb)
+        if who:
+            self.whos[who].setChecked(True)
+        lay.addLayout(hbox(*self.whos.values(), None, spacing=14))
+        lay.addWidget(label("<b>What Painter suggests</b>"))
         self.kinds = {k: QRadioButton(t) for k, t in ((NONE, "None"),
                                                       (PERCENT, "Percent of the total"),
                                                       (POINTS, "Points"))}
@@ -380,6 +507,9 @@ class LatePolicyDialog(QDialog):
         box.accepted.connect(self.accept)
         box.rejected.connect(self.reject)
         lay.addWidget(box)
+
+    def who(self) -> str:
+        return next((w for w, rb in self.whos.items() if rb.isChecked()), "")
 
     @staticmethod
     def _spin(value: float, top: float) -> QDoubleSpinBox:

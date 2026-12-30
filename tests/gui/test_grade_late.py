@@ -34,7 +34,7 @@ def manifest(root, ana_late=0):
 def late(window, setup, downloads):
     manifest(downloads)
     window.session.settings.late_policies = {
-        "100": {"default": {"kind": "percent", "amount": 10, "unit": "day", "cap": 50}}}
+        "100": {"who": "painter", "default": {"kind": "percent", "amount": 10, "unit": "day", "cap": 50}}}
     g = start(window, setup)
     g.go_to(RICK)
     return g
@@ -96,7 +96,7 @@ def test_a_different_amount(late):
 def test_the_review_table_decides_row_by_row(window, setup, downloads):
     manifest(downloads, ana_late=3 * 86400)
     window.session.settings.late_policies = {
-        "100": {"default": {"kind": "points", "amount": 1, "unit": "day", "cap": None}}}
+        "100": {"who": "painter", "default": {"kind": "points", "amount": 1, "unit": "day", "cap": None}}}
     g = start(window, setup)
     seen = []
 
@@ -150,7 +150,7 @@ def test_a_group_s_penalty_goes_to_each_late_member(window, setup, downloads):
     from painter.services.grading_groups import create_group
     manifest(downloads, ana_late=2 * 86400)
     window.session.settings.late_policies = {
-        "100": {"default": {"kind": "points", "amount": 1, "unit": "day", "cap": None}}}
+        "100": {"who": "painter", "default": {"kind": "points", "amount": 1, "unit": "day", "cap": None}}}
     g = start(window, setup)
     create_group(g.s, [RICK, ANA])
     g.go_to(RICK)
@@ -166,6 +166,7 @@ def test_with_no_policy_set_apply_takes_10_percent_per_day_off_the_top(window, s
     manifest(downloads, ana_late=2 * 86400 + 60)               # into a third day
     g = start(window, setup)                                   # no late policy saved
     assert g.late_policy()[1] == "default"
+    g.set_late_who("painter")
     g.go_to(RICK)
     card = g.late_card
     assert "10% per day late (default) → -2.00" in card.values["Policy"].plain   # of 20
@@ -194,3 +195,89 @@ def test_a_penalty_already_in_the_adjustments_is_never_added_twice(late):
     st.adjustments[:], st.late = [{"points": "-3", "reason": "late, 1 day"}], {}   # typed since
     g.apply_late(RICK)
     assert [a["points"] for a in st.adjustments] == ["-2.00"]
+
+
+# ---- who takes off late points ---------------------------------------------------------
+@pytest.fixture
+def unasked(late):
+    """The late student open, in a course whose question hasn't been answered."""
+    late.session.settings.late_policies["100"].pop("who")
+    late.late_question.ask(late)
+    return late
+
+
+def press(banner, text):
+    from PySide6.QtWidgets import QPushButton
+    next(b for b in banner.findChildren(QPushButton) if b.text() == text
+         and not b.isHidden()).click()
+
+
+def test_the_question_stays_until_it_is_answered(unasked, window):
+    g = unasked
+    assert g.late_question.title.text() == "Does Canvas take off late points in this course?"
+    assert g.late_question.property("kind") == "attention"
+    press(g.late_question, "No, I handle it in Painter")
+    assert g.late_question.isHidden() and g.suggestion(RICK).points == "-2.00"
+    from painter.config import load_settings
+    saved = load_settings(window.session.settings_path).late_policies["100"]
+    assert saved["who"] == "painter" and saved["default"]["kind"] == "percent"
+
+
+def test_when_canvas_does_it_painter_suggests_nothing(unasked):
+    g = unasked
+    press(g.late_question, "Yes, Canvas does")
+    assert g.suggestion(RICK) is None and not g.late_card.apply_btn.isVisibleTo(g)
+    assert "Canvas takes off late points" in g.late_card.values["Policy"].plain
+    assert g.late_btn.text() == "Late (1)…"
+    g.choose = lambda *a: pytest.fail("asked about a penalty")
+    g.done_next()
+    assert g.s.state(RICK).done and g.s.state(RICK).adjustments == []
+
+
+@pytest.mark.parametrize("answer, applied", [("painter", True), ("canvas", False), (None, False)])
+def test_apply_asks_the_question_first(unasked, answer, applied):
+    g = unasked
+    asked = []
+    g.choose = lambda _p, title, *a: asked.append(title) or answer
+    g.late_card.apply_btn.click()
+    assert asked == ["Who takes off late points?"]
+    assert bool(g.s.state(RICK).adjustments) is applied and g.late_who() == (answer or "")
+
+
+def test_a_penalty_already_applied_is_pointed_out_when_canvas_does_it(late):
+    late.late_card.apply_btn.click()
+    late.set_late_who("canvas")
+    assert "lose them twice" in late.late_card.note.text().replace("would ", "")
+
+
+@pytest.mark.parametrize("who, on, says", [("painter", True, "both would take points off"),
+                                           ("canvas", False, "nobody would")])
+def test_canvas_disagreeing_is_said_once(late, who, on, says):
+    late.set_late_who(who)
+    late._canvas_said(on)
+    assert says in late.late_question.text.text()
+    press(late.late_question, "Keep it as it is")
+    assert late.late_question.isHidden()
+    late.open_late()                                     # the next time the course is graded
+    late._canvas_said(on)
+    assert late.late_question.isHidden()
+    late._canvas_said(not on)
+    assert late.late_question.isHidden()
+
+
+def test_canvas_s_own_setting_is_shown_beside_the_question(unasked):
+    unasked._canvas_said(True)
+    assert "its own late policy is on" in unasked.late_question.text.text()
+    unasked._canvas_said(None)                           # no permission: nothing changes
+    assert "its own late policy is on" in unasked.late_question.text.text()
+
+
+def test_the_answer_can_be_changed_in_the_policy(late):
+    def run(dlg):
+        assert dlg.who() == "painter"
+        dlg.whos["canvas"].setChecked(True)
+        assert dlg.kinds["percent"].isChecked()          # a choice of its own
+        return True
+    late.run_policy_dialog = run
+    late.edit_late_policy()
+    assert late.late_who() == "canvas"
