@@ -1,25 +1,65 @@
-"""Crash reports: the full traceback of an unexpected error, saved where
-the user (or whoever helps them) can find it. Shared by every front end."""
+"""Crash reports and the error log: unexpected errors, saved where the user (or
+whoever helps them) can find them. Shared by every front end. Access tokens and
+the signatures in download links are removed first, so a report can be sent on."""
 from __future__ import annotations
 
 from datetime import datetime
 from pathlib import Path
+import re
 import traceback
 
 from painter.config import app_data_dir
 
+LOG_FILE = "painter.log"
+LOG_LIMIT = 512 * 1024             # then it becomes painter.log.1 and a new one starts
+
+_SECRETS = (
+    (re.compile(r"(?i)\b(bearer\s+)[^\s'\",;)]+"), r"\1[removed]"),
+    (re.compile(r"(?i)((?:access_token|api_token|token|verifier|signature|x-amz-[a-z-]+|"
+                r"policy|key-pair-id|sf_verifier|jwt|password|awsaccesskeyid)"
+                r"['\"]?\s*[=:]\s*['\"]?)[^\s&'\",)}\]]+"), r"\1[removed]"),
+    (re.compile(r"\b\d{1,6}~[A-Za-z0-9]{20,}"), "[token removed]"),      # a Canvas token
+)
+
+
+def redact(text: str) -> str:
+    for pattern, new in _SECRETS:
+        text = pattern.sub(new, text)
+    return text
+
 
 def crash_text(exc: BaseException) -> str:
-    return "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    return redact("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+
+
+def logs_dir() -> Path:
+    return app_data_dir() / "logs"
 
 
 def write_crash_report(exc: BaseException, header: str) -> Path | None:
     """app_data_dir()/logs/crash_<time>.txt, or None if it can't be written."""
     try:
-        logs = app_data_dir() / "logs"
+        logs = logs_dir()
         logs.mkdir(parents=True, exist_ok=True)
-        path = logs / f"crash_{datetime.now():%Y%m%d_%H%M%S}.txt"
-        path.write_text(f"{header}\n\n{crash_text(exc)}", encoding="utf-8")
+        base, n = f"crash_{datetime.now():%Y%m%d_%H%M%S}", 1
+        path = logs / f"{base}.txt"
+        while path.exists():
+            n += 1
+            path = logs / f"{base}-{n}.txt"
+        path.write_text(f"{redact(header)}\n\n{crash_text(exc)}", encoding="utf-8")
     except OSError:
         return None
     return path
+
+
+def log_error(exc: BaseException) -> None:
+    """Add one error to logs/painter.log. Never raises: it's the last resort."""
+    try:
+        path = logs_dir() / LOG_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > LOG_LIMIT:
+            path.replace(path.with_name(LOG_FILE + ".1"))
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{datetime.now():%Y-%m-%d %H:%M:%S}  {crash_text(exc)}\n")
+    except Exception:              # noqa: BLE001
+        pass

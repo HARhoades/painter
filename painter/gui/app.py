@@ -13,10 +13,12 @@ from PySide6.QtWidgets import (
     QStackedWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
+from painter.gui.error_hub import ErrorHub
 from painter.gui.grade_jobs import GradePostJobs
+from painter.gui.message_bar import ERROR, NEWS, Message, MessageBar
 from painter.gui.session import Session
 from painter.gui.style import ICONS, build_qss, load_fonts
-from painter.gui.widgets import Banner, Logo, WheelGuard, button, hbox, label, restyle
+from painter.gui.widgets import Logo, WheelGuard, button, hbox, label, restyle
 from painter.gui.worker import TaskRunner
 
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
@@ -65,6 +67,7 @@ class MainWindow(QMainWindow):
         self.grade_jobs = GradePostJobs(self)
         self.grade_jobs.changed.connect(self._grade_job_changed)
         self.grade_jobs.done.connect(self._grade_job_done)
+        self.grade_jobs.replanned.connect(lambda j, _p: self.messages.clear(self._job_key(j)))
         self._close_when_done = False
         self.settings_dialog: SettingsDialog | None = None
         self.setWindowTitle("Painter")
@@ -113,33 +116,20 @@ class MainWindow(QMainWindow):
         return bar
 
     def _notice_bar(self) -> QWidget:
-        """A banner under the top bar for news from a background grade post,
-        on whatever screen is showing. The user closes it with ✕."""
-        wrap = QWidget()
-        wrap.setLayout(hbox(margins=(20, 10, 20, 0)))
-        self.notice = Banner()
-        self.notice.setAccessibleName("Grade posting")
-        self.notice_close = button("✕", "icon", lambda: self.close_notice(), "Close this message")
-        self.notice_close.setAccessibleName("Close this message")
-        self.notice.layout().addWidget(self.notice_close, 0, Qt.AlignTop)
-        wrap.layout().addWidget(self.notice)
-        self.notice_wrap = wrap
-        self.notice_job = None
+        """Messages under the top bar, on whatever screen is showing: grade posts
+        in the background, work that isn't saved, errors (gui/message_bar.py)."""
+        bar = self.messages = self.notice_wrap = MessageBar()
+        self.notice, self.notice_close = bar.banner, bar.close_btn
         self._dismissed = set()          # pending posts whose line the user closed
-        wrap.setVisible(False)
-        return wrap
+        return bar
 
-    def close_notice(self, by_user: bool = True):
-        """by_user: the ✕ (a pending post's line stays closed; its result
-        is still announced). Otherwise the window hides it itself."""
-        job = self.notice_job
-        if job is not None:
-            if not job.pending:
-                job.seen = True
-            elif by_user:
-                self._dismissed.add(job.number)
-        self.notice_job = None
-        self.notice_wrap.setVisible(False)
+    @staticmethod
+    def _job_key(job) -> str:
+        return f"grade-job-{job.number}"
+
+    def close_notice(self):
+        """The ✕ of the message showing."""
+        self.messages.close_current()
 
     def _showing_job(self, job) -> bool:
         res = self.views.get("grades_result")
@@ -147,53 +137,53 @@ class MainWindow(QMainWindow):
 
     def _grade_job_changed(self, job):
         """While a post is pending, keep its line current, away from its screen."""
-        if self._showing_job(job) or not job.pending or job.number in self._dismissed:
-            return
-        shown = self.notice_job if self.notice_wrap.isVisible() else None
-        if shown is not None and shown is not job:
-            return                       # another post's news stays until it's closed
-        self._notice_pending(job)
+        if not self._showing_job(job) and job.pending and job.number not in self._dismissed:
+            self._notice_pending(job)
 
     def _notice_pending(self, job):
-        self.notice_job = job
-        self.notice.clear_actions()
         body = job.status()
         if self._close_when_done:
             body += " Painter will close once this is confirmed."
-        self.notice.set("info", f"Posting grades for {job.names}", body)
-        self.notice.add_action(button("View progress", "link",
-                                      lambda _=False, j=job: self.show_grade_job(j)))
-        self.notice_wrap.setVisible(True)
+        # Closed: this post's line stays closed; its result is still announced.
+        self.messages.post(Message(
+            self._job_key(job), "info", f"Posting grades for {job.names}", body, NEWS,
+            [("View progress", lambda: self.show_grade_job(job))],
+            on_close=lambda: self._dismissed.add(job.number)))
 
     def _grade_job_done(self, job):
         if self._showing_job(job):
             job.seen = True
-            if self.notice_job is job:
-                self.close_notice(by_user=False)
+            self.messages.clear(self._job_key(job))
         else:
-            self.notice_job = job
-            self.notice.clear_actions()
-            if job.error is not None:
-                from painter.gui.problems import describe
-                self.notice.set("error", f"Posting grades for {job.names} didn't finish",
-                                describe(job.error).title)
-            else:
-                rows = [r for r in job.result.rows
-                        if r.get("grade_sent") or r.get("comment_sent")]
-                bad = sum(1 for r in rows if r.get("problems"))
-                self.notice.set("error" if bad else "ok",
-                                f"Canvas confirmed the grades for {job.names}",
-                                f"{len(rows) - bad} of {len(rows)} update"
-                                f"{'s' * (len(rows) != 1)} on Canvas"
-                                + (f"; {bad} didn't take." if bad else "."))
-            self.notice.add_action(button("Show results", "link",
-                                          lambda _=False, j=job: self.show_grade_job(j)))
-            self.notice_wrap.setVisible(True)
+            self._notice_done(job)
         if self._close_when_done and not self.grade_jobs.running:
             self.close()
 
+    def _notice_done(self, job):
+        if job.error is not None:
+            from painter.gui.problems import describe
+            bad, kind = True, "error"
+            title = f"Posting grades for {job.names} didn't finish"
+            body = describe(job.error).title
+        else:
+            rows = [r for r in job.result.rows if r.get("grade_sent") or r.get("comment_sent")]
+            bad = sum(1 for r in rows if r.get("problems"))
+            kind = "error" if bad else "ok"
+            title = f"Canvas confirmed the grades for {job.names}"
+            body = (f"{len(rows) - bad} of {len(rows)} update{'s' * (len(rows) != 1)} on Canvas"
+                    + (f"; {bad} didn't take." if bad else "."))
+
+        def closed():
+            job.seen = True
+        self.messages.post(Message(self._job_key(job), kind, title, body,
+                                   ERROR if bad else NEWS,
+                                   [("Show results", lambda: self.show_grade_job(job))],
+                                   on_close=closed))
+
     def show_grade_job(self, job):
-        self.close_notice(by_user=False)
+        self.messages.clear(self._job_key(job))
+        if not job.pending:
+            job.seen = True
         self.go("grades_result", job=job)
 
     def _sidebar(self) -> QWidget:
@@ -304,13 +294,11 @@ class MainWindow(QMainWindow):
             view = self.views["connect"]
         self.current = view
         view.enter(**kw)
-        if self.notice_job is not None and self._showing_job(self.notice_job):
-            self.close_notice(by_user=False)   # its own screen says it all
-        else:
-            for job in self.grade_jobs.pending():
-                if not self._showing_job(job) and not self.notice_wrap.isVisible() \
-                        and job.number not in self._dismissed:
-                    self._notice_pending(job)   # left the screen while it's pending
+        for job in self.grade_jobs.jobs:
+            if self._showing_job(job):
+                self.messages.clear(self._job_key(job))   # its own screen says it all
+            elif job.pending:
+                self._grade_job_changed(job)              # left the screen meanwhile
         self.stack.setCurrentWidget(view)
         self.setWindowTitle(f"Painter · {view.title}")
         self._mark_nav(view)
@@ -430,6 +418,20 @@ class MainWindow(QMainWindow):
 
     # ---- closing during a run ----
     def closeEvent(self, ev):
+        """An error here would otherwise leave the event accepted, and the window
+        would close on whatever it hadn't saved."""
+        try:
+            self._closing(ev)
+        except Exception as exc:                # noqa: BLE001 - reported, and the user decides
+            ev.ignore()
+            sys.excepthook(type(exc), exc, exc.__traceback__)
+            if QMessageBox.warning(
+                    self, "Close Painter?", "Something went wrong while closing, so your "
+                    "latest changes may not be saved. Close anyway?",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+                ev.accept()
+
+    def _closing(self, ev):
         if self.grade_jobs.running:
             names = ", ".join(j.names for j in self.grade_jobs.pending())
             ans = QMessageBox.question(
@@ -471,13 +473,18 @@ class MainWindow(QMainWindow):
 def main(argv=None) -> int:
     app = QApplication.instance() or QApplication(sys.argv if argv is None else argv)
     app.setApplicationName("Painter")
+    hub = ErrorHub().install()                   # before the window: starting can fail too
     load_fonts()
     app.setStyleSheet(build_qss())
     win = MainWindow()
+    hub.win = win
     win.place_on_screen()
     win.show()
     QTimer.singleShot(0, win.keep_on_screen)     # the frame's size is known once shown
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        hub.uninstall()
 
 
 if __name__ == "__main__":       # pragma: no cover

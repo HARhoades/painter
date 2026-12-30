@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from painter.gui.submissions_pane import canvas_id
+from painter.gui.problems import short_reason
 from painter.gui.widgets import button, hbox, label
 from painter.rubric.late import (
     NONE, PERCENT, POINTS, LatePolicy, default_policy, lateness_text, suggest_late,
@@ -208,7 +209,7 @@ class LateMixin:
             self.late_runner = TaskRunner(self)
             self.late_runner.finished.connect(self._canvas_checked)
             self.late_runner.failed.connect(
-                lambda exc: self.banner.set("error", "Couldn't check Canvas", str(exc)))
+                lambda exc: self.banner.set("error", "Couldn't check Canvas", short_reason(exc)))
 
     def can_check_canvas(self) -> bool:
         return self.session.canvas is not None and self.s.course_id is not None

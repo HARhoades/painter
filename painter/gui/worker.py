@@ -4,7 +4,8 @@ The service runs on a plain worker thread with a QueueReporter. A QTimer on
 the GUI thread drains the queue every 100 ms into Qt signals, so widgets
 are only ever touched from the GUI thread. When the service returns, the
 queue is drained one last time and exactly one of finished / cancelled /
-failed is emitted.
+failed is emitted. A failure no screen showed (the user had moved on) goes to
+on_unclaimed, which the window's error hub sets.
 """
 from __future__ import annotations
 
@@ -15,6 +16,9 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from painter.errors import Cancelled
 from painter.events import QueueReporter
+from painter.gui.problems import was_shown
+
+on_unclaimed = None                    # f(exception); set by gui/error_hub.py
 
 
 class TaskRunner(QObject):
@@ -98,3 +102,5 @@ class TaskRunner(QObject):
             outcome, value = self._outcome or ("failed", RuntimeError("task ended without a result"))
             self.busy.emit(False)
             getattr(self, outcome).emit(value)
+            if outcome == "failed" and on_unclaimed is not None and not was_shown(value):
+                on_unclaimed(value)

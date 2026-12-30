@@ -27,6 +27,11 @@ class View(QWidget):
         (the view has asked about, and kept, changes not saved yet)."""
         return True
 
+    def save_or_recover(self) -> str:
+        """After an unexpected error: save what can be saved without asking. A
+        sentence for the message saying what was kept, or ""."""
+        return ""
+
     def leave_ok(self) -> bool:
         """False to keep the user here (e.g. a run is going)."""
         return True

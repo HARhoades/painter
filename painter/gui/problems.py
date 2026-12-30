@@ -12,8 +12,22 @@ from painter.errors import (
 )
 
 
+# Errors with words of their own below. Anything else is a fault in Painter.
+EXPECTED = (PainterError, OSError)
+
+
+def mark_shown(exc: BaseException) -> None:
+    """The user has been told; TaskRunner then doesn't pass it to the error hub."""
+    exc._painter_shown = True
+
+
+def was_shown(exc: BaseException) -> bool:
+    return getattr(exc, "_painter_shown", False)
+
+
 def short_reason(exc: BaseException) -> str:
     """One short line for a tag or tooltip; unlike describe(), writes nothing."""
+    mark_shown(exc)
     first = (str(exc).strip().splitlines() or [""])[0]
     return (first or type(exc).__name__)[:140]
 
@@ -34,6 +48,7 @@ def _plain(text: str) -> str:
 
 
 def describe(exc: BaseException) -> Problem:
+    mark_shown(exc)
     if isinstance(exc, AuthFailed):
         return Problem("Canvas didn't accept your token",
                        "Make a new token in Canvas (Account › Settings › New access token) "
