@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import re
 
-from painter.rubric.model import INSTRUCTOR, Rubric
+from painter.rubric.model import INSTRUCTOR, PER, Rubric
 from painter.rubric.load import rubric_hash
 from painter.rubric.score import Result
 from painter.services.grade_files import GradeEntry
@@ -29,6 +29,29 @@ def scratch_session(rubric: Rubric) -> Session:
     return Session(nowhere, nowhere, nowhere, rubric, "", rubric_hash(rubric), 0,
                    "Try-out", None, "", "",
                    entries=[GradeEntry(0, "Pretend student", "0", "", "")])
+
+
+def carry_over(s: Session, sel: dict) -> tuple[dict, list[str]]:
+    """Put selections made with an earlier version of the rubric onto the pretend
+    student, by the same rules as ticking them. Returns what was kept, and a line
+    for each code that no longer fits: deleted, covered now, over a limit."""
+    ed = Editor(s, STUDENT)
+    dropped = []
+    for old, value in sel.items():
+        code = s.rubric.resolve(old)
+        if code is None:
+            dropped.append(f"{old} is no longer a code")
+            continue
+        kind, before = s.rubric.codes[code].deduction.kind, len(ed.messages)
+        if kind == PER:
+            ed.set_count(code, value if isinstance(value, int) and value is not True else 1)
+        else:
+            ed.set_on(code, True)
+            if kind == INSTRUCTOR and code in ed.sel and isinstance(value, dict):
+                ed.set_instructor(code, str(value.get("points") or ""),
+                                  str(value.get("note") or ""))
+        dropped += [m.text for m in ed.messages[before:]]
+    return dict(ed.sel), dropped
 
 
 @dataclass

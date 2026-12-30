@@ -1,5 +1,6 @@
-"""The rubric editor (rubric authoring R2): the outline on the left, the chosen
-item's form on the right, the problems underneath. Offline; saving writes the
+"""The rubric editor (rubric authoring R2, R3): the outline on the left; on the right
+the chosen item's form, or Try it (gui/rubric_tryit.py), a pretend student graded with
+the rubric as it is; the problems underneath. Offline; saving writes the
 rubric file only (and keeps its saved notes in step).
 
 The screen holds the rubric as a Painter-format document and changes it only
@@ -15,13 +16,15 @@ from PySide6.QtCore import QEvent, QRect, QSize, Qt
 from PySide6.QtGui import QBrush, QColor, QIcon, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
     QGridLayout, QInputDialog, QListWidget, QListWidgetItem, QMessageBox, QScrollArea,
-    QSplitter, QStyledItemDelegate, QVBoxLayout,
+    QSplitter, QStackedWidget, QStyledItemDelegate, QVBoxLayout, QWidget,
 )
 
 from painter.errors import InvalidInput, LibraryUnavailable, RubricFileError
 from painter.gui.quiz_picker import History
 from painter.gui.rubric_forms import CategoryForm, CodeForm, RubricForm, SubForm
+from painter.gui.grade_panes import scroller
 from painter.gui.rubric_outline import SETTINGS, Outline
+from painter.gui.rubric_tryit import TryIt
 from painter.gui.style import ICONS, PAINTER
 from painter.gui.views import View
 from painter.gui.widgets import Banner, Card, button, hbox, heading, label, restyle
@@ -60,6 +63,8 @@ class ProblemStripe(QStyledItemDelegate):
                              QColor(PROBLEM_COLORS[kind][2]))
         painter.restore()
 FORM_SHARE = 3                     # the form takes at most a third of the row
+TRY_SHARE, OUTLINE_MIN_TRYING = 2, 340      # Try it at most half, the outline giving way
+EDIT, TRY = "edit", "try"
 
 
 class Ask:
@@ -165,6 +170,7 @@ class RubricEditorView(View):
     def _build_body(self) -> None:
         left = Card()
         left.setMinimumWidth(OUTLINE_MIN)
+        self.outline_card = left
         self.outline = Outline()
         self.outline.setMinimumHeight(420)
         self.outline.setFocusPolicy(Qt.StrongFocus)
@@ -182,24 +188,76 @@ class RubricEditorView(View):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setWidget(self.form_card)
-        scroll.setMinimumWidth(FORM_MIN)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.form_scroll = scroll
+        self.side = self._side(scroll)
         split = QSplitter(Qt.Horizontal)
         split.setObjectName("gradepanes")
         split.setHandleWidth(14)
         split.addWidget(left)
-        split.addWidget(scroll)
+        split.addWidget(self.side)
         split.setStretchFactor(0, 1)
         split.setStretchFactor(1, 0)
         split.setChildrenCollapsible(False)
         split.setSizes([2 * 1000, 1000])
         split.setMinimumHeight(520)
-        self._form_w = 0                   # the form's width once dragged; 0 = a third
+        self._form_w = 0                   # the right side's width once dragged; 0 = its share
         self.split = split
         split.splitterMoved.connect(lambda *_: setattr(self, "_form_w", split.sizes()[1]))
         split.installEventFilter(self)
         self.page.addWidget(split, 1)
+
+    def _side(self, form_scroll: QScrollArea) -> QWidget:
+        """The right side: Edit (the chosen item's form) and Try it, a tab each."""
+        side = QWidget()
+        side.setMinimumWidth(FORM_MIN)
+        self.tabs = {EDIT: button("Edit", "chip", lambda: self.show_side(EDIT)),
+                     TRY: button("Try it", "chip", lambda: self.show_side(TRY),
+                                 "Grade a pretend student with the rubric as it is now")}
+        for b in self.tabs.values():
+            b.setCheckable(True)
+        self.tryit = TryIt()
+        self.tryit.scored.connect(self._scored)
+        self.tryit.save_case.connect(self.save_case)
+        self.tryit.accept_case.connect(self.accept_case)
+        self.tryit.delete_case.connect(lambda name: self.run(edit.delete_case, name))
+        self.try_scroll = scroller(self.tryit)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(form_scroll)
+        self.stack.addWidget(self.try_scroll)
+        col = QVBoxLayout(side)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(8)
+        col.addLayout(hbox(*self.tabs.values(), None, spacing=8))
+        col.addWidget(self.stack, 1)
+        self.tabs[EDIT].setChecked(True)
+        return side
+
+    def show_side(self, which: str) -> None:
+        """Edit or Try it. Try it needs more room: up to half the row while it's open."""
+        changed = (self.stack.currentWidget() is self.try_scroll) != (which == TRY)
+        self.stack.setCurrentWidget(self.try_scroll if which == TRY else self.form_scroll)
+        for name, b in self.tabs.items():
+            b.setChecked(name == which)
+        if changed:
+            self._form_w = 0
+            self._fit_side()
+
+    @property
+    def trying(self) -> bool:
+        return self.stack.currentWidget() is self.try_scroll
+
+    def _scored(self, text: str) -> None:
+        """The pretend student's score on the tab, so an edit's effect shows from Edit."""
+        self.tabs[TRY].setText(f"Try it · {text}" if text else "Try it")
+
+    def _fit_side(self) -> None:
+        whole = self.split.width() - self.split.handleWidth()
+        self.outline_card.setMinimumWidth(OUTLINE_MIN_TRYING if self.trying else OUTLINE_MIN)
+        cap = max(FORM_MIN, self.split.width() // (TRY_SHARE if self.trying else FORM_SHARE))
+        self.side.setMaximumWidth(cap)
+        width = min(self._form_w or cap, cap)
+        self.split.setSizes([whole - width, width])
 
     def _actions(self) -> QGridLayout:
         """The outline's buttons, icon and word like the side bar's."""
@@ -231,14 +289,10 @@ class RubricEditorView(View):
         return grid
 
     def eventFilter(self, obj, event):                  # noqa: N802 (Qt name)
-        """Keep the form to at most a third of the row as the window is resized;
+        """Keep the right side to its share of the row as the window is resized;
         the outline takes the rest."""
         if obj is self.split and event.type() == QEvent.Resize:
-            whole = self.split.width() - self.split.handleWidth()
-            cap = max(FORM_MIN, self.split.width() // FORM_SHARE)
-            self.form_scroll.setMaximumWidth(cap)
-            form = min(self._form_w or cap, cap)
-            self.split.setSizes([whole - form, form])
+            self._fit_side()
         return super().eventFilter(obj, event)
 
     def _problems_card(self) -> Card:
@@ -285,6 +339,9 @@ class RubricEditorView(View):
         self.saved = json.dumps(self.doc, sort_keys=True)
         self.history = History(self.doc)
         self.selected = SETTINGS
+        self.tryit.reset()
+        self.show_side(EDIT)
+        self.banner.clear_actions()
         self.banner.set("info")
         if opened.converted:
             self.banner.set("info", "In the browser grader's format",
@@ -383,6 +440,7 @@ class RubricEditorView(View):
             self.outline.fill(self.doc, self.marks, self.selected)
         self.form.show_problems([p for p in self.problems if item_of(p.where) == self.selected])
         self._show_problems()
+        self.tryit.set_rubric(self.check.rubric, not self.check.errors)
         r = self.check.rubric
         self.h1.setText(self.doc.get("title") or "Untitled rubric")
         self.sub.setText(str(self.path))
@@ -428,6 +486,7 @@ class RubricEditorView(View):
 
     def _problem_clicked(self, item) -> None:
         if item.data(Qt.UserRole):
+            self.show_side(EDIT)
             self.select(tuple(item.data(Qt.UserRole)))
 
     # ---- choosing ----
@@ -489,7 +548,22 @@ class RubricEditorView(View):
         if name == "renumber":
             self.renumber()
 
+    # ---- test cases (in the document: Save and Undo cover them) ----
+    def save_case(self, name: str, sel: dict, adjustments: list) -> None:
+        if any(t.name == name for t in self.check.rubric.tests) and not self.ask.confirm(
+                self, "Replace the test case?", f"There is a test case called “{name}”. "
+                "Replace it with what is ticked now?", "Replace"):
+            return
+        self.run(edit.save_case, name, sel, adjustments)
+
+    def accept_case(self, name: str) -> None:
+        """What the case scores now is right: keep that as what it should score."""
+        case = next((t for t in self.check.rubric.tests if t.name == name), None)
+        if case is not None:
+            self.run(edit.save_case, name, case.sel, case.adjustments)
+
     def add_category(self) -> None:
+        self.show_side(EDIT)
         try:
             res = edit.add_category(self.doc, "")
         except edit.EditError as exc:
@@ -498,6 +572,7 @@ class RubricEditorView(View):
         self.apply(res, ("category", res.made))
 
     def add_sub(self) -> None:
+        self.show_side(EDIT)
         cat = self.outline.category_of(self.selected) or self.doc["categories"][0]
         n = len(cat.get("subcategories") or []) + 1
         try:
@@ -510,6 +585,7 @@ class RubricEditorView(View):
     def add_code(self) -> None:
         """A new code under what's chosen: after a chosen code, in a chosen
         subcategory, or straight in a chosen category."""
+        self.show_side(EDIT)
         where = self.selected
         cat = self.outline.category_of(where) or self.doc["categories"][0]
         sub, index = None, None
@@ -650,9 +726,12 @@ class RubricEditorView(View):
         self.original_id = self.doc["id"]
         self.opened.converted = False
         moved = saved.moved
+        self.banner.clear_actions()
         if moved:
             self.banner.set("attention", f"{len(moved)} test case(s) changed",
                             "; ".join(f"{c.name}: {c.reason}" for c in moved))
+            self.banner.add_action(button("Review in Try it", "link",
+                                          lambda: self.show_side(TRY)))
         else:
             self.banner.set("ok", "Saved", str(saved.path))
         self._after_change()

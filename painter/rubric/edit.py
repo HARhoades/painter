@@ -410,9 +410,12 @@ def save_case(doc: dict, name: str, sel: dict, adjustments=None) -> EditResult:
         raise EditError("A test case can't be saved while the rubric has errors.")
     case = make_case(check.rubric, name, sel, adjustments)
     data = case_to_data(case)
-    cases = [c for c in doc.get("tests", []) if not (isinstance(c, dict) and c.get("name") == name)]
-    replaced = len(cases) != len(doc.get("tests", []))
-    doc["tests"] = cases + [data]
+    cases = list(doc.get("tests", []))
+    at = next((i for i, c in enumerate(cases) if isinstance(c, dict) and c.get("name") == name),
+              None)
+    replaced = at is not None                    # in place: the list keeps its order
+    cases[at if replaced else len(cases):] = [data] + (cases[at + 1:] if replaced else [])
+    doc["tests"] = cases
     return _done(doc, [f"Test case {name!r} {'updated' if replaced else 'saved'}."], made=name)
 
 
