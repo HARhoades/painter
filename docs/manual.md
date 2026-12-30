@@ -29,10 +29,11 @@ python canvas_fetch_submissions.py <command> [options]     (the old script name)
 13. [Quiz drafts: painter quiz new, validate, show](#quiz-drafts-painter-quiz-new-validate-show)
 14. [Pushing a quiz: painter quiz diff, push](#pushing-a-quiz-painter-quiz-diff-push)
 15. [Rubric files: painter rubric](#rubric-files-painter-rubric)
-16. [Exit status](#exit-status)
-17. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
-18. [Old options to new commands](#old-options-to-new-commands)
-19. [The window: painter-gui](#the-window-painter-gui)
+16. [File formats: painter format](#file-formats-painter-format)
+17. [Exit status](#exit-status)
+18. [Stopping a run, errors, rate limits](#stopping-a-run-errors-rate-limits)
+19. [Old options to new commands](#old-options-to-new-commands)
+20. [The window: painter-gui](#the-window-painter-gui)
 
 ## Setup
 
@@ -67,6 +68,7 @@ The token is only ever sent to your Canvas host, and only over https.
 | `painter rubric new TITLE --folder DIR` | make a rubric file in the rubric folder (offline) |
 | `painter rubric show FILE` | a rubric at a glance (offline) |
 | `painter rubric try FILE CODE...` | the score and comment some codes give (offline) |
+| `painter format [NAME]` | what Painter's files look like (offline) |
 
 ## Options every command takes
 
@@ -407,6 +409,9 @@ environment variable turns this on, and `--yes` does not imply it.
 
 ### Grade file format
 
+The whole format in one page: [painter/formats/grade-file.md](../painter/formats/grade-file.md),
+or `painter format grade-file`.
+
 One assignment and one section per file:
 
 ```
@@ -583,14 +588,16 @@ is sent to Canvas by these; pushing is `painter quiz push` (next section).
 | `--library DIR` | the quiz library folder (must already exist) |
 | `--from-export FILE` | start from a `painter quiz export` file instead of a blank quiz |
 
-Painter can edit multiple choice, multiple answer, true or false, essay and
-numeric questions. Every other kind (matching, ordering, fill in the blank,
-formula, hot spot, stimuli, item-bank questions) is kept as it came from
-Canvas, marked "kept as is", and goes back unchanged. Anything Canvas sends
+Painter can edit every kind of question Canvas's API can create. What it can't
+(stimuli, item-bank questions, and a question that uses something Painter
+doesn't model) is kept as it came from Canvas, marked "kept as is", and goes
+back unchanged. Anything Canvas sends
 that Painter doesn't model is kept in the file too, so nothing is lost.
 
 `quiz.json` is plain JSON, sorted and indented so changes are easy to see in
 a diff. You can edit it by hand; `painter quiz validate` checks the result.
+Its format is in [painter/formats/quiz.md](../painter/formats/quiz.md), or
+`painter format quiz`.
 
 ## Pushing a quiz: painter quiz diff, push
 
@@ -756,53 +763,11 @@ note goes last. A group member's own codes and adjustments come under
 "Individual adjustments:" instead. Painter can read such a comment back into
 the codes, counts and points that produced it.
 
-**Painter's format** (`"schema": "painter.rubric/1"`), as the rubric editor
-will save it:
-
-```json
-{
-  "schema": "painter.rubric/1",
-  "id": "AI105-AY27-1-digital-footprint",
-  "title": "AI105 Digital Footprint",
-  "total_points": 75,
-  "deduction_rules": {"minimum": 0.75, "increment": 0.25},
-  "notes": ["Shown while grading."],
-  "categories": [
-    {
-      "id": "A", "name": "Part 1: Research on Assigned Classmate",
-      "scoring": "capped", "cap": 15,
-      "subcategories": [{"id": "misc", "name": "Miscellaneous"}],
-      "exclusive": [["A9", "A10"]],
-      "limits": [{"codes": ["A1", "A4"], "max": 3, "note": "One per research item."}],
-      "codes": [
-        {"code": "A1", "name": "Missing research item",
-         "deduction": {"kind": "per", "points": 3.75, "max_count": 2},
-         "covers": [], "desc": "…", "example": "…", "note": "…"},
-        {"code": "A11", "name": "Other Part 1 issue", "sub": "misc",
-         "deduction": {"kind": "instructor", "min": 0.75, "max": 5}}
-      ]
-    }
-  ]
-}
-```
-
-| Key | Meaning |
-|---|---|
-| `total_points` | the rubric's total; must equal the capped categories' caps added up |
-| `deduction_rules` | `minimum` and `increment` for instructor-entered points; adjustments follow the increment too |
-| `scoring` | `capped` (with `cap`) or `off_the_top` (no cap, no subcategories) |
-| `subcategories` | `id`, `name`, and `cap` (leave it out to share the category's cap). Caps adding up to more than the category's are an error; to less, a warning |
-| `exclusive` | groups of codes of which one may be chosen |
-| `limits` | `codes`, `max`, `note`: the codes' counts together may not exceed `max` |
-| `deduction` | `kind` `fixed` (`points`), `per` (`points`, optional `max_count`, `max_points`) or `instructor` (optional `min`, `max`, `default`; `"comment_required": false` makes the note optional) |
-| `covers` | codes this one makes moot, ranges allowed (`B2-B10`), in the same category |
-| `zeroes_category`, `review_flag` | `true` to set the category to 0, or to flag the student for review (not in the comment) |
-| `aliases` | former codes |
-| `desc`, `example`, `note` | shown while grading |
-| `tags`, `objective` | optional, on codes and categories, for reports later |
-| `retired` | on a category: codes deleted from it, never handed out again |
-| `derived_from` | on the rubric: the rubric it was copied from (`id`, `title`, `hash`, `copied_on`, and `renumbered`, old → new codes, if gaps were closed after copying) |
-| `tests` | on the rubric: saved try-outs (`name`, `sel`, `adjustments`, `expect` with `total` and `categories`), re-checked when the rubric changes |
+**Painter's format** (`"schema": "painter.rubric/1"`) is described key by key,
+with an example, in [painter/formats/rubric.md](../painter/formats/rubric.md);
+`painter format rubric` prints it. A file whose version line is missing is read
+as version 1, with a warning. A file in a newer version isn't opened: update
+Painter first.
 
 **The rubric's version** is a fingerprint of what scoring and the comment use:
 the total, the deduction rules, each category's id, name, scoring and cap,
@@ -819,6 +784,20 @@ format the same things are called `mode` (`once`, `per`, `custom`),
 `offTop`, `subcaps` (a subcategory with `"misc": true`, or one worth the
 whole category when the others already add up to it, shares the category's
 cap), `requiresComment` and `codeMapping`. It has no shared limits.
+
+## File formats: painter format
+
+```
+painter format
+painter format rubric|grade-file|quiz|class-list
+```
+
+Without a name, lists the files that can be written by hand or by another
+program, and whether they hold student information. With a name, prints that
+format's document: every key, the rules that are easy to miss, and an example.
+The documents are in [painter/formats/](../painter/formats/README.md), which also
+lists the files only Painter writes. `painter format rubric > rubric-format.md`
+saves one to give to someone, or to a model that will draft a rubric.
 
 ## Exit status
 
@@ -1081,7 +1060,7 @@ holds). It works offline.
    use the `Rubrics` folder Painter offers beside the quiz library. If the
    folder is missing later, the screen says so; Painter never uses another.
 2. The list shows each rubric with its points, categories, codes, file and
-   id, and its status: Ready, N problems, or Not a rubric (with why). "In
+   id, and its status: Ready, N problems, or Can't be read (with why). "In
    use" means an assignment is set to grade with it or grading has used it;
    "Browser grader file" marks the old format; "Same id as another rubric"
    warns that two files would share grading sessions and saved notes.

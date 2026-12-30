@@ -20,8 +20,9 @@ import argparse
 import sys
 import textwrap
 
-from painter.cli import commands, exit_codes, quiz_drafts, quiz_push, rubrics
+from painter.cli import commands, exit_codes, formats, quiz_drafts, quiz_push, rubrics
 from painter.config import DEFAULT_WORKERS, MAX_WORKERS, default_browser_profile
+from painter.formats import FORMATS
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -112,6 +113,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_grades(subs)
     _add_quiz(subs)
     _add_rubric(subs)
+    _add_format(subs)
     return parser
 
 
@@ -349,6 +351,15 @@ def _add_quiz_drafts(qsubs) -> None:
     p = _command(qsubs, "show", quiz_drafts.quiz_show, "a draft at a glance",
                  "Show a draft's settings and one line per question.")
     p.add_argument("path", metavar="DRAFT", help="a draft folder or its quiz.json")
+
+
+def _add_format(subs) -> None:
+    """The documents of the file formats; offline."""
+    p = _command(subs, "format", formats.show_format, "what Painter's files look like",
+                 "Print the document of a file format (its keys, its rules and an example), "
+                 "or list the formats. Offline.")
+    p.add_argument("name", nargs="?", choices=sorted(FORMATS), metavar="NAME",
+                   help="one of: " + ", ".join(FORMATS))
 
 
 def _add_rubric(subs) -> None:
