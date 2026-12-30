@@ -10,6 +10,11 @@ group member whose comment has codes or adjustments of their own becomes a
 one-member group (which keeps the comment exact), one without reads as a
 student on their own, and students whose codes are identical are listed as
 likely groups, for regrouping in the window.
+
+A late penalty that was already decided stays decided. The record keeps the
+decision; a grade file keeps only the penalty's line in the comment, so that
+line is recognized and marked again. Otherwise the student would read as "to
+decide", and applying the policy would take the points off a second time.
 """
 from __future__ import annotations
 
@@ -22,7 +27,7 @@ from painter.services.grade_edits import normalize_comments
 from painter.services.grade_files import GradeEntry
 from painter.services.grading_records import latest_record
 from painter.services.grading_session import (
-    Group, Session, StudentState, comment_for, result_for,
+    Group, Session, StudentState, adopt_late_line, comment_for, result_for,
 )
 import painter.storage.grading_store as store
 
@@ -94,7 +99,7 @@ def _restore_from_record(s: Session, e: GradeEntry, rs: dict) -> bool:
         note="" if grp else (rs.get("note") or ""),
         own_note=(rs.get("note") or "") if grp else "",
         done=not grp, done_at=None if grp else rs.get("done_at"),
-        active_seconds=rs.get("active_seconds"))
+        active_seconds=rs.get("active_seconds"), late=dict(rs.get("late") or {}))
     if mismatch(s, e):
         _undo(s, e.key)
         return False
@@ -173,6 +178,7 @@ def rebuild_session(s: Session) -> RebuildReport:
     entries = [e for e in s.entries if e.grade or e.comments]
     record, report.warnings = latest_record(s)
     restored = _from_record(s, record, entries, report) if record else set()
+    decided = {str(r.get("user_id")): r.get("late") for r in (record or {}).get("students") or []}
     for e in entries:
         if e.key in restored:
             continue
@@ -180,6 +186,7 @@ def rebuild_session(s: Session) -> RebuildReport:
         if why:
             report.not_rebuilt.append(NotRebuilt(e.key, e.name or e.id, why))
         else:
+            adopt_late_line(s.state(e.key), decided.get(e.id))
             report.from_file.append(e.key)
     report.likely_groups = _likely_groups(s, report.from_file)
     return report

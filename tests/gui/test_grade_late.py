@@ -179,3 +179,17 @@ def test_with_no_policy_set_apply_takes_10_percent_per_day_off_the_top(window, s
     g.late_card.apply_btn.click()
     assert [a["points"] for a in g.s.state(ANA).adjustments] == ["-6.00"]
     assert late_decision(g.s.state(RICK)) == APPLIED           # each their own
+
+
+def test_a_penalty_already_in_the_adjustments_is_never_added_twice(late):
+    """A session rebuilt by an earlier version, or a line typed in by hand."""
+    g = late
+    st = g.s.state(RICK)
+    st.adjustments.append({"points": "-2", "reason": "Late (1 day)"})
+    g.open_late()
+    assert late_decision(st) == APPLIED and g.late_btn.text() == "Late (1)…"
+    g.apply_late(RICK)
+    assert [a["points"] for a in st.adjustments] == ["-2.00"]
+    st.adjustments[:], st.late = [{"points": "-3", "reason": "late, 1 day"}], {}   # typed since
+    g.apply_late(RICK)
+    assert [a["points"] for a in st.adjustments] == ["-2.00"]

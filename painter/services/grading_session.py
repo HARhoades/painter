@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+import re
 import time
 
 from painter.config import default_grades_root
@@ -347,6 +348,44 @@ def late_decision(st: StudentState) -> str | None:
     if d == APPLIED and late_adjustment(st) is None:
         return None
     return d if d in (APPLIED, WAIVED) else None
+
+
+_LATE_LINE = re.compile(r"late\b", re.I)   # "Late 23 h 59 min (submitted ...)", "late, 2 days"
+
+
+def _same_points(a, b) -> bool:
+    try:
+        return abs(float(a) - float(b)) < 1e-9
+    except (TypeError, ValueError):
+        return False
+
+
+def adopt_late_line(st: StudentState, recorded: dict | None = None) -> bool:
+    """Mark a late penalty that is already among the adjustments as the one
+    applied, so it can't be taken off a second time. True if something changed.
+
+    A session rebuilt from a grade file has the penalty's line but not the
+    decision, and so has one typed in by hand. recorded: the decision in the
+    latest grading record, if any; it finds a penalty given another reason, and
+    keeps a "no penalty". Otherwise: a line taking points off whose reason
+    starts with "Late"."""
+    if late_decision(st) is not None or late_adjustment(st) is not None:
+        return False
+    recorded = recorded or {}
+    off = [a for a in st.adjustments if str(a.get("points") or "").strip().startswith("-")]
+    known = [a for a in off if recorded.get("decision") == APPLIED
+             and a.get("reason") == recorded.get("reason")
+             and _same_points(a.get("points"), recorded.get("points"))]
+    mine = known or [a for a in off if _LATE_LINE.match(str(a.get("reason") or "").strip())]
+    if mine:
+        for a in mine:
+            a["late"] = True
+        st.late = dict(recorded) if known else {
+            "decision": APPLIED, "points": mine[0]["points"], "reason": mine[0]["reason"],
+            "basis": {}, "decided_at": None}
+    elif recorded.get("decision") == WAIVED:
+        st.late = dict(recorded)
+    return bool(st.late)
 
 
 def decide_late(s: Session, key: str, decision: str, points: str, reason: str,

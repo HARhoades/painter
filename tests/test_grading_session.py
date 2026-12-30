@@ -435,3 +435,76 @@ def test_a_late_decision_is_one_adjustment_and_is_kept(setup):
     decide_late(again, key, APPLIED, "-7.50", "Late", basis)
     st.adjustments.clear()                                    # the adjustment taken out by hand
     assert late_decision(st) is None
+
+
+# ---- a late penalty stays decided through a rebuild (it used to be taken off twice) --------
+def _late_session(req):
+    from painter.services.grading_session import APPLIED, WAIVED, decide_late
+    s = opened(req)
+    basis = {"seconds_late": 86340, "attempt": "1"}
+    decide_late(s, "id:501", APPLIED, "-2.00", "Late 23 h 59 min (submitted a, due b)", basis)
+    decide_late(s, "id:502", WAIVED, "", "Sick call", basis)
+    decide_late(s, "id:503", APPLIED, "-1.00", "Agreed with the instructor", basis)
+    for k in ("id:501", "id:502", "id:503"):
+        assert mark_done(s, k) == []
+    export_grades(s)
+    return s
+
+
+def _apply_again(s, key):
+    from painter.services.grading_session import APPLIED, decide_late
+    before = result_for(s, key).total_c
+    decide_late(s, key, APPLIED, "-2.00", "Late 23 h 59 min (submitted a, due b)", {})
+    return before, result_for(s, key).total_c
+
+
+def test_a_late_penalty_read_back_from_the_grade_file_stays_decided(setup):
+    from painter.services.grading_session import APPLIED, late_decision
+    req, _ = setup
+    delete_session(_late_session(req))
+    s = opened(req)
+    assert "id:501" in rebuild_session(s).from_file
+    assert late_decision(s.state("id:501")) == APPLIED
+    before, after = _apply_again(s, "id:501")
+    assert before == after == 1800                         # replaced, not taken off again
+    assert late_decision(s.state("id:502")) is None        # a waiver isn't in the file
+
+
+def test_the_record_keeps_every_late_decision(setup):
+    from painter.services.grading_session import APPLIED, WAIVED, late_decision
+    req, _ = setup
+    s = _late_session(req)
+    late = {k: dict(s.state(k).late) for k in ("id:501", "id:502", "id:503")}
+    assert write_record(s, post_rows(s), datetime(2026, 12, 1, 9))
+    delete_session(s)
+    t = opened(req)
+    assert len(rebuild_session(t).from_record) == 3
+    assert {k: t.state(k).late for k in late} == late
+    assert late_decision(t.state("id:502")) == WAIVED
+    assert _apply_again(t, "id:501") == (1800, 1800)
+
+
+def test_a_record_for_another_rubric_version_still_gives_the_late_decisions(setup, tmp_path):
+    from painter.services.grading_session import APPLIED, WAIVED, late_decision
+    req, _ = setup
+    s = _late_session(req)
+    write_record(s, post_rows(s), datetime(2026, 12, 1, 9))
+    delete_session(s)
+    data = json.loads(RUBRIC.read_text(encoding="utf-8"))
+    data["categories"][2]["codes"][0]["deduction"] = 1.25
+    req.rubric_file = tmp_path / "changed.json"
+    req.rubric_file.write_text(json.dumps(data), encoding="utf-8")
+    t = opened(req)
+    report = rebuild_session(t)
+    assert not report.from_record and len(report.from_file) == 3
+    assert late_decision(t.state("id:502")) == WAIVED
+    assert late_decision(t.state("id:503")) == APPLIED     # found by its points and reason
+    assert t.state("id:503").adjustments[0]["late"] is True
+
+
+def test_other_adjustments_are_not_taken_for_a_late_penalty():
+    from painter.services.grading_session import StudentState, adopt_late_line
+    for points, reason in (("-1", "Lateral thinking missing"), ("+1", "Late bonus"),
+                           ("-1", "Formatting")):
+        st = StudentState(adjustments=[{"points": points, "reason": reason}])
+        assert not adopt_late_line(st) and st.late == {}

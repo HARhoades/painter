@@ -31,7 +31,7 @@ from painter.rubric.late import (
 )
 from painter.services.grading_actions import GROUP, INDIVIDUAL
 from painter.services.grading_session import (
-    APPLIED, WAIVED, decide_late, late_decision,
+    APPLIED, WAIVED, adopt_late_line, decide_late, late_decision,
 )
 from painter.services.lateness import LateFacts, fresh_from_canvas, lateness_for
 
@@ -53,6 +53,8 @@ class LateMixin:
         self.late_facts: dict[int, LateFacts] = lateness_for(self.files.root,
                                                              self.s.assignment_id)
         self.canvas_policy_on: bool | None = None
+        for k in self.late_keys():               # already penalized (typed in, or a session
+            adopt_late_line(self.s.state(k))     # rebuilt by an earlier version): decided
         self._late_runner_setup()
         self.refresh_late_button()
 
@@ -118,6 +120,7 @@ class LateMixin:
             pts = points or (sug.points if sug else None)
             if f is None or not f.late or not pts:
                 continue
+            adopt_late_line(self.s.state(k))     # a line typed since: replaced, not added to
             decide_late(self.s, k, APPLIED, pts, reason or self.reason_for(k, sug), f.basis())
             done += 1
         if done:
