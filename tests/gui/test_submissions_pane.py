@@ -495,7 +495,7 @@ def test_the_grade_screen_fits_the_window(window, setup, downloads, qtbot, size)
         content = pane.widget() if isinstance(pane, QScrollArea) else pane
         room = pane.viewport().width() if isinstance(pane, QScrollArea) else pane.width()
         assert content.minimumSizeHint().width() <= room, (i, size)
-    codes = g.cats_widget.parentWidget().parentWidget()
+    codes = g.codes.area
     assert codes.horizontalScrollBar().maximum() == 0
     assert g.strip.body_w.height() >= g.strip.body_w.minimumSizeHint().height()
 

@@ -361,6 +361,13 @@ Checks every file against Canvas and shows what would change; nothing is
 posted if any file has an error (exit status 2). Then it asks for
 confirmation (`--yes` skips it; without a terminal `--yes` is required), posts
 each file with one bulk request, reads the grades back and verifies them.
+Lines starting with `!` are **worth a check**: the grade can be posted, but Canvas
+may read it differently from what you meant. They never block. Examples: `95` on a
+percent assignment (Canvas reads a number without `%` as points), a grade above
+the points possible, a number on a letter-graded assignment, a rubric out of 75
+on an assignment out of 100 (66/75 posts as 66 of 100), and a late student when
+the course has Canvas's own late policy on. Each says how the grade will be read.
+
 Each run writes `grade_post_log_<time>.csv` next to the first file (or in
 `--log-dir`), kept up to date as each file is sent and checked.
 
@@ -607,18 +614,31 @@ your computer's time zone):
 
 - **Changed in Painter**: edited in the draft only. Pushed.
 - **Changed in both Painter and Canvas**: each side's edits are listed ("In
-  Painter: …", "In Canvas: …"). Canvas's version is kept unless ticked (or
+  Painter: …", "In Canvas: …"). Canvas's version is kept unless you choose otherwise (or
   `--overwrite-canvas-changes`); then the draft's is sent and the Canvas edits
   are lost.
 - **Changed in Canvas only**: the draft hasn't changed. Kept as Canvas has it
-  unless ticked, which puts the draft's version back.
+  unless you send the draft's version back.
 - **Sent, but not checked**: the last push was interrupted before Painter could
   read these back, and Canvas doesn't hold exactly what was sent. Canvas may
   have tidied the text, or someone may have edited it. Kept as Canvas has it
-  unless ticked. What Canvas does hold as sent isn't listed at all.
-- **New in Painter**, **Removed from the draft**, **Deleted in Canvas**,
-  **Not pushed** (only in Canvas, or a kind the API can't create), then the
+  unless you send the draft's. What Canvas does hold as sent isn't listed at all.
+- **New in Painter**, **Removed from the draft**, **Deleted in Canvas**, **Only in
+  Canvas**, **Not pushed** (a kind the API can't create), then the
   other steps (gradebook group, images, access windows, order).
+
+In the window each question changed in Canvas (or on both sides) has three
+answers: **Leave for now** (what a push does if you say nothing), **Use Canvas's
+version** (in your draft), or **Send the draft's version** (to Canvas). The quiz's
+settings have the same three, and so does the order of the questions when it was
+changed in Canvas; a question deleted in Canvas can be removed from the draft, and
+one made in Canvas can be added to it. **Update my draft (N)** makes the changes
+you took from Canvas: it writes the draft on this computer and sends nothing, and
+**Undo** puts the draft back as long as it hasn't been edited since. Categories,
+bank origins and the draft's own image files are kept. If the question's category
+splits its points evenly, taking points from Canvas turns the split off, and says
+so. Then the draft is compared again, and what's left can be pushed. **Compare with
+Canvas**, beside Push to Canvas in the editor, opens the same screen just to look.
 
 After a push, everything sent is read back; anything Canvas holds differently
 is reported by question and in words ("Q3 'Discuss': Canvas holds a different
@@ -893,12 +913,19 @@ writes nothing to it until you choose: **Replace with defaults** (the damaged
 file is kept beside it as `settings.damaged-<date>.json`), **Try again**, or
 **Open folder**.
 
+**Colours** mean one thing in every message, badge and mark: green is done or right,
+yellow is worth a check, raspberry is a problem, and news is plain. There is always
+an icon and words too. (Yellow is also the colour of main buttons and of what's
+selected.)
+
 **Messages.** A bar under the top bar, on every screen, has news that belongs to
 no one screen: grading that isn't saved, errors, and grade posts and quiz pushes
 finishing while you're elsewhere. The most serious shows first; "2 more" and
 **Next** show the others, and ✕ closes one. An unexpected error is shown there
 too, with **Copy details** and **Open logs folder**. A message that your grading
-isn't saved can't be closed: it goes when the grading is saved.
+isn't saved can't be closed: it goes when the grading is saved. After you connect,
+it also offers to check any grade post or quiz push that an earlier run of Painter
+never saw confirmed; checking only reads.
 
 Settings › **Grade files** holds the defaults for naming new grade files (the
 prefix, and whether the academic year and semester are added) for courses
@@ -966,7 +993,7 @@ the current one downloads. With one file at a time, a thinner bar also shows
 the student being downloaded. A clock under the file count shows the time since you pressed Download, and
 the finished screen has a run-time tile with the new data, the average speed
 and the files at a time. If Canvas refuses requests as over its rate
-limit, or Painter has to slow down to stay under it, a rose banner appears
+limit, or Painter has to slow down to stay under it, a yellow banner appears
 and stays for the rest of the run, with the running totals (requests
 refused, time waited, lowest remaining allowance) and the number of files
 at a time; the finished screen repeats it. Use it to pick Settings ›
@@ -1097,12 +1124,25 @@ holds). It works offline.
    grading, yellow for what is worth a look, and a green line when there is
    nothing of either kind. A rubric with problems saves, but can't be graded
    with until they're fixed.
-7. **Save** (Ctrl+S); Undo and Redo (Ctrl+Z, Ctrl+Y) go back step by step.
+7. **Try it**, the tab beside **Edit**, grades a pretend student with the rubric
+   as it is at that moment, saved or not, by the Grade screen's own rules: type
+   or tick codes, add adjustments, and see the total, each category, and the
+   comment as it would be written (**Copy**). It follows every edit, and the
+   tab shows the score while you're editing. A code that no longer fits (deleted,
+   or covered by another now) comes off, and Painter says so. The right side
+   takes up to half the row while Try it is open.
+   - **Save as case…** keeps the pretend student and its score as a **test case**
+     in the rubric file. Every edit and every save checks the cases: **Changed**
+     says what moved (60 → 58.50) and offers **Accept** if you meant it;
+     **Broken** names a code that is gone. **Load** puts a case back on the
+     pretend student. Cases never stop a rubric from being graded with, and they
+     don't make a new version. `painter rubric show` says how many there are.
+8. **Save** (Ctrl+S); Undo and Redo (Ctrl+Z, Ctrl+Y) go back step by step.
    Leaving with changes asks first, and a file changed by another program
    since it was opened asks before it's overwritten. A browser grader file
    is saved in Painter's format as `<name>.painter.json` beside it, and
    assignments set to the original can move to the new file.
-8. **In use**, a banner says where. Grades already given never change, and a
+9. **In use**, a banner says where. Grades already given never change, and a
    grading session offers the new version when you go back to it; but the
    id, closing gaps in code numbers, moving codes between categories and
    deleting categories are locked (**Duplicate instead** makes a copy).
@@ -1227,6 +1267,13 @@ Post grades. It works without connecting; the course comes from the file.
      graded with that rubric (and travels with the rubric on OneDrive or in
      git). Saving a note that names a student in the grade file asks first.
      Saving never changes the rubric or its version.
+   - **Who takes off late points?** The first time you grade in a course, a
+     banner asks whether Canvas does. If it does, Painter suggests no late
+     penalties for that course and doesn't ask about them when you mark a student
+     done, so nobody loses the points twice. If you handle it in Painter, it
+     works as below. When connected, Painter reads the course's own setting and
+     says once if it disagrees with your answer. Change the answer under
+     **Policy…**; Apply asks first if you haven't answered.
    - **Late penalties.** For a student who submitted late, a **Late** card in
      the score pane shows when they submitted (and which attempt), when it was
      due and whose due date that is (everyone's, a section's, the student's
@@ -1290,7 +1337,7 @@ Post grades. It works without connecting; the course comes from the file.
    a group counting once, times those still to grade; shown after three are
    done); and the most common code (hover for the full list). On the right, a row per
    category: its letter and name, the average in points (the category with
-   the smallest share of its points in rose), the code most students got
+   the smallest share of its points in dark yellow), the code most students got
    there, and a dot per student from 0 to the category's points with a tick
    at the average. An off-the-top category shows the average taken off (for
    example −2.5, or 0) and how many students it was taken off for. Hover a category for its
@@ -1342,8 +1389,8 @@ instead.
    Canvas: its assignment and section (with IDs), instructor, folder, when it
    was last changed and its size, then one card per student with name, Canvas
    ID, grade and comment. A student with no grade and no comment is shaded
-   raspberry and marked "No grade or comment"; a card you have changed turns
-   marigold until it is saved. With one file the cards are open; with several,
+   yellow and marked "No grade or comment"; a card you have changed has a dark
+   outline until it is saved. With one file the cards are open; with several,
    "Show N students" opens each.
    - Type a new grade or comment straight into a card. Simple checks show on
      the card (e.g. "9o mixes digits and letters"); Review checks the grade
@@ -1367,8 +1414,11 @@ instead.
      reads the files again for Review, so **what is posted is always what is
      saved in the files.**
 3. "Check against Canvas" reads only. Review shows one card per file: every
-   student's grade before and after, the comment, and warnings (a grade that
-   will change, a student not in the file's section). Any error blocks
+   student's grade before and after, the comment, and what is worth a check, in
+   yellow (a grade that will change, one Canvas may read differently, a student
+   not in the file's section; see [painter grades post](#painter-grades-post)).
+   Preview and Grade setup show the same flags where they can: once Painter has
+   the assignment's points from Canvas (it saves them with the assignment list). Any error blocks
    posting. Back returns to Preview and edit, which shows any file changed
    on disk in the meantime.
    - A file for a New Quiz is an error (see
@@ -1379,7 +1429,10 @@ instead.
      those rows. The box is never remembered: it starts unticked every time
      Review opens.
 4. Confirm, and the window posts each file, reads every grade back and shows
-   what Canvas has. A log is saved next to the grade files. For rows that
+   what Canvas has. A log is saved next to the grade files. If some grades
+   couldn't be read back, **Check again** compares them with Canvas; it only
+   reads. A grade that Canvas's late policy took points off is marked yellow,
+   not ✓. For rows that
    didn't take, "Post again" checks just those students against Canvas again
    (so a comment that did arrive isn't sent twice) and asks you to confirm.
 
