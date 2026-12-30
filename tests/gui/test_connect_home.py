@@ -235,3 +235,27 @@ def test_settings_holds_grade_file_defaults(window):
     assert s.grade_naming == {"prefix": "full", "term": False} and s.confirm_save is False
     saved = json.loads(window.session.settings_path.read_text())
     assert saved["grade_naming"]["prefix"] == "full" and saved["confirm_save"] is False
+
+
+def test_offline_tasks_open_from_home_without_a_course(window, qtbot):
+    connect_window(window, qtbot)
+    home = window.views["home"]
+    window.session.choose_course(None)
+    for view in ("quizzes_library", "rubrics_library", "grade_setup"):
+        window.go("home")
+        home._task(view)
+        assert window.current is window.views[view]
+    window.go("home")
+    home._task("grades_pick")
+    assert window.current is home and "Choose a course" in home.banner.title.text()
+
+
+def test_library_folders_inside_painters_own_folder_are_pointed_out(window, tmp_path):
+    from painter.config import project_root
+    inside = str(project_root() / "painter" / "quiz")
+    connect = window.views["connect"]
+    for prefs in (connect.quiz_prefs, connect.rubric_prefs):
+        prefs.folder.set_path(inside)
+        assert "inside Painter's own folder" in prefs.where.title.text()
+        prefs.folder.set_path(str(tmp_path))
+        assert not prefs.where.isVisibleTo(prefs)

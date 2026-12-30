@@ -54,7 +54,7 @@ def for_exception(exc: BaseException, debug: bool = False) -> int:
     if isinstance(exc, CanvasHTTPError):
         _err(f"Error: {exc.hint or 'Canvas returned an error.'}\n  ({exc})")
         return CANVAS
-    if isinstance(exc, requests.ConnectionError):
+    if isinstance(exc, (requests.ConnectionError, requests.Timeout)):
         _err(f"Error: could not reach Canvas ({exc}).")
         return CANVAS
     if isinstance(exc, Cancelled):

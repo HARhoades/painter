@@ -19,7 +19,7 @@ from painter.gui.grade_jobs import GradePostJobs
 from painter.gui.message_bar import ERROR, NEWS, Message, MessageBar
 from painter.gui.session import Session
 from painter.gui.style import ICONS, build_qss, load_fonts
-from painter.gui.widgets import Logo, WheelGuard, button, hbox, label, restyle
+from painter.gui.widgets import Logo, WheelGuard, button, hbox, label, plain, restyle
 from painter.gui.worker import TaskRunner
 
 TASKS = (("download", "Download submissions", "download_setup", "Downloading…"),
@@ -70,6 +70,9 @@ class MainWindow(QMainWindow):
         self.grade_jobs.done.connect(self._grade_job_done)
         self.grade_jobs.replanned.connect(lambda j, _p: self.messages.clear(self._job_key(j)))
         self._close_when_done = False
+        self._close_after_task = False          # asked to close during a quiz push
+        self.runner.finished.connect(self._task_over)
+        self.runner.failed.connect(lambda _exc: self._task_over(None))
         self.settings_dialog: SettingsDialog | None = None
         self.setWindowTitle("Painter")
         self.resize(DEFAULT_SIZE)                  # place_on_screen() fits it before showing
@@ -295,7 +298,7 @@ class MainWindow(QMainWindow):
 
     def _course_label(self, course):
         s = self.session
-        self.course_btn.setText(f"{course.name} · {course.term}  ▾" if course else "Choose a course  ▾")
+        self.course_btn.setText(plain(f"{course.name} · {course.term}  ▾") if course else "Choose a course  ▾")
         self.course_btn.setVisible(s.canvas is not None)
         self.host.setText(s.canvas.base.split("//", 1)[-1] if s.canvas else "")
 
@@ -489,12 +492,16 @@ class MainWindow(QMainWindow):
             self._remember_geometry()
             ev.accept()
             return
-        if self.runner.cancellable:
-            msg = ("A task is running. Stop it and close? Painter finishes the current file, "
-                   "saves the manifest and log, and a rerun picks up where it left off.")
-        else:
-            msg = ("Grades are being posted. Painter will finish posting this file, then "
-                   "close. Close when it's done?")
+        if not self.runner.cancellable:         # a quiz push: it can't stop halfway
+            ev.ignore()
+            self._close_after_task = QMessageBox.question(
+                self, "Close Painter?", "A quiz is being pushed to Canvas. Painter will close "
+                "when the push is done and checked, or stay open if something goes wrong. "
+                "Close when it's done?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+            return
+        msg = ("A task is running. Stop it and close? Painter finishes the current file, "
+               "saves the manifest and log, and a rerun picks up where it left off.")
         ans = QMessageBox.question(self, "Close Painter?", msg,
                                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if ans != QMessageBox.Yes:
@@ -504,6 +511,13 @@ class MainWindow(QMainWindow):
         self.runner.wait(120)
         self._remember_geometry()
         ev.accept()
+
+    def _task_over(self, result) -> None:
+        """Asked to close during a push: close now, unless it ended with problems."""
+        if self._close_after_task:
+            self._close_after_task = False
+            if getattr(result, "ok", False):
+                QTimer.singleShot(0, self.close)
 
 
 def main(argv=None) -> int:

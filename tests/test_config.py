@@ -73,3 +73,10 @@ def test_a_damaged_file_is_set_aside_never_over_another(tmp_path):
         names.append(set_damaged_aside(f))
     assert [p.read_text() for p in names] == ["one", "two"] and not f.exists()
     assert names[0].name.startswith("settings.damaged-20")
+
+
+def test_a_folder_inside_the_source_is_noticed(tmp_path):
+    from painter.config import in_source_folder, project_root
+    assert in_source_folder(project_root() / "submissions") and in_source_folder(project_root())
+    assert not in_source_folder(tmp_path) and not in_source_folder("")
+    assert not in_source_folder(project_root().parent / "Quizzes")

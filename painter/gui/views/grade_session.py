@@ -28,7 +28,7 @@ from painter.gui.submissions_pane import FilesWindow, SubmissionsPane, canvas_id
 from painter.gui.grade_widgets import AdjustmentsBox, CategoryBox, CodeRow, RowState
 from painter.gui.views import View
 from painter.gui.views.grade_setup import ask, rebuild_text, tell
-from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label
+from painter.gui.widgets import Banner, Card, button, clear, heading, hbox, label, plain
 from painter.rubric import fmt, fmt_grade, summarize, time_left
 from painter.rubric.model import INSTRUCTOR, PER
 from painter.services.grade_edits import EditRefused, FileChanged
@@ -709,7 +709,7 @@ class GradeSessionView(SavingMixin, GroupingMixin, NotesMixin, LateMixin, View):
         self.scope_bar.setVisible(g is not None)
         if g:
             self.scope_group.setText(f"Whole group ({len(g.members)})")
-            self.scope_mine.setText(f"Only {self.s.name_of(self.key)}")
+            self.scope_mine.setText(plain(f"Only {self.s.name_of(self.key)}"))
             self.scope_group.setChecked(self.scope == GROUP)
             self.scope_mine.setChecked(self.scope == INDIVIDUAL)
             self.scope_hint.setText(

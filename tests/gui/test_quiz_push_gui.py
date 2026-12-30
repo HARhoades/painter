@@ -116,3 +116,64 @@ def test_stopping_the_check_leaves_the_screen_usable(setup, qtbot, monkeypatch):
         editor.push()
     assert view.banner.title.text() == "Stopped" and view._busy is None
     assert view.again_btn.isEnabled()
+
+
+# ---- while a push is running --------------------------------------------------------
+@pytest.fixture
+def pushing(setup, qtbot, monkeypatch):
+    """A push held open until .gate is set."""
+    import threading
+
+    from PySide6.QtWidgets import QMessageBox
+
+    from painter.services.quiz_sync import execute_push
+    window, nq, editor, view, folder = setup
+    checked(window, qtbot, editor.push)
+    gate = threading.Event()
+
+    def held(canvas, plan):
+        gate.wait(10)
+        return execute_push(canvas, plan)
+    monkeypatch.setattr("painter.gui.views.quiz_push.execute_push", held)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.No)
+    view.push()
+    yield gate
+    gate.set()
+    window.runner.wait(10)
+
+
+def test_the_draft_being_pushed_cant_be_opened_or_deleted(setup, pushing, qtbot):
+    window, nq, editor, view, folder = setup
+    window.go("quizzes_library")
+    lib = window.current
+    lib.ask = type("A", (), {"delete_first": staticmethod(lambda *a: pytest.fail("asked"))})
+    lib.delete(lib.rows[0][1])
+    assert "being pushed" in lib.banner.title.text() and folder.exists()
+    lib.open(folder)
+    assert window.current is lib
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        pushing.set()
+    assert window.notice.title.text() == "Pushed Act 1"          # said where the user is
+    lib.open(folder)
+    assert window.current is editor
+
+
+@pytest.mark.parametrize("goes_well", [True, False])
+def test_closing_during_a_push_waits_and_says_what_is_running(setup, pushing, qtbot, monkeypatch,
+                                                              goes_well):
+    from PySide6.QtWidgets import QMessageBox
+    window, nq, editor, view, folder = setup
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question",
+                        lambda *a, **k: asked.append(a[2]) or QMessageBox.Yes)
+    window.show()
+    assert window.close() is False and "A quiz is being pushed" in asked[0]
+    if not goes_well:
+        nq.fail_titles = {"Second"}
+    with qtbot.waitSignal(window.runner.finished, timeout=5000):
+        pushing.set()
+    if goes_well:
+        qtbot.waitUntil(lambda: not window.isVisible(), timeout=5000)
+    else:
+        qtbot.wait(50)
+        assert window.isVisible() and "problems" in view.banner.title.text()

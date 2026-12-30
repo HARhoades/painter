@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from painter.errors import InvalidInput, LibraryUnavailable, QuizFileError
 from painter.gui.views import View
 from painter.gui.widgets import (
-    Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label, restyle,
+    Banner, Card, Pill, SearchBox, button, clear, heading, hbox, label, restyle, source_folder_banner,
 )
 from painter.services.quiz_authoring import (
     check_drafts, create_draft, delete_draft, duplicate_draft, pushed_to,
@@ -98,7 +98,7 @@ class QuizzesLibraryView(View):
         super().__init__(win)
         self.page.addWidget(heading(
             "Quizzes", "Write New Quizzes here and check every question before it goes "
-            "to Canvas. Nothing is sent to Canvas from these screens.")[0])
+            "to Canvas. Nothing is sent until you choose Push to Canvas and confirm it.")[0])
         self.banner = Banner()
         self.page.addWidget(self.banner)
         self.folder_card = Card("secondary")
@@ -152,6 +152,7 @@ class QuizzesLibraryView(View):
         b.addLayout(hbox(label(f"<b>Library folder</b><br>{self.root}", wrap=True),
                          button("Open folder", "", self._open_folder) if here else None,
                          button("Change folder…", "", self.choose_folder)))
+        b.addWidget(source_folder_banner(self.root, "quizzes"))
         if not here:
             b.addWidget(Banner("attention", "The folder isn't there",
                                "If it's on a removable drive or OneDrive, make it available "
@@ -255,8 +256,19 @@ class QuizzesLibraryView(View):
                         f"A copy of “{draft.title}” in {folder.name}. Open it from the list "
                         "to edit it; it isn't linked to the original or to any course yet.")
 
+    def _being_pushed(self, folder: Path) -> bool:
+        """A push reads the draft's images and records what it did beside it, so
+        the draft stays as it is until the push ends."""
+        if self.win.views["quiz_push"].pushing != Path(folder):
+            return False
+        self.banner.set("attention", "This quiz is being pushed to Canvas",
+                        "Wait for the push to finish, then try again.")
+        return True
+
     def delete(self, draft) -> None:
         """Two confirmations, then the draft's folder is removed for good."""
+        if self._being_pushed(draft.folder):
+            return
         if not self.ask.delete_first(self, draft.title, pushed_to(draft.folder)):
             return
         if not self.ask.delete_final(self, draft.title):
@@ -273,6 +285,8 @@ class QuizzesLibraryView(View):
                         "in Canvas was changed.")
 
     def open(self, folder: Path):
+        if self._being_pushed(folder):
+            return
         self.win.go("quiz_editor", path=Path(folder))
 
     def make_new(self):

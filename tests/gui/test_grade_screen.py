@@ -448,3 +448,11 @@ def test_both_panes_share_one_scroll_bar_style(window, setup):
     from painter.gui.style import build_qss
     qss = build_qss()
     assert "\nQScrollBar::handle { " in qss and "border-radius: 4px" in qss   # everywhere
+
+
+def test_an_ampersand_in_a_category_name_is_shown(window, setup):
+    g = start(window, setup)
+    box = next(iter(g.cats.values()))
+    box.name = "Grammar & style"
+    box.set_scores("5 / 5", {})
+    assert "Grammar && style" in box.head.text()                 # && shows as one &

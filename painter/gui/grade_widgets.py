@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QPushButton, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from painter.gui.widgets import badge, button, clear, hbox, label, restyle
+from painter.gui.widgets import badge, button, clear, hbox, label, plain, restyle
 from painter.rubric.model import INSTRUCTOR, PER, fmt
 
 
@@ -221,7 +221,7 @@ class CategoryBox(QWidget):
         self.rows_layout.addWidget(lab)
 
     def set_scores(self, text: str, subs: dict[str, str]) -> None:
-        self.head.setText(f"▾  {self.cat_id}   {self.name}      {text}")
+        self.head.setText(plain(f"▾  {self.cat_id}   {self.name}      {text}"))
         for sub_id, t in subs.items():
             if sub_id in self.sub_labels:
                 self.sub_labels[sub_id].setText(t)

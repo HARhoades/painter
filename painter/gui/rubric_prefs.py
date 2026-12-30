@@ -7,7 +7,9 @@ from pathlib import Path
 from PySide6.QtWidgets import QButtonGroup, QRadioButton
 
 from painter.gui.open_rules import OpenRulesEditor
-from painter.gui.widgets import Card, FolderPicker, button, hbox, label
+from painter.gui.widgets import (
+    Banner, Card, FolderPicker, button, hbox, label, show_source_folder,
+)
 from painter.services.submission_files import rules_from
 
 LAYOUTS = (
@@ -44,6 +46,8 @@ class RubricPrefs(Card):
         self.folder = FolderPicker("Choose the rubric folder")
         self.folder.changed.connect(self._save)
         self.body.addWidget(self.folder)
+        self.where = Banner()
+        self.body.addWidget(self.where)
         self.suggest = button("", "link", self._use_suggestion)
         self.body.addLayout(hbox(self.suggest, None))
         self.body.addWidget(label(HINT, "muted", wrap=True))
@@ -75,6 +79,7 @@ class RubricPrefs(Card):
         self.folder.set_path(self.session.settings.rubric_library)
         self.folder.edit.blockSignals(False)
         self.folder.blockSignals(False)
+        show_source_folder(self.where, self.session.settings.rubric_library, "rubrics")
         rb = self.layout_buttons.get(self.session.settings.grade_layout,
                                      self.layout_buttons["columns"])
         rb.blockSignals(True)
@@ -97,6 +102,7 @@ class RubricPrefs(Card):
         text = text.strip()
         self.session.settings.rubric_library = str(Path(text)) if text else ""
         self.session.save()
+        show_source_folder(self.where, text, "rubrics")
         self._show_suggestion()
 
     def _save_rules(self) -> None:

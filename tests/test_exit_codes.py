@@ -93,3 +93,11 @@ def test_every_code_is_documented_in_help():
     text = build_parser().format_help()
     for code, _ in X.TABLE:
         assert f"{code:>3}  " in text
+
+
+def test_canvas_timing_out_is_a_canvas_problem_not_a_setup_one(capsys):
+    import requests
+
+    from painter.cli.exit_codes import CANVAS, for_exception
+    assert for_exception(requests.ReadTimeout("slow")) == CANVAS
+    assert "could not reach Canvas" in capsys.readouterr().err

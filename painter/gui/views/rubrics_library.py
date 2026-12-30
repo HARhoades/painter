@@ -176,6 +176,7 @@ class RubricsLibraryView(View):
         b.addLayout(hbox(label(f"<b>Rubric folder</b><br>{self.root}", wrap=True),
                          button("Open folder", "", self._open_folder) if here else None,
                          button("Change folder…", "", self.choose_folder)))
+        b.addWidget(source_folder_banner(self.root, "rubrics"))
         if not here:
             b.addWidget(Banner("attention", "The folder isn't there",
                                "If it's on a removable drive or OneDrive, make it available "
