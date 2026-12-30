@@ -173,6 +173,7 @@ class Settings:
     window_geometry: str = ""                           # the main window's, when last closed
     submission_roots: dict = field(default_factory=dict)  # course id -> folder downloaded to
     submission_folders: dict = field(default_factory=dict)  # assignment id -> folder graded from
+    model_connections: list = field(default_factory=list)  # llm/connections.py; never a key
     extra: dict = field(default_factory=dict)       # keys this version doesn't know
 
 
@@ -254,6 +255,8 @@ def _checked(data: dict) -> Settings:
         s.submission_roots = {}
     if not isinstance(s.submission_folders, dict):
         s.submission_folders = {}
+    if not isinstance(s.model_connections, list):
+        s.model_connections = []
     return s
 
 

@@ -1,6 +1,7 @@
 """Crash reports and the error log: unexpected errors, saved where the user (or
 whoever helps them) can find them. Shared by every front end. Access tokens and
-the signatures in download links are removed first, so a report can be sent on."""
+the signatures in download links are removed first, so a report can be sent on.
+A key of any other shape is removed too, once hide() has been told of it."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -17,13 +18,24 @@ LOG_LIMIT = 512 * 1024             # then it becomes painter.log.1 and a new one
 _SECRETS = (
     (re.compile(r"(?i)\b(bearer\s+)[^\s'\",;)]+"), r"\1[removed]"),
     (re.compile(r"(?i)((?:access_token|api_token|token|verifier|signature|x-amz-[a-z-]+|"
-                r"policy|key-pair-id|sf_verifier|jwt|password|awsaccesskeyid)"
+                r"policy|key-pair-id|sf_verifier|jwt|password|awsaccesskeyid|api[_-]?key)"
                 r"['\"]?\s*[=:]\s*['\"]?)[^\s&'\",)}\]]+"), r"\1[removed]"),
     (re.compile(r"\b\d{1,6}~[A-Za-z0-9]{20,}"), "[token removed]"),      # a Canvas token
 )
 
 
+_hidden: set[str] = set()          # keys in use, whatever they look like
+
+
+def hide(secret: str) -> None:
+    """Take this out of everything written from now on."""
+    if len(secret or "") >= 4:
+        _hidden.add(secret)
+
+
 def redact(text: str) -> str:
+    for secret in _hidden:
+        text = text.replace(secret, "[removed]")
     for pattern, new in _SECRETS:
         text = pattern.sub(new, text)
     return text

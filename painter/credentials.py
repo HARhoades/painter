@@ -8,6 +8,9 @@ themselves) is kept in the credential store too, under one index entry.
 
 CANVAS_API_TOKEN is offered as one more choice in the window; it no longer
 locks the token field.
+
+Keys for model services are kept here as well, under a name of their own, each
+with the address it was saved for: it is given out for that address only.
 """
 from __future__ import annotations
 
@@ -19,10 +22,12 @@ from urllib.parse import urlsplit
 import uuid
 
 from painter.config import TOKEN_ENV
-from painter.errors import MissingDependency
+from painter.crash import hide
+from painter.errors import MissingDependency, PainterError
 
 SERVICE = "painter"
 INDEX = "saved-index"          # account holding the list of saved tokens (no secrets)
+MODEL_SERVICE = "painter-models"   # keys for model services, one entry per connection
 WARN_DAYS = 7                  # warn when a token expires within this many days
 
 
@@ -218,3 +223,55 @@ def clear_token(base_url: str) -> None:
         kr.delete_password(SERVICE, _account(base_url))
     except Exception:                         # nothing stored: already clear
         pass
+
+
+# ---- keys for model services ------------------------------------------------
+
+def save_model_key(connection_id: str, origin: str, key: str) -> None:
+    """Keep a connection's key, for that origin (scheme, host and port) only."""
+    hide(key)
+    kr = _need_model_store()
+    try:
+        kr.set_password(MODEL_SERVICE, connection_id, json.dumps({"origin": origin, "key": key}))
+    except Exception:                         # too long for the store, or it is locked
+        raise PainterError(f"This computer's credential store wouldn't take the key "
+                           f"({len(key)} characters).") from None
+
+
+def _need_model_store():
+    if not keyring_available():
+        raise MissingDependency(
+            "No credential store is available, so the key can't be saved. Put it in an "
+            "environment variable instead, and choose that for the connection.")
+    return _keyring()
+
+
+def model_key(connection_id: str, origin: str) -> str | None:
+    """The connection's key, or None: none saved, or saved for another address."""
+    kr = _keyring()
+    if kr is None or not connection_id or not origin:
+        return None
+    try:
+        data = json.loads(kr.get_password(MODEL_SERVICE, connection_id) or "null")
+        key, home = data["key"], data["origin"]
+    except Exception:                         # nothing there, or it can't be read
+        return None
+    if not isinstance(key, str) or not key or home != origin:
+        return None
+    hide(key)
+    return key
+
+
+def model_key_hint(connection_id: str, origin: str) -> str:
+    """The saved key's last four characters, to tell keys apart; "" if none."""
+    key = model_key(connection_id, origin)
+    return "" if key is None else key[-4:] if len(key) >= 12 else "saved"
+
+
+def remove_model_key(connection_id: str) -> None:
+    kr = _keyring()
+    if kr is not None:
+        try:
+            kr.delete_password(MODEL_SERVICE, connection_id)
+        except Exception:                     # nothing saved: already gone
+            pass
