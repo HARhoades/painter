@@ -19,6 +19,8 @@ from painter.llm.connections import Connection, Model
 from painter.llm.conversation import Answer, Conversation, Exchange
 from painter.llm.errors import ModelError
 from painter.services import model_connections as mc
+from painter.services.ai_categories import NEWEST, header
+from painter.services.ai_replies import newest_file, trim
 
 ANY_MODEL = Model("", images=True, pdfs=True)      # before one is chosen: everything goes
 NOT_APPROVED = "This model isn't approved for PII, so nothing can be sent."
@@ -89,11 +91,36 @@ def prepare(conv: Conversation, conn: Connection, model: Model, asking: Exchange
     bad = cv.unreadable(conv, model)
     if bad:
         raise InvalidInput(cant_read(bad, model))
-    msgs = cv.messages(conv, model, asking)
+    msgs = cv.messages(conv, model, asking, trim(conv))
     if not msgs or msgs[-1].role != m.USER:
         raise InvalidInput("Write a message first.")
     size = cv.estimate(msgs)
     return Prepared(conn, model, m.ChatRequest(model.name, msgs, model.longest_reply), size)
+
+
+def next_exchange(conv: Conversation, text: str) -> Exchange:
+    """What Send would add, with the header its category gives it."""
+    return cv.next_exchange(conv, text, header(conv))
+
+
+def context(conv: Conversation, model: Model | None, text: str) -> cv.Context:
+    return cv.context(conv, model, next_exchange(conv, text), trim(conv))
+
+
+def request_text(conv: Conversation, model: Model | None, text: str) -> str:
+    """Everything the next message would send, to read."""
+    return cv.as_sent(cv.messages(conv, model or ANY_MODEL, next_exchange(conv, text),
+                                  trim(conv)))
+
+
+def fresh(conv: Conversation, text: str = "") -> Conversation:
+    """A new conversation with the ticked files and the newest version of what the
+    category makes, and none of the messages."""
+    new = cv.fresh(conv, text)
+    newest = newest_file(conv)
+    if newest is not None:
+        new.waiting = [f for f in new.waiting if f.role != NEWEST] + [newest]
+    return new
 
 
 def cant_read(files, model: Model) -> str:

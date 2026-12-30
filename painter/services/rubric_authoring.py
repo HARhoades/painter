@@ -9,6 +9,7 @@ codes between categories once the rubric is in use (rubric_usage).
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -98,6 +99,21 @@ def new_rubric(req: NewRubric) -> Path:
     if not req.title.strip():
         raise InvalidInput("A new rubric needs a title.")
     return RubricLibrary(req.folder).check().create(new_document(req))
+
+
+def add_draft(folder: Path, doc: dict, prefix: str = "") -> Path:
+    """A rubric written elsewhere (by a model), as a new file in the rubric folder,
+    problems and all. Its id is suggested as New rubric does, and is one no rubric in
+    the folder has, so it can't share another's grading sessions or notes. prefix: the
+    open course's (course_prefix); otherwise it comes from the id the draft has."""
+    library = RubricLibrary(folder).check()
+    rid = suggest_id(prefix or course_prefix(str(doc.get("id") or "").replace("-", " ", 1)),
+                     str(doc.get("title") or ""))
+    taken = {r.id.casefold() for r in library.rubrics()}
+    free, n = rid, 2
+    while free.casefold() in taken:
+        free, n = f"{rid[:ID_LONGEST - 4]}-{n}", n + 1
+    return library.create({**copy.deepcopy(doc), "id": free})
 
 
 # ---- open -----------------------------------------------------------------------------

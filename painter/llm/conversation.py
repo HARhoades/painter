@@ -43,6 +43,7 @@ class Attachment:
     media_type: str = ""
     student_info: bool = False
     included: bool = True              # ticked: goes with every message
+    role: str = ""                     # which expected input it is (ai_categories), if one
     source: str = ""                   # where it was read from, to notice a change
     stamp: str = ""                    # and what it looked like then
 
@@ -78,6 +79,7 @@ class Answer:
     error: str = ""
     reached: bool = True               # False: it failed before anything was sent
     request_id: str = ""
+    saved: dict = field(default_factory=dict)   # number of a file in it -> where it was saved
 
     @property
     def complete(self) -> bool:
@@ -99,6 +101,15 @@ class Exchange:
     files: list[Attachment] = field(default_factory=list)
     answers: list[Answer] = field(default_factory=list)
     included: bool = True
+    category: str = ""                 # what it asked for (ai_categories); "": anything
+    header: str = ""                   # what Painter put above the text, as sent
+    read_as: str = ""                  # a category given to the answer afterwards
+    continues: bool = False            # it asked for the rest of the answer before it
+
+    @property
+    def sent_text(self) -> str:
+        """The message as the model gets it."""
+        return f"{self.header}\n---\n{self.text}" if self.header else self.text
 
     @property
     def answer(self) -> Answer | None:
@@ -128,6 +139,8 @@ class Conversation:
     exchanges: list[Exchange] = field(default_factory=list)
     waiting: list[Attachment] = field(default_factory=list)   # added, not sent yet
     draft: str = ""
+    category: str = ""                 # of the next message
+    newest_only: bool = True           # of the files a category makes, send the newest only
     to_delete: str = ""                # when it was put on the deletion list
     extra: dict = field(default_factory=dict)
 
@@ -171,32 +184,47 @@ def title_from(text: str) -> str:
     return (cut[:cut.rfind(" ")] if " " in cut[20:] else cut).rstrip(" ,;:.") + "…"
 
 
+@dataclass(frozen=True)
+class Trim:
+    """What goes differently from how it was written, so that only the newest version
+    of a file goes (services/ai_replies.py works it out)."""
+    said: dict = field(default_factory=dict)    # exchange id -> its answer, shortened
+    skip: frozenset = frozenset()               # ids of files a newer version stands in for
+    parts: tuple = ()                           # goes with the message being asked
+
+
 # ---- what a message sends --------------------------------------------------------------
-def messages(conv: Conversation, model: Model, asking: Exchange) -> tuple[m.Message, ...]:
+def messages(conv: Conversation, model: Model, asking: Exchange,
+             trim: Trim = Trim()) -> tuple[m.Message, ...]:
     """Everything still included, then the exchange being asked. The files of a
     message that is left out go with the next one, so a ticked file is always sent."""
     out: list[m.Message] = []
     carried: list[m.Part] = []
     for x in [x for x in conv.exchanges if x.id != asking.id] + [asking]:
-        parts = carried + [p for f in x.files if f.included for p in [f.part(model)] if p]
+        parts = carried + [p for f in x.files
+                           if f.included and f.id not in trim.skip
+                           for p in [f.part(model)] if p]
         carried = []
         if not x.included and x is not asking:
             carried = parts
             continue
+        if x is asking:
+            parts += trim.parts
         if x.text.strip():
-            parts = [*parts, m.Part(m.TEXT, x.text)]
+            parts = [*parts, m.Part(m.TEXT, x.sent_text)]
         if out and out[-1].role == m.USER:          # the one before got no answer
             out[-1] = m.Message(m.USER, (*out[-1].parts, *parts))
         elif parts:
             out.append(m.Message(m.USER, tuple(parts)))
         if x is not asking and x.answer is not None:
-            out.append(m.said(m.ASSISTANT, x.answer.text))
+            out.append(m.said(m.ASSISTANT, trim.said.get(x.id, x.answer.text)))
     return tuple(out)
 
 
-def next_exchange(conv: Conversation, text: str) -> Exchange:
+def next_exchange(conv: Conversation, text: str, header: str = "") -> Exchange:
     """What Send would add: the text, and the files waiting."""
-    return Exchange("next", now(), text, list(conv.waiting))
+    return Exchange("next", now(), text, list(conv.waiting), category=conv.category,
+                    header=header)
 
 
 def unreadable(conv: Conversation, model: Model) -> list[Attachment]:
@@ -244,9 +272,10 @@ class Context:
         return self.share is not None and self.share > 1
 
 
-def context(conv: Conversation, model: Model | None, text: str) -> Context:
+def context(conv: Conversation, model: Model | None, asking: Exchange,
+            trim: Trim = Trim()) -> Context:
     model = model or Model("", images=True, pdfs=True)
-    size = estimate(messages(conv, model, next_exchange(conv, text)))
+    size = estimate(messages(conv, model, asking, trim))
     return Context(round(size * _scale(conv)), model.window, model.longest_reply or 0)
 
 
@@ -267,4 +296,5 @@ def fresh(conv: Conversation, text: str = "") -> Conversation:
     messages."""
     return start(student_info=conv.student_info, student_why=conv.student_why,
                  connection=conv.connection, model=conv.model, draft=text,
+                 category=conv.category, newest_only=conv.newest_only,
                  waiting=[f.copy() for f in conv.files if f.included])

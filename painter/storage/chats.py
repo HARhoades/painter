@@ -45,11 +45,12 @@ class Summary:
 
 # ---- to and from JSON ------------------------------------------------------------------
 _FILE_KEYS = ("id", "name", "kind", "media_type", "student_info", "included", "source",
-              "stamp")
+              "stamp", "role")
 _ANSWER_KEYS = tuple(f.name for f in fields(Answer) if f.name != "usage")
 _USAGE_KEYS = tuple(f.name for f in fields(Usage))
+_ASKED_KEYS = ("id", "at", "text", "included", "category", "header", "read_as", "continues")
 _CONV_KEYS = ("id", "title", "created", "used", "student_info", "student_why", "connection",
-              "model", "draft", "to_delete")
+              "model", "draft", "category", "newest_only", "to_delete")
 
 
 def _pick(obj, keys) -> dict:
@@ -60,7 +61,7 @@ def to_data(c: Conversation) -> dict:
     def files(items):
         return [_pick(f, _FILE_KEYS) for f in items]
     return {**c.extra, "schema": SCHEMA, **_pick(c, _CONV_KEYS), "waiting": files(c.waiting),
-            "exchanges": [{**_pick(x, ("id", "at", "text", "included")), "files": files(x.files),
+            "exchanges": [{**_pick(x, _ASKED_KEYS), "files": files(x.files),
                            "answers": [{**_pick(a, _ANSWER_KEYS),
                                         "usage": _pick(a.usage, _USAGE_KEYS)}
                                        for a in x.answers]} for x in c.exchanges]}
@@ -69,7 +70,7 @@ def to_data(c: Conversation) -> dict:
 def _made(cls, data: dict, keys, **more):
     """cls from the keys it has, each checked against its default's kind."""
     blank = {f.name: f.type for f in fields(cls)}
-    kinds = {"str": str, "bool": bool, "int": int}
+    kinds = {"str": str, "bool": bool, "int": int, "dict": dict}
     out = {}
     for k in keys:
         if k in data:
@@ -84,7 +85,7 @@ def _made(cls, data: dict, keys, **more):
 def from_data(d: dict) -> Conversation:
     def files(rows):
         return [_made(Attachment, f, _FILE_KEYS) for f in rows or []]
-    exchanges = [_made(Exchange, x, ("id", "at", "text", "included"), files=files(x.get("files")),
+    exchanges = [_made(Exchange, x, _ASKED_KEYS, files=files(x.get("files")),
                        answers=[_made(Answer, a, _ANSWER_KEYS,
                                       usage=_made(Usage, a.get("usage") or {}, _USAGE_KEYS))
                                 for a in x.get("answers") or []])

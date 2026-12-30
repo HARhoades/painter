@@ -111,25 +111,25 @@ def test_what_will_be_sent_can_be_read_first():
 # ---- how big it is ----------------------------------------------------------------------
 def test_the_context_is_what_the_next_message_sends_not_the_running_total():
     c = cv.start()
-    assert cv.context(c, YES, "").tokens == 0
+    assert cv.context(c, YES, cv.next_exchange(c, "")).tokens == 0
     asked(c, "x" * 4000, sent=1000, estimate=1000)
     asked(c, "y" * 4000, sent=2010, estimate=2010)
-    now = cv.context(c, YES, "").tokens
+    now = cv.context(c, YES, cv.next_exchange(c, "")).tokens
     assert 1990 < now < 2050 and c.totals == (3010, 20, True)
     c.exchanges[0].included = False
-    assert cv.context(c, YES, "").tokens < now / 1.8
+    assert cv.context(c, YES, cv.next_exchange(c, "")).tokens < now / 1.8
 
 
 def test_the_services_own_count_corrects_the_estimate():
     c = cv.start()
     asked(c, "x" * 8000, sent=3000, estimate=2000)            # this text costs more
-    assert cv.context(c, YES, "").tokens == pytest.approx(3000, abs=20)
+    assert cv.context(c, YES, cv.next_exchange(c, "")).tokens == pytest.approx(3000, abs=20)
 
 
 def test_a_count_far_too_low_means_input_was_dropped():
     c = cv.start()
     x = asked(c, "x" * 40000, sent=4096, estimate=10000)
-    assert x.last.cut_input and cv.context(c, YES, "").tokens > 9900
+    assert x.last.cut_input and cv.context(c, YES, cv.next_exchange(c, "")).tokens > 9900
     assert not answer(sent=9000, estimate=10000).cut_input
     assert not answer(sent=5, estimate=100).cut_input          # too small to tell
 
